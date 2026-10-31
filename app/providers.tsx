@@ -5,9 +5,9 @@ import { ConvexReactClient } from "convex/react";
 import { MotionConfig } from "framer-motion";
 import { Toaster } from "sonner";
 import type { ReactNode } from "react";
+import { convexUrl } from "@/lib/site";
 
-const url = process.env.NEXT_PUBLIC_CONVEX_URL;
-const convex = url ? new ConvexReactClient(url) : null;
+const convex = convexUrl ? new ConvexReactClient(convexUrl) : null;
 
 export function Providers({ children }: { children: ReactNode }) {
   if (!convex) {
