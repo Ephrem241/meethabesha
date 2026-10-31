@@ -5,6 +5,7 @@ import { DiscoverClient } from "./discover-client";
 export const metadata: Metadata = {
   title: "Discover profiles",
   description: "Browse verified profiles by city, age and interests.",
+  alternates: { canonical: "/discover" },
 };
 
 export default function DiscoverPage() {

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ArrowRight, BadgeCheck, Compass, FileCheck2, Gem, HeartHandshake, Lock, MessageCircle, ShieldCheck, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { Faq, FAQ_ITEMS } from "@/components/home/faq";
@@ -7,6 +8,8 @@ import { PlansPreview } from "@/components/home/plans-preview";
 import { Button } from "@/components/ui/button";
 import { SectionErrorBoundary } from "@/components/ui/error-boundary";
 import { siteConfig } from "@/lib/site";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const STEPS = [
   { icon: Compass, title: "Explore freely", body: "Browse verified profiles in a grid or swipe through them — no account needed to look around." },
@@ -28,6 +31,10 @@ export default function HomePage() {
     "@type": "FAQPage",
     mainEntity: FAQ_ITEMS.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
   };
+  const siteJsonLd = [
+    { "@context": "https://schema.org", "@type": "WebSite", name: siteConfig.name, url: siteConfig.url, description: siteConfig.description },
+    { "@context": "https://schema.org", "@type": "Organization", name: siteConfig.name, url: siteConfig.url, logo: `${siteConfig.url}/icon.svg` },
+  ];
   return (
     <>
       {/* Hero */}
@@ -143,6 +150,7 @@ export default function HomePage() {
         <div className="mt-10"><Faq /></div>
       </section>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }} />
     </>
   );
 }

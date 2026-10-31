@@ -9,9 +9,14 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   title: { default: `${siteConfig.name} — ${siteConfig.tagline}`, template: `%s · ${siteConfig.name}` },
   description: siteConfig.description,
+  applicationName: siteConfig.name,
+  // Phone numbers must never be auto-linked (contact details are gated behind unlocks).
+  formatDetection: { telephone: false, email: false, address: false },
+  appleWebApp: { capable: true, title: siteConfig.name, statusBarStyle: "black-translucent" },
   openGraph: {
     type: "website",
     siteName: siteConfig.name,
+    locale: "en_US",
     title: `${siteConfig.name} — ${siteConfig.tagline}`,
     description: siteConfig.description,
   },
@@ -23,6 +28,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

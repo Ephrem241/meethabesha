@@ -17,7 +17,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: `/profiles/${p._id}` },
-    openGraph: { title, description, images: p.photoUrls[0] ? [{ url: p.photoUrls[0] }] : undefined },
+    // Nested objects replace (not merge with) the root layout's, so restate the shared fields.
+    openGraph: {
+      type: "profile",
+      siteName: siteConfig.name,
+      url: `/profiles/${p._id}`,
+      title,
+      description,
+      ...(p.photoUrls[0] && { images: [{ url: p.photoUrls[0], alt: p.displayName }] }),
+    },
+    twitter: { card: "summary_large_image", title, description, ...(p.photoUrls[0] && { images: [p.photoUrls[0]] }) },
   };
 }
 

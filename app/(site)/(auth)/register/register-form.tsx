@@ -68,11 +68,11 @@ export function RegisterForm() {
           <Input id="confirm" type="password" autoComplete="new-password" aria-invalid={!!e.confirm} {...register("confirm")} />
         </Field>
         <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" className="mt-0.5 size-4 accent-[#c82d69]" {...register("adult")} />
+          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[#c82d69]" {...register("adult")} />
           <span>I confirm I am 18 years of age or older.{e.adult && <span className="block text-xs text-error">{e.adult.message}</span>}</span>
         </label>
         <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" className="mt-0.5 size-4 accent-[#c82d69]" {...register("terms")} />
+          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[#c82d69]" {...register("terms")} />
           <span>
             I agree to the <Link href="/terms" className="text-gold hover:underline">Terms</Link> and <Link href="/privacy" className="text-gold hover:underline">Privacy Policy</Link>, and to treat every contact with respect.
             {e.terms && <span className="block text-xs text-error">{e.terms.message}</span>}

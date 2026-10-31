@@ -1,7 +1,7 @@
 import { ProsePage } from "@/components/site/prose-page";
 import { siteConfig } from "@/lib/site";
 
-export const metadata = { title: "Terms of service" };
+export const metadata = { title: "Terms of service", description: "The rules for using our verified, consent-first profile directory.", alternates: { canonical: "/terms" } };
 
 export default function TermsPage() {
   return (

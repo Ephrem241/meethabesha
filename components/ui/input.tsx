@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const base =
-  "w-full rounded-xl bg-midnight/60 px-3.5 text-[15px] text-ivory placeholder:text-muted/70 ring-1 ring-inset ring-line transition focus:outline-none focus:ring-2 focus:ring-gold/70 disabled:opacity-60 aria-[invalid=true]:ring-error/70";
+  "w-full rounded-xl bg-midnight/60 px-3.5 text-base text-ivory sm:text-[15px] placeholder:text-muted/70 ring-1 ring-inset ring-line transition focus:outline-none focus:ring-2 focus:ring-gold/70 disabled:opacity-60 aria-[invalid=true]:ring-error/70";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => <input ref={ref} className={cn(base, "h-11", className)} {...props} />,

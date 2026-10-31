@@ -10,7 +10,7 @@ const COLS = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line bg-midnight-2 pb-24 md:pb-0">
+    <footer className="border-t border-line bg-midnight-2 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div>
           <Logo />
