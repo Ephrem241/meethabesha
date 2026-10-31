@@ -3,7 +3,7 @@
 import { usePaginatedQuery, useQuery } from "convex/react";
 import { BadgeCheck, LayoutGrid, Layers, Lock, Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ProfileCard, ProfileCardSkeleton } from "@/components/profile/profile-card";
 import { SwipeDeck } from "@/components/profile/swipe-deck";
@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
 import { useViewer } from "@/hooks/use-viewer";
 import { cn } from "@/lib/utils";
+import { type DiscoverInitialData, type FilterOptions, INITIAL_PAGE_SIZE } from "./shared";
 
 type Filters = {
   city: string;
@@ -37,9 +38,8 @@ function useDebounced<T>(value: T, ms = 300) {
   return v;
 }
 
-export function DiscoverClient() {
+export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
   const params = useSearchParams();
-  const router = useRouter();
   const [mode, setMode] = useState<"grid" | "swipe">(params.get("mode") === "swipe" ? "swipe" : "grid");
   const [search, setSearch] = useState(params.get("q") ?? "");
   const [filters, setFilters] = useState<Filters>({ ...EMPTY, city: params.get("city") ?? "" });
@@ -47,7 +47,8 @@ export function DiscoverClient() {
   const debouncedSearch = useDebounced(search);
   const { viewer } = useViewer();
   const canAdvanced = !!viewer?.subscription?.advancedFilters;
-  const options = useQuery(api.profiles.filterOptions, {});
+  const liveOptions = useQuery(api.profiles.filterOptions, {});
+  const options = liveOptions ?? initial?.options;
   const favs = useQuery(api.favorites.myIds, {});
   const favSet = useMemo(() => new Set<string>(favs ?? []), [favs]);
 
@@ -56,8 +57,11 @@ export function DiscoverClient() {
     if (debouncedSearch) sp.set("q", debouncedSearch);
     if (filters.city) sp.set("city", filters.city);
     if (mode === "swipe") sp.set("mode", "swipe");
-    router.replace(`/discover${sp.size ? `?${sp}` : ""}`, { scroll: false });
-  }, [debouncedSearch, filters.city, mode, router]);
+    // Shallow URL update (no server re-render): results come from the live query, so a
+    // router.replace here would refetch the server page on every debounced keystroke.
+    const url = `/discover${sp.size ? `?${sp}` : ""}`;
+    if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, "", url);
+  }, [debouncedSearch, filters.city, mode]);
 
   const args = {
     search: debouncedSearch || undefined,
@@ -74,7 +78,19 @@ export function DiscoverClient() {
         }
       : {}),
   };
-  const { results, status, loadMore } = usePaginatedQuery(api.profiles.discover, args, { initialNumItems: 12 });
+  const live = usePaginatedQuery(api.profiles.discover, args, { initialNumItems: INITIAL_PAGE_SIZE });
+  // Until the live query's first page arrives, show the server-rendered page — but only while the
+  // query is still the one the server ran (URL search + city, no other filters).
+  const matchesInitial =
+    !!initial &&
+    debouncedSearch === initial.search &&
+    filters.city === initial.city &&
+    !filters.gender && !filters.minAge && !filters.maxAge && !filters.verifiedOnly &&
+    !(canAdvanced && (filters.interests.length || filters.datingIntentions.length || filters.languages.length));
+  const useInitial = live.status === "LoadingFirstPage" && matchesInitial;
+  const results = useInitial ? initial.profiles : live.results;
+  const status = useInitial ? (initial.isDone ? "Exhausted" : "CanLoadMore") : live.status;
+  const { loadMore } = live;
 
   // Some pages can be sparse after server-side filtering; keep filling the first screen.
   useEffect(() => {
@@ -204,7 +220,7 @@ function FilterPanel({
 }: {
   filters: Filters;
   setFilters: React.Dispatch<React.SetStateAction<Filters>>;
-  options: { cities: string[]; genders: string[]; interests: string[]; datingIntentions: string[]; languages: string[] } | undefined;
+  options: FilterOptions | undefined;
   canAdvanced: boolean;
 }) {
   const toggle = (key: "interests" | "datingIntentions" | "languages", value: string) =>
