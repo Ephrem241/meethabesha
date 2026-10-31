@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { motion } from "framer-motion";
 import { BadgeCheck, Lock } from "lucide-react";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
@@ -9,7 +10,13 @@ import { api } from "@/convex/_generated/api";
 /** Hero collage built from real featured profiles (monograms when photos are absent). */
 export function HeroVisual() {
   const featured = useQuery(api.profiles.featured, { limit: 3 });
-  const cards = featured && featured.length > 0 ? featured : null;
+  return <HeroCollage cards={featured && featured.length > 0 ? featured : null} loading={featured === undefined} />;
+}
+
+type FeaturedCard = NonNullable<FunctionReturnType<typeof api.profiles.featured>>[number];
+
+/** Decorative collage; with no cards it shows placeholder tiles (pulsing while loading). */
+export function HeroCollage({ cards, loading = false }: { cards: FeaturedCard[] | null; loading?: boolean }) {
   const positions = [
     "left-[6%] top-[10%] w-[46%] -rotate-6 z-10",
     "left-[30%] top-[2%] w-[48%] rotate-2 z-20",
@@ -38,7 +45,7 @@ export function HeroVisual() {
               </div>
             </>
           ) : (
-            <div className="aspect-[3/4] w-full animate-pulse bg-gradient-to-br from-plum-2 to-midnight-2" />
+            <div className={`aspect-[3/4] w-full bg-gradient-to-br from-plum-2 to-midnight-2 ${loading ? "animate-pulse" : ""}`} />
           )}
         </motion.div>
       ))}

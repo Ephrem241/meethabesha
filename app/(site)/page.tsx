@@ -2,9 +2,10 @@ import { ArrowRight, BadgeCheck, Compass, FileCheck2, Gem, HeartHandshake, Lock,
 import Link from "next/link";
 import { Faq, FAQ_ITEMS } from "@/components/home/faq";
 import { FeaturedProfiles } from "@/components/home/featured";
-import { HeroVisual } from "@/components/home/hero-visual";
+import { HeroCollage, HeroVisual } from "@/components/home/hero-visual";
 import { PlansPreview } from "@/components/home/plans-preview";
 import { Button } from "@/components/ui/button";
+import { SectionErrorBoundary } from "@/components/ui/error-boundary";
 import { siteConfig } from "@/lib/site";
 
 const STEPS = [
@@ -52,7 +53,7 @@ export default function HomePage() {
               </Button>
             </div>
           </div>
-          <HeroVisual />
+          <SectionErrorBoundary fallback={<HeroCollage cards={null} />}><HeroVisual /></SectionErrorBoundary>
         </div>
       </section>
 
@@ -76,7 +77,7 @@ export default function HomePage() {
       {/* Featured */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24">
         <SectionTitle eyebrow="Featured" title="Recently verified profiles" description="Hand-picked by our team. Tap a profile to learn more." />
-        <div className="mt-10"><FeaturedProfiles /></div>
+        <div className="mt-10"><SectionErrorBoundary what="profiles"><FeaturedProfiles /></SectionErrorBoundary></div>
       </section>
 
       {/* Why */}
@@ -132,7 +133,7 @@ export default function HomePage() {
       <section className="border-t border-line bg-midnight-2">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24">
           <SectionTitle eyebrow="Membership" title="Plans that fit how you connect" description="Monthly subscriptions. Prices in Ethiopian Birr." />
-          <div className="mt-12"><PlansPreview /></div>
+          <div className="mt-12"><SectionErrorBoundary what="plans"><PlansPreview /></SectionErrorBoundary></div>
         </div>
       </section>
 
