@@ -1,0 +1,37 @@
+import { Password } from "@convex-dev/auth/providers/Password";
+import { convexAuth } from "@convex-dev/auth/server";
+import { ConvexError } from "convex/values";
+import { ResendOTPPasswordReset } from "./passwordReset";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
+  providers: [
+    Password({
+      profile(params) {
+        const email = String(params.email ?? "").trim().toLowerCase();
+        if (!EMAIL_RE.test(email) || email.length > 254) {
+          throw new ConvexError("Please enter a valid email address.");
+        }
+        const name = typeof params.name === "string" ? params.name.trim().slice(0, 80) : undefined;
+        const profile: { email: string; name?: string } = { email };
+        if (name) profile.name = name;
+        return profile as { email: string };
+      },
+      validatePasswordRequirements(password) {
+        if (password.length < 8 || password.length > 128 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+          throw new ConvexError("Password must be 8–128 characters and include a letter and a number.");
+        }
+      },
+      reset: ResendOTPPasswordReset,
+    }),
+  ],
+  callbacks: {
+    async afterUserCreatedOrUpdated(ctx, { userId, existingUserId }) {
+      if (existingUserId) return;
+      // New accounts are always customers. Staff roles are granted explicitly
+      // by a super admin (or the `users:grantRole` internal function).
+      await ctx.db.patch(userId, { role: "customer", status: "active" });
+    },
+  },
+});

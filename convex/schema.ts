@@ -1,0 +1,302 @@
+import { authTables } from "@convex-dev/auth/server";
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+import {
+  billingInterval,
+  consentStatus,
+  paymentStatus,
+  publicationStatus,
+  reportReason,
+  reportStatus,
+  role,
+  subscriptionStatus,
+  userStatus,
+  verificationStatus,
+} from "./lib/validators";
+
+/**
+ * Data model.
+ *
+ * Privacy boundary: `profiles` holds ONLY public-safe information. Phone
+ * numbers, WhatsApp numbers and consent records live in `privateContacts`,
+ * which is never returned by any public query. Contact details are only
+ * returned to a customer who has a matching `contactUnlocks` row (or to staff
+ * with the `contacts.read` permission).
+ */
+export default defineSchema({
+  ...authTables,
+
+  // Extends the Convex Auth users table. Extra fields are optional because
+  // Convex Auth creates the document before our callback assigns defaults.
+  users: defineTable({
+    name: v.optional(v.string()),
+    email: v.optional(v.string()),
+    phone: v.optional(v.string()),
+    image: v.optional(v.string()),
+    emailVerificationTime: v.optional(v.number()),
+    phoneVerificationTime: v.optional(v.number()),
+    isAnonymous: v.optional(v.boolean()),
+    role: v.optional(role), // undefined === "customer"
+    status: v.optional(userStatus), // undefined === "active"
+    closedAt: v.optional(v.number()),
+    suspendedReason: v.optional(v.string()),
+  })
+    .index("email", ["email"])
+    .index("phone", ["phone"])
+    .index("by_role", ["role"]),
+
+  profiles: defineTable({
+    displayName: v.string(),
+    // ISO date (YYYY-MM-DD). Never returned publicly; only the computed age is.
+    dateOfBirth: v.string(),
+    gender: v.optional(v.string()),
+    city: v.string(),
+    approximateLocation: v.optional(v.string()),
+    bio: v.string(),
+    interests: v.array(v.string()),
+    languages: v.array(v.string()),
+    datingIntentions: v.array(v.string()),
+    photos: v.array(
+      v.object({
+        storageId: v.id("_storage"),
+        caption: v.optional(v.string()),
+      }),
+    ), // photos[0] is the main photo
+    verificationStatus,
+    verificationNotes: v.optional(v.string()),
+    verifiedAt: v.optional(v.number()),
+    verifiedBy: v.optional(v.id("users")),
+    publicationStatus,
+    publishedAt: v.optional(v.number()),
+    featured: v.boolean(),
+    // Lower-cased concatenation used by the search index.
+    searchText: v.string(),
+    isDemo: v.optional(v.boolean()),
+    createdBy: v.id("users"),
+    updatedBy: v.optional(v.id("users")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_publication", ["publicationStatus", "publishedAt"])
+    .index("by_publication_city", ["publicationStatus", "city", "publishedAt"])
+    .index("by_publication_featured", ["publicationStatus", "featured", "publishedAt"])
+    .index("by_updated", ["updatedAt"])
+    .searchIndex("search_text", {
+      searchField: "searchText",
+      filterFields: ["publicationStatus", "city", "gender", "verificationStatus"],
+    }),
+
+  privateContacts: defineTable({
+    profileId: v.id("profiles"),
+    phone: v.optional(v.string()),
+    whatsapp: v.optional(v.string()),
+    alternativeContact: v.optional(v.string()),
+    consentStatus,
+    consentSource: v.optional(v.string()),
+    consentDate: v.optional(v.string()), // ISO date
+    consentNotes: v.optional(v.string()),
+    consentReviewedBy: v.optional(v.id("users")),
+    consentReviewedAt: v.optional(v.number()),
+    photoConsent: v.boolean(),
+    updatedAt: v.number(),
+  }).index("by_profile", ["profileId"]),
+
+  plans: defineTable({
+    name: v.string(),
+    code: v.string(),
+    description: v.optional(v.string()),
+    price: v.number(), // major units (ETB)
+    currency: v.string(),
+    billingInterval,
+    contactAllowance: v.number(),
+    features: v.array(v.string()),
+    perks: v.object({
+      advancedFilters: v.boolean(),
+      prioritySupport: v.boolean(),
+    }),
+    isPopular: v.boolean(),
+    isActive: v.boolean(),
+    displayOrder: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_code", ["code"])
+    .index("by_active_order", ["isActive", "displayOrder"])
+    .index("by_order", ["displayOrder"]),
+
+  subscriptions: defineTable({
+    userId: v.id("users"),
+    planId: v.id("plans"),
+    planCode: v.string(),
+    planName: v.string(),
+    status: subscriptionStatus,
+    startDate: v.number(),
+    currentPeriodStart: v.number(),
+    currentPeriodEnd: v.number(),
+    renewalDate: v.number(),
+    cancelledAt: v.optional(v.number()),
+    cancelReason: v.optional(v.string()),
+    paymentProvider: v.string(),
+    lastPaymentId: v.optional(v.id("payments")),
+    advancedFilters: v.boolean(),
+    updatedAt: v.number(),
+  })
+    .index("by_user_status", ["userId", "status"])
+    .index("by_user", ["userId"])
+    .index("by_status_end", ["status", "currentPeriodEnd"])
+    .index("by_plan_status", ["planId", "status"]),
+
+  payments: defineTable({
+    userId: v.id("users"),
+    planId: v.id("plans"),
+    planCode: v.string(),
+    // Terms snapshotted when checkout started; later plan edits don't change them.
+    planSnapshot: v.object({
+      name: v.string(),
+      contactAllowance: v.number(),
+      billingInterval,
+      advancedFilters: v.boolean(),
+    }),
+    subscriptionId: v.optional(v.id("subscriptions")),
+    provider: v.string(),
+    reference: v.string(), // our unique tx reference
+    providerReference: v.optional(v.string()),
+    amount: v.number(),
+    currency: v.string(),
+    status: paymentStatus,
+    purpose: v.union(v.literal("new"), v.literal("renewal"), v.literal("change")),
+    checkoutUrl: v.optional(v.string()),
+    failureReason: v.optional(v.string()),
+    verifiedAt: v.optional(v.number()),
+    // Set exactly once, in the same transaction that activates the subscription.
+    processedAt: v.optional(v.number()),
+    refundNote: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_reference", ["reference"])
+    .index("by_user", ["userId", "createdAt"])
+    .index("by_status", ["status", "createdAt"])
+    .index("by_created", ["createdAt"]),
+
+  // Hosted-checkout simulator used only when ALLOW_TEST_PAYMENTS=true.
+  testCheckouts: defineTable({
+    reference: v.string(),
+    amount: v.number(),
+    currency: v.string(),
+    status: v.union(v.literal("pending"), v.literal("success"), v.literal("failed")),
+  }).index("by_reference", ["reference"]),
+
+  contactCredits: defineTable({
+    userId: v.id("users"),
+    subscriptionId: v.id("subscriptions"),
+    totalCredits: v.number(),
+    usedCredits: v.number(),
+    remainingCredits: v.number(),
+    periodStart: v.number(),
+    periodEnd: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_subscription", ["subscriptionId"])
+    .index("by_user", ["userId", "periodStart"]),
+
+  creditAdjustments: defineTable({
+    creditId: v.id("contactCredits"),
+    userId: v.id("users"),
+    adminId: v.id("users"),
+    delta: v.number(),
+    reason: v.string(),
+    createdAt: v.number(),
+  }).index("by_user", ["userId", "createdAt"]),
+
+  contactUnlocks: defineTable({
+    userId: v.id("users"),
+    profileId: v.id("profiles"),
+    subscriptionId: v.id("subscriptions"),
+    creditsUsed: v.number(),
+    unlockedAt: v.number(),
+  })
+    // Uniqueness of (userId, profileId) is enforced inside the unlock mutation,
+    // which runs as a serializable transaction.
+    .index("by_user_profile", ["userId", "profileId"])
+    .index("by_user", ["userId", "unlockedAt"])
+    .index("by_profile", ["profileId"])
+    .index("by_unlocked", ["unlockedAt"]),
+
+  favorites: defineTable({
+    userId: v.id("users"),
+    profileId: v.id("profiles"),
+    createdAt: v.number(),
+  })
+    .index("by_user_profile", ["userId", "profileId"])
+    .index("by_user", ["userId", "createdAt"])
+    .index("by_profile", ["profileId"]),
+
+  blocks: defineTable({
+    userId: v.id("users"),
+    profileId: v.id("profiles"),
+    createdAt: v.number(),
+  })
+    .index("by_user_profile", ["userId", "profileId"])
+    .index("by_user", ["userId"]),
+
+  reports: defineTable({
+    reporterId: v.id("users"),
+    profileId: v.id("profiles"),
+    reason: reportReason,
+    description: v.optional(v.string()),
+    status: reportStatus,
+    resolutionNote: v.optional(v.string()),
+    resolvedBy: v.optional(v.id("users")),
+    resolvedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_status", ["status", "createdAt"])
+    .index("by_reporter", ["reporterId", "createdAt"])
+    .index("by_profile", ["profileId"]),
+
+  // Correction / removal / consent-revocation requests from profile subjects,
+  // who do not have accounts.
+  removalRequests: defineTable({
+    requestType: v.union(
+      v.literal("removal"),
+      v.literal("correction"),
+      v.literal("consent_revocation"),
+    ),
+    requesterName: v.string(),
+    requesterContact: v.string(),
+    profileReference: v.string(),
+    profileId: v.optional(v.id("profiles")),
+    details: v.string(),
+    status: reportStatus,
+    resolutionNote: v.optional(v.string()),
+    resolvedBy: v.optional(v.id("users")),
+    resolvedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  }).index("by_status", ["status", "createdAt"]),
+
+  auditLogs: defineTable({
+    adminId: v.optional(v.id("users")), // undefined for system actions
+    action: v.string(),
+    targetType: v.string(),
+    targetId: v.optional(v.string()),
+    timestamp: v.number(),
+    // Never contains contact details or payment credentials.
+    metadata: v.optional(v.any()),
+  })
+    .index("by_timestamp", ["timestamp"])
+    .index("by_target", ["targetType", "targetId", "timestamp"])
+    .index("by_admin", ["adminId", "timestamp"]),
+
+  settings: defineTable({
+    key: v.string(),
+    value: v.any(),
+    updatedAt: v.number(),
+    updatedBy: v.optional(v.id("users")),
+  }).index("by_key", ["key"]),
+
+  rateLimits: defineTable({
+    key: v.string(),
+    windowStart: v.number(),
+    count: v.number(),
+  }).index("by_key", ["key"]),
+});

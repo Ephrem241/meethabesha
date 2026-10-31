@@ -1,0 +1,199 @@
+import { describe, expect, test } from "vitest";
+import { api } from "./_generated/api";
+import { createUser, insertProfile, seedPlans, setup } from "./testHelpers.test-utils";
+
+const profileInput = {
+  displayName: "Liya",
+  dateOfBirth: "1998-02-02",
+  gender: "Woman",
+  city: "Addis Ababa",
+  approximateLocation: "Bole",
+  bio: "Hello",
+  interests: ["Music"],
+  languages: ["Amharic"],
+  datingIntentions: ["Friendship"],
+  phone: "+251911223344",
+  whatsapp: "+251911223344",
+  alternativeContact: "",
+  consentStatus: "granted" as const,
+  consentSource: "Signed form #12",
+  consentDate: "2026-01-10",
+  consentNotes: "",
+  photoConsent: true,
+  photoIds: [],
+};
+
+describe("role-based access control", () => {
+  test("customers cannot call admin functions directly", async () => {
+    const t = setup();
+    const plans = await seedPlans(t);
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const customer = await createUser(t, { email: "c@test.local" });
+    const profileId = await insertProfile(t, admin.id);
+    const forbidden = [
+      () => customer.as.mutation(api.adminProfiles.create, profileInput),
+      () => customer.as.mutation(api.adminProfiles.setPublication, { id: profileId, status: "hidden" }),
+      () => customer.as.mutation(api.adminProfiles.setVerification, { id: profileId, status: "verified" }),
+      () => customer.as.mutation(api.adminProfiles.updateContact, { id: profileId, phone: "+251900000000" }),
+      () => customer.as.mutation(api.adminProfiles.generateUploadUrl, {}),
+      () => customer.as.query(api.adminProfiles.get, { id: profileId }),
+      () => customer.as.query(api.adminProfiles.list, {}),
+      () => customer.as.mutation(api.plans.setActive, { id: plans.vip, isActive: false }),
+      () => customer.as.query(api.payments.adminList, {}),
+      () => customer.as.query(api.admin.dashboard, {}),
+      () => customer.as.query(api.admin.customers, {}),
+      () => customer.as.query(api.admin.auditLogs, {}),
+      () => customer.as.mutation(api.admin.setRoleByEmail, { email: "c@test.local", role: "super_admin" }),
+    ];
+    for (const call of forbidden) await expect(call()).rejects.toThrow(/permission|sign in/i);
+  });
+
+  test("unauthenticated callers cannot call admin functions", async () => {
+    const t = setup();
+    await expect(t.mutation(api.adminProfiles.create, profileInput)).rejects.toThrow(/sign in/i);
+    await expect(t.query(api.admin.dashboard, {})).rejects.toThrow(/sign in/i);
+  });
+
+  test("moderators can verify but cannot edit profiles, read contacts, or manage plans", async () => {
+    const t = setup();
+    const plans = await seedPlans(t);
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const mod = await createUser(t, { email: "mod@test.local", role: "moderator" });
+    const profileId = await insertProfile(t, admin.id);
+    await mod.as.mutation(api.adminProfiles.setVerification, { id: profileId, status: "verified", notes: "ID checked" });
+    const detail = await mod.as.query(api.adminProfiles.get, { id: profileId });
+    expect(detail?.contact).toBeNull(); // no phone numbers for moderators
+    expect(detail?.consent?.consentStatus).toBe("granted");
+    await expect(mod.as.mutation(api.adminProfiles.setPublication, { id: profileId, status: "hidden" })).rejects.toThrow(/permission/);
+    await expect(mod.as.mutation(api.plans.setActive, { id: plans.vip, isActive: false })).rejects.toThrow(/permission/);
+  });
+
+  test("admins cannot manage plans or staff; super admins can", async () => {
+    const t = setup();
+    const plans = await seedPlans(t);
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const sa = await createUser(t, { email: "sa@test.local", role: "super_admin" });
+    await expect(admin.as.mutation(api.plans.setActive, { id: plans.vip, isActive: false })).rejects.toThrow(/permission/);
+    await expect(admin.as.mutation(api.admin.setRoleByEmail, { email: "admin@test.local", role: "super_admin" })).rejects.toThrow(/permission/);
+    await sa.as.mutation(api.admin.setRoleByEmail, { email: "admin@test.local", role: "moderator" });
+    const staff = await sa.as.query(api.admin.staff, {});
+    expect(staff.find((s) => s.email === "admin@test.local")?.role).toBe("moderator");
+  });
+
+  test("super admins cannot change their own role, and demoted admins lose access", async () => {
+    const t = setup();
+    const sa = await createUser(t, { email: "sa@test.local", role: "super_admin" });
+    const sa2 = await createUser(t, { email: "sa2@test.local", role: "super_admin" });
+    await expect(sa.as.mutation(api.admin.setRoleByEmail, { email: "sa@test.local", role: "admin" })).rejects.toThrow(/own role/);
+    await sa.as.mutation(api.admin.setRoleByEmail, { email: "sa2@test.local", role: "admin" });
+    await expect(sa2.as.mutation(api.admin.setRoleByEmail, { email: "sa@test.local", role: "admin" })).rejects.toThrow(/permission/);
+  });
+});
+
+describe("profile management rules", () => {
+  test("admin create -> publish flow makes the profile discoverable", async () => {
+    const t = setup();
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const id = await admin.as.mutation(api.adminProfiles.create, profileInput);
+    // Drafts are not public.
+    expect(await t.query(api.profiles.get, { id })).toBeNull();
+    await admin.as.mutation(api.adminProfiles.setPublication, { id, status: "published" });
+    const pub = await t.query(api.profiles.get, { id });
+    expect(pub?.displayName).toBe("Liya");
+    const page = await t.query(api.profiles.discover, { paginationOpts: { numItems: 10, cursor: null } });
+    expect(page.page.map((p) => p._id)).toContain(id);
+    const history = await admin.as.query(api.adminProfiles.history, { id });
+    expect(history.map((h) => h.action)).toEqual(expect.arrayContaining(["profile.created", "profile.publication_changed"]));
+  });
+
+  test("profiles of minors cannot be created", async () => {
+    const t = setup();
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const now = new Date();
+    const dob = `${now.getUTCFullYear() - 17}-01-01`;
+    await expect(admin.as.mutation(api.adminProfiles.create, { ...profileInput, dateOfBirth: dob })).rejects.toThrow(/18/);
+  });
+
+  test("publishing requires documented consent", async () => {
+    const t = setup();
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const id = await admin.as.mutation(api.adminProfiles.create, {
+      ...profileInput,
+      consentStatus: "pending",
+      consentSource: "",
+      consentDate: "",
+    });
+    await expect(admin.as.mutation(api.adminProfiles.setPublication, { id, status: "published" })).rejects.toThrow(/consent/i);
+    // "granted" without documentation is rejected outright.
+    await expect(
+      admin.as.mutation(api.adminProfiles.updateConsent, { id, consentStatus: "granted", consentSource: "", consentDate: "", photoConsent: true }),
+    ).rejects.toThrow(/documented/);
+  });
+
+  test("deletion requires archiving first and erases contact details", async () => {
+    const t = setup();
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const id = await admin.as.mutation(api.adminProfiles.create, profileInput);
+    await expect(admin.as.mutation(api.adminProfiles.remove, { id, confirmName: "Liya" })).rejects.toThrow(/Archive/);
+    await admin.as.mutation(api.adminProfiles.setPublication, { id, status: "archived" });
+    await admin.as.mutation(api.adminProfiles.remove, { id, confirmName: "Liya" });
+    expect(await t.run((ctx) => ctx.db.query("privateContacts").collect())).toHaveLength(0);
+  });
+});
+
+describe("private contact protection", () => {
+  test("public queries never include contact or consent fields", async () => {
+    const t = setup();
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const id = await insertProfile(t, admin.id, { phone: "+251987654321" });
+    const results = [
+      await t.query(api.profiles.get, { id }),
+      await t.query(api.profiles.featured, {}),
+      await t.query(api.profiles.discover, { paginationOpts: { numItems: 10, cursor: null } }),
+      await t.query(api.profiles.discover, { paginationOpts: { numItems: 10, cursor: null }, search: "test" }),
+      await t.query(api.unlocks.statusForProfile, { profileId: id }),
+    ];
+    const json = JSON.stringify(results);
+    expect(json).not.toContain("+251987654321");
+    expect(json).not.toContain("+251911000111");
+    expect(json).not.toMatch(/phone|whatsapp|consentSource|dateOfBirth/);
+  });
+
+  test("signed-in customer without unlock sees no contact", async () => {
+    const t = setup();
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const customer = await createUser(t, { email: "c@test.local" });
+    const id = await insertProfile(t, admin.id);
+    const s = await customer.as.query(api.unlocks.statusForProfile, { profileId: id });
+    expect(s && s.signedIn && s.contact).toBeNull();
+  });
+
+  test("audit logs never contain contact numbers", async () => {
+    const t = setup();
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const id = await admin.as.mutation(api.adminProfiles.create, profileInput);
+    await admin.as.mutation(api.adminProfiles.updateContact, { id, phone: "+251955555555", whatsapp: "+251955555555" });
+    const logs = await t.run((ctx) => ctx.db.query("auditLogs").collect());
+    const json = JSON.stringify(logs);
+    expect(json).not.toContain("+251955555555");
+    expect(json).not.toContain("+251911223344");
+  });
+
+  test("minors are never shown even if a record slipped into the published state", async () => {
+    const t = setup();
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const now = new Date();
+    const id = await insertProfile(t, admin.id, { dob: `${now.getUTCFullYear() - 16}-01-01` });
+    expect(await t.query(api.profiles.get, { id })).toBeNull();
+    const page = await t.query(api.profiles.discover, { paginationOpts: { numItems: 10, cursor: null } });
+    expect(page.page).toHaveLength(0);
+  });
+
+  test("advanced filters require a plan that includes them", async () => {
+    const t = setup();
+    const customer = await createUser(t, { email: "c@test.local" });
+    await expect(
+      customer.as.query(api.profiles.discover, { paginationOpts: { numItems: 10, cursor: null }, interests: ["Music"] }),
+    ).rejects.toThrow(/Advanced filters/);
+  });
+});

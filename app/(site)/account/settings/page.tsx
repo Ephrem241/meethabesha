@@ -1,0 +1,115 @@
+"use client";
+
+import { useAuthActions } from "@convex-dev/auth/react";
+import { useMutation, useQuery } from "convex/react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
+import { Field, Input } from "@/components/ui/input";
+import { Card, PageHeader } from "@/components/ui/misc";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { api } from "@/convex/_generated/api";
+import { useViewer } from "@/hooks/use-viewer";
+import { errorMessage } from "@/lib/errors";
+import { formatDate, humanize } from "@/lib/utils";
+
+export default function SettingsPage() {
+  const { viewer } = useViewer();
+  const update = useMutation(api.users.updateMyAccount);
+  const close = useMutation(api.users.closeMyAccount);
+  const reports = useQuery(api.reports.mine, {});
+  const { signOut } = useAuthActions();
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+
+  useEffect(() => {
+    if (viewer) {
+      setName(viewer.name ?? "");
+      setPhone(viewer.phone ?? "");
+    }
+  }, [viewer]);
+
+  if (!viewer) return null;
+
+  return (
+    <>
+      <PageHeader eyebrow="Account" title="Settings" />
+      <Card>
+        <h2 className="font-display text-xl">Profile</h2>
+        <form
+          className="mt-5 grid gap-4 sm:grid-cols-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            try {
+              await update({ name, phone: phone || undefined });
+              toast.success("Saved");
+            } catch (err) {
+              toast.error(errorMessage(err));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Field label="Name" htmlFor="s-name"><Input id="s-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
+          <Field label="Phone (optional)" htmlFor="s-phone" hint="Only used by support. Never shown to others."><Input id="s-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+          <Field label="Email" htmlFor="s-email" className="sm:col-span-2"><Input id="s-email" value={viewer.email ?? ""} disabled /></Field>
+          <div className="sm:col-span-2"><Button type="submit" loading={busy}>Save changes</Button></div>
+        </form>
+      </Card>
+
+      <Card className="mt-5">
+        <h2 className="font-display text-xl">My reports</h2>
+        {!reports || reports.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">You haven&apos;t reported any profiles.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-line">
+            {reports.map((r) => (
+              <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                <span>{r.profileName} · <span className="text-muted">{humanize(r.reason)}</span></span>
+                <span className="flex items-center gap-2 text-xs text-muted">{formatDate(r.createdAt)} <StatusBadge status={r.status} /></span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card className="mt-5 ring-1 ring-error/20">
+        <h2 className="font-display text-xl">Close account</h2>
+        <p className="mt-2 text-sm text-muted">Closing your account cancels any active subscription immediately, removes your login, name, email and favorites. Payment records are kept for accounting as required by law.</p>
+        <Button variant="danger" className="mt-4" onClick={() => setCloseOpen(true)}>Close my account</Button>
+      </Card>
+
+      <ConfirmDialog
+        open={closeOpen}
+        onOpenChange={setCloseOpen}
+        title="Close your account permanently?"
+        description="This can't be undone. Type CLOSE to confirm."
+        confirmLabel="Close account"
+        tone="danger"
+        loading={busy}
+        onConfirm={async () => {
+          if (confirmText !== "CLOSE") return toast.error("Type CLOSE to confirm.");
+          setBusy(true);
+          try {
+            await close({ confirm: "CLOSE" });
+            await signOut().catch(() => {});
+            toast.success("Your account has been closed.");
+            router.replace("/");
+          } catch (err) {
+            toast.error(errorMessage(err));
+            setBusy(false);
+          }
+        }}
+      >
+        <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="CLOSE" aria-label="Type CLOSE to confirm" />
+      </ConfirmDialog>
+    </>
+  );
+}

@@ -1,0 +1,136 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { ConvexError, v } from "convex/values";
+import { internalMutation, mutation, query } from "./_generated/server";
+import { logAudit } from "./lib/audit";
+import { getViewer, permissionsFor, requireUser, roleOf } from "./lib/permissions";
+import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
+import { role } from "./lib/validators";
+
+/** The signed-in user with their role, permissions and a subscription summary. */
+export const viewer = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return null;
+    const user = await ctx.db.get(userId);
+    if (!user) return null;
+    const status = user.status ?? "active";
+    const r = roleOf(user);
+    const sub = status === "active" ? await getActiveSubscription(ctx, user._id) : null;
+    const credits = sub ? await getCreditsForSubscription(ctx, sub._id) : null;
+    return {
+      _id: user._id,
+      name: user.name ?? null,
+      email: user.email ?? null,
+      phone: user.phone ?? null,
+      status,
+      role: r,
+      isStaff: r !== "customer",
+      permissions: permissionsFor(r),
+      createdAt: user._creationTime,
+      subscription: sub
+        ? {
+            planName: sub.planName,
+            planCode: sub.planCode,
+            currentPeriodEnd: sub.currentPeriodEnd,
+            remainingCredits: credits?.remainingCredits ?? 0,
+            totalCredits: credits?.totalCredits ?? 0,
+            advancedFilters: sub.advancedFilters,
+          }
+        : null,
+    };
+  },
+});
+
+export const updateMyAccount = mutation({
+  args: { name: v.string(), phone: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+    const name = args.name.trim();
+    if (name.length < 1 || name.length > 80) throw new ConvexError("Name must be 1–80 characters.");
+    const phone = args.phone?.trim() || undefined;
+    if (phone && !/^\+?[0-9 ()-]{7,20}$/.test(phone)) throw new ConvexError("Please enter a valid phone number.");
+    await ctx.db.patch(user._id, { name, phone });
+  },
+});
+
+/**
+ * Account closure: removes login credentials and personal identifiers, and
+ * cancels any active subscription. Payment records are retained (with no
+ * contact details) for accounting.
+ */
+export const closeMyAccount = mutation({
+  args: { confirm: v.literal("CLOSE") },
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    if (roleOf(user) === "super_admin") {
+      throw new ConvexError("A super admin account cannot be closed. Transfer the role first.");
+    }
+    const now = Date.now();
+    const subs = await ctx.db
+      .query("subscriptions")
+      .withIndex("by_user_status", (q) => q.eq("userId", user._id).eq("status", "active"))
+      .collect();
+    for (const s of subs) {
+      await ctx.db.patch(s._id, { status: "cancelled", cancelledAt: now, cancelReason: "account_closed", updatedAt: now });
+    }
+    for (const table of ["favorites", "blocks"] as const) {
+      const rows = await ctx.db.query(table).withIndex("by_user", (q) => q.eq("userId", user._id)).collect();
+      for (const r of rows) await ctx.db.delete(r._id);
+    }
+    const accounts = await ctx.db
+      .query("authAccounts")
+      .withIndex("userIdAndProvider", (q) => q.eq("userId", user._id))
+      .collect();
+    for (const a of accounts) await ctx.db.delete(a._id);
+    const sessions = await ctx.db
+      .query("authSessions")
+      .withIndex("userId", (q) => q.eq("userId", user._id))
+      .collect();
+    for (const s of sessions) {
+      const tokens = await ctx.db
+        .query("authRefreshTokens")
+        .withIndex("sessionId", (q) => q.eq("sessionId", s._id))
+        .collect();
+      for (const t of tokens) await ctx.db.delete(t._id);
+      await ctx.db.delete(s._id);
+    }
+    await ctx.db.patch(user._id, {
+      name: undefined,
+      email: undefined,
+      phone: undefined,
+      status: "closed",
+      closedAt: now,
+    });
+    await logAudit(ctx, { adminId: user._id, action: "account.closed", targetType: "user", targetId: user._id });
+  },
+});
+
+/** Lightweight check used by layouts. */
+export const isSignedIn = query({
+  args: {},
+  handler: async (ctx) => !!(await getViewer(ctx)),
+});
+
+/**
+ * Bootstrap / emergency role assignment. Internal: only callable with a deploy
+ * key, e.g. `npx convex run users:grantRole '{"email":"you@example.com","role":"super_admin"}'`.
+ */
+export const grantRole = internalMutation({
+  args: { email: v.string(), role },
+  handler: async (ctx, args) => {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("email", (q) => q.eq("email", args.email.trim().toLowerCase()))
+      .unique();
+    if (!user) throw new ConvexError("No user with that email. Register first, then grant the role.");
+    await ctx.db.patch(user._id, { role: args.role });
+    await logAudit(ctx, {
+      action: "admin.role_granted",
+      targetType: "user",
+      targetId: user._id,
+      metadata: { role: args.role, via: "cli" },
+    });
+    return user._id;
+  },
+});

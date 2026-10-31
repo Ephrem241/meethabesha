@@ -1,0 +1,35 @@
+import { ProsePage } from "@/components/site/prose-page";
+import { siteConfig } from "@/lib/site";
+
+export const metadata = { title: "Privacy policy" };
+
+export default function PrivacyPage() {
+  return (
+    <ProsePage eyebrow="Legal" title="Privacy policy" updated="31 October 2026">
+      <p className="rounded-xl bg-warning/10 p-4 text-sm text-warning ring-1 ring-warning/30">This policy is a starting template and must be reviewed by a qualified lawyer before launch.</p>
+      <h2>What we collect</h2>
+      <ul>
+        <li><strong>Members:</strong> name, email, optional phone, password (stored as a secure hash), subscriptions, payment records, unlocks, favorites, blocks and reports.</li>
+        <li><strong>People featured on profiles:</strong> the profile information and photos they agreed to publish, their contact details, and a record of their consent.</li>
+        <li><strong>Payments:</strong> processed by our payment provider. We store the amount, status and transaction reference — never card or mobile-money credentials.</li>
+      </ul>
+      <h2>How we use it</h2>
+      <ul>
+        <li>To provide discovery, subscriptions and contact unlocking.</li>
+        <li>To verify payments, prevent fraud and keep the platform safe.</li>
+        <li>To send transactional emails such as password resets and payment confirmations.</li>
+      </ul>
+      <h2>Who can see what</h2>
+      <p>Public profile information is visible to visitors. Contact details are visible only to members who unlock them and to authorized staff. Our staff access is role-based and recorded in audit logs.</p>
+      <h2>Your choices</h2>
+      <ul>
+        <li>Members can edit their details and close their account from Settings.</li>
+        <li>People featured on profiles can request correction, removal or consent withdrawal through our removal request form.</li>
+      </ul>
+      <h2>Retention</h2>
+      <p>Closed accounts are anonymized. Payment records are retained as required for accounting. Deleted profiles have their photos and contact details erased.</p>
+      <h2>Contact</h2>
+      <p>Questions about privacy at {siteConfig.name}? Contact our support team using the email shown in your account.</p>
+    </ProsePage>
+  );
+}
