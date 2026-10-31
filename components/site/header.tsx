@@ -23,7 +23,8 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-midnight/80 backdrop-blur-xl pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Logo />
+        {/* On narrow phones show only the mark so Sign in + Join free fit beside it. */}
+        <Logo className="min-w-0 [&>span]:max-[399px]:sr-only" />
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
           {NAV.map((n) => (
             <Link
@@ -52,7 +53,7 @@ export function SiteHeader() {
             </>
           ) : (
             <>
-              <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+              <Button asChild variant="ghost" size="sm" className="px-3 sm:px-3.5">
                 <Link href="/login">Sign in</Link>
               </Button>
               <Button asChild size="sm">
