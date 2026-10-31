@@ -26,8 +26,19 @@ export function ProfilePhoto({
 }) {
   if (src) {
     return (
-      <div className={cn("relative overflow-hidden bg-plum", className)}>
-        <Image src={src} alt={`Photo of ${name}`} fill sizes={sizes} priority={priority} className="object-cover" />
+      <div data-protected className={cn("protected-media relative overflow-hidden bg-plum", className)}>
+        <Image
+          src={src}
+          alt={`Photo of ${name}`}
+          fill
+          sizes={sizes}
+          priority={priority}
+          draggable={false}
+          className="pointer-events-none object-cover"
+        />
+        {/* Transparent shield: long-press / right-click hits this instead of the <img>, so
+            browsers don't offer "Save image", "Share image" or "Open image in new tab". */}
+        <div aria-hidden className="absolute inset-0" onContextMenu={(e) => e.preventDefault()} />
       </div>
     );
   }

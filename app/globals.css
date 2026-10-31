@@ -68,6 +68,33 @@
   color: transparent;
 }
 
+/* Profile photos: no selection, no drag, no iOS long-press "Save/Share image" callout. */
+@utility protected-media {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  & img {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+  }
+}
+
+/* Blur every photo while the page is hidden, unfocused, printing or a screenshot key was pressed. */
+html[data-shield="on"] [data-protected] {
+  filter: blur(28px) brightness(0.6);
+  transition: none;
+}
+
+/* Printing or "save as PDF" never includes photos. */
+@media print {
+  [data-protected] {
+    visibility: hidden !important;
+  }
+}
+
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {

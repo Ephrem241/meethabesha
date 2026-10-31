@@ -3,6 +3,7 @@ import "@fontsource-variable/fraunces";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { siteConfig } from "@/lib/site";
+import { ContentProtection } from "@/components/site/content-protection";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
@@ -35,7 +36,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          <ContentProtection />
+          {children}
+        </Providers>
       </body>
     </html>
   );
