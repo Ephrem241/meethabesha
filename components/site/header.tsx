@@ -22,9 +22,9 @@ export function SiteHeader() {
   const { viewer, isLoading } = useViewer();
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-midnight/80 backdrop-blur-xl pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        {/* On narrow phones show only the mark so Sign in + Join free fit beside it. */}
-        <Logo className="min-w-0 [&>span]:max-[399px]:sr-only" />
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6">
+        {/* Smaller wordmark on phones so it fits beside Sign in + Join free; on the narrowest screens it wraps to two lines. */}
+        <Logo className="gap-2 max-sm:min-w-0 sm:gap-2.5 [&>span]:leading-tight [&>span]:text-[15px] sm:[&>span]:text-lg [&>svg]:size-7 [&>svg]:shrink-0 sm:[&>svg]:size-8" />
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
           {NAV.map((n) => (
             <Link
@@ -39,7 +39,7 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {isLoading ? (
             <div className="size-10 animate-pulse rounded-full bg-ivory/8" />
           ) : viewer ? (
@@ -53,10 +53,10 @@ export function SiteHeader() {
             </>
           ) : (
             <>
-              <Button asChild variant="ghost" size="sm" className="px-3 sm:px-3.5">
+              <Button asChild variant="ghost" size="sm" className="px-2.5 sm:px-3.5">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild size="sm">
+              <Button asChild size="sm" className="px-3 sm:px-3.5">
                 <Link href="/register">Join free</Link>
               </Button>
             </>
