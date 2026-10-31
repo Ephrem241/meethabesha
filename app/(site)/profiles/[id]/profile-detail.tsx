@@ -10,12 +10,15 @@ import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
+import type { PublicProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { SafetyActions } from "./safety-actions";
 import { UnlockPanel } from "./unlock-panel";
 
-export function ProfileDetail({ id }: { id: string }) {
-  const profile = useQuery(api.profiles.get, { id });
+export function ProfileDetail({ id, initialProfile }: { id: string; initialProfile?: PublicProfile | null }) {
+  // Server-rendered snapshot until the live subscription connects, then live updates (e.g. unpublished → null).
+  const live = useQuery(api.profiles.get, { id });
+  const profile = live === undefined ? initialProfile : live;
   const status = useQuery(api.unlocks.statusForProfile, { profileId: id });
   const router = useRouter();
 
