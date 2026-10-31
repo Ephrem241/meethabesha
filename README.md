@@ -177,9 +177,10 @@ If no payment mode is configured, the plans page shows that payments are unavail
 - **Chapa has not been tested against the live API** from this environment (no merchant credentials or network access
   to Chapa). The integration follows Chapa's documented initialize/verify endpoints; run a sandbox payment with
   your test keys before launch. Test mode is clearly labelled and refuses to run unless `ALLOW_TEST_PAYMENTS=true`.
-- **End-to-end browser flows against a live Convex deployment were not run here** (the build sandbox couldn't reach
-  Convex). Backend rules are covered by the convex-test suite; UI was verified by type-check, production build and
-  screenshots. Walk through flows A–D and the admin flows on a dev deployment before launch.
+- **End-to-end browser flows were run against the live dev deployment** (test payment mode): anonymous browse →
+  sign-in prompt, register, "subscription required" prompt, test checkout → plan activated with credits, unlock
+  reveals contact and decrements credits, account subscription/unlocked pages, and every `/admin` page with live data.
+  Repeat the payment step with real Chapa sandbox keys, and on the production deployment, before launch.
 - Email requires a Resend account and verified sending domain.
 - Dashboard metrics scan tables — fine at launch scale; switch to `@convex-dev/aggregate` counters as data grows.
 - Privacy policy and terms are templates and need legal review for Ethiopian law.

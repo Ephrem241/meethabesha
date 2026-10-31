@@ -1,15 +1,14 @@
 /* eslint-disable */
-  /**
-   * Generated `api` utility.
-   *
-   * THIS CODE IS AUTOMATICALLY GENERATED.
-   *
-   * To regenerate, run `npx convex dev`.
-   * @module
-   */
-  
-  import type { ApiFromModules, FilterApi, FunctionReference } from "convex/server";
-  import type * as admin from "../admin.js";
+/**
+ * Generated `api` utility.
+ *
+ * THIS CODE IS AUTOMATICALLY GENERATED.
+ *
+ * To regenerate, run `npx convex dev`.
+ * @module
+ */
+
+import type * as admin from "../admin.js";
 import type * as adminProfiles from "../adminProfiles.js";
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
@@ -38,44 +37,67 @@ import type * as subscriptions from "../subscriptions.js";
 import type * as unlocks from "../unlocks.js";
 import type * as users from "../users.js";
 
-  /**
-   * A utility for referencing Convex functions in your app's API.
-   *
-   * Usage:
-   * ```js
-   * const myFunctionReference = api.myModule.myFunction;
-   * ```
-   */
-  declare const fullApi: ApiFromModules<{
-    "admin": typeof admin,
-"adminProfiles": typeof adminProfiles,
-"auth": typeof auth,
-"crons": typeof crons,
-"favorites": typeof favorites,
-"http": typeof http,
-"lib/audit": typeof lib_audit,
-"lib/billing": typeof lib_billing,
-"lib/dates": typeof lib_dates,
-"lib/email": typeof lib_email,
-"lib/paymentProviders": typeof lib_paymentProviders,
-"lib/permissions": typeof lib_permissions,
-"lib/profiles": typeof lib_profiles,
-"lib/rateLimit": typeof lib_rateLimit,
-"lib/settings": typeof lib_settings,
-"lib/subscriptions": typeof lib_subscriptions,
-"lib/validators": typeof lib_validators,
-"passwordReset": typeof passwordReset,
-"payments": typeof payments,
-"paymentsHttp": typeof paymentsHttp,
-"plans": typeof plans,
-"profiles": typeof profiles,
-"reports": typeof reports,
-"seed": typeof seed,
-"settings": typeof settings,
-"subscriptions": typeof subscriptions,
-"unlocks": typeof unlocks,
-"users": typeof users,
-  }>;
-  export declare const api: FilterApi<typeof fullApi, FunctionReference<any, "public">>;
-  export declare const internal: FilterApi<typeof fullApi, FunctionReference<any, "internal">>;
-  
+import type {
+  ApiFromModules,
+  FilterApi,
+  FunctionReference,
+} from "convex/server";
+
+declare const fullApi: ApiFromModules<{
+  admin: typeof admin;
+  adminProfiles: typeof adminProfiles;
+  auth: typeof auth;
+  crons: typeof crons;
+  favorites: typeof favorites;
+  http: typeof http;
+  "lib/audit": typeof lib_audit;
+  "lib/billing": typeof lib_billing;
+  "lib/dates": typeof lib_dates;
+  "lib/email": typeof lib_email;
+  "lib/paymentProviders": typeof lib_paymentProviders;
+  "lib/permissions": typeof lib_permissions;
+  "lib/profiles": typeof lib_profiles;
+  "lib/rateLimit": typeof lib_rateLimit;
+  "lib/settings": typeof lib_settings;
+  "lib/subscriptions": typeof lib_subscriptions;
+  "lib/validators": typeof lib_validators;
+  passwordReset: typeof passwordReset;
+  payments: typeof payments;
+  paymentsHttp: typeof paymentsHttp;
+  plans: typeof plans;
+  profiles: typeof profiles;
+  reports: typeof reports;
+  seed: typeof seed;
+  settings: typeof settings;
+  subscriptions: typeof subscriptions;
+  unlocks: typeof unlocks;
+  users: typeof users;
+}>;
+
+/**
+ * A utility for referencing Convex functions in your app's public API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = api.myModule.myFunction;
+ * ```
+ */
+export declare const api: FilterApi<
+  typeof fullApi,
+  FunctionReference<any, "public">
+>;
+
+/**
+ * A utility for referencing Convex functions in your app's internal API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = internal.myModule.myFunction;
+ * ```
+ */
+export declare const internal: FilterApi<
+  typeof fullApi,
+  FunctionReference<any, "internal">
+>;
+
+export declare const components: {};
