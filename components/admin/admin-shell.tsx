@@ -1,0 +1,119 @@
+"use client";
+
+import * as D from "@radix-ui/react-dialog";
+import { BarChart3, CreditCard, Flag, Gem, LayoutDashboard, Menu, ScrollText, Settings, Ticket, Unlock, UserRound, Users, X } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { LogoMark } from "@/components/site/logo";
+import { Skeleton } from "@/components/ui/misc";
+import { useViewer } from "@/hooks/use-viewer";
+import { siteConfig } from "@/lib/site";
+import { cn, humanize } from "@/lib/utils";
+
+type Perm = string;
+const NAV: { href: string; label: string; icon: typeof Users; perm: Perm }[] = [
+  { href: "/admin", label: "Overview", icon: LayoutDashboard, perm: "dashboard.read" },
+  { href: "/admin/profiles", label: "Profiles", icon: UserRound, perm: "profiles.read" },
+  { href: "/admin/reports", label: "Moderation", icon: Flag, perm: "reports.manage" },
+  { href: "/admin/customers", label: "Customers", icon: Users, perm: "customers.read" },
+  { href: "/admin/subscriptions", label: "Subscriptions", icon: Ticket, perm: "subscriptions.read" },
+  { href: "/admin/payments", label: "Payments", icon: CreditCard, perm: "payments.read" },
+  { href: "/admin/credits", label: "Credits", icon: BarChart3, perm: "subscriptions.read" },
+  { href: "/admin/unlocks", label: "Unlocks", icon: Unlock, perm: "unlocks.read" },
+  { href: "/admin/plans", label: "Plans", icon: Gem, perm: "dashboard.read" },
+  { href: "/admin/audit-logs", label: "Audit logs", icon: ScrollText, perm: "audit.read" },
+  { href: "/admin/settings", label: "Settings", icon: Settings, perm: "settings.manage" },
+];
+
+function NavList({ perms, onNavigate }: { perms: string[]; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  return (
+    <ul className="space-y-0.5">
+      {NAV.filter((n) => perms.includes(n.perm)).map(({ href, label, icon: Icon }) => {
+        const active = href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
+        return (
+          <li key={href}>
+            <Link
+              href={href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition", active ? "bg-rose/15 text-ivory ring-1 ring-rose/30" : "text-ivory/70 hover:bg-ivory/5 hover:text-ivory")}
+            >
+              <Icon className={cn("size-4", active ? "text-rose" : "text-muted")} /> {label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Staff-only shell. The backend enforces every permission independently. */
+export function AdminShell({ children }: { children: React.ReactNode }) {
+  const { viewer, isLoading, isAuthenticated } = useViewer();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) router.replace("/login?next=/admin");
+  }, [isLoading, isAuthenticated, router]);
+
+  if (isLoading || !viewer) {
+    return <div className="mx-auto max-w-5xl space-y-4 p-8"><Skeleton className="h-10 w-1/3" /><Skeleton className="h-64" /></div>;
+  }
+  if (!viewer.isStaff || viewer.status !== "active") {
+    return (
+      <div className="grid min-h-dvh place-items-center px-4 text-center">
+        <div>
+          <h1 className="font-display text-3xl">Staff access only</h1>
+          <p className="mt-3 text-muted">Your account doesn&apos;t have access to the admin dashboard.</p>
+          <Link href="/" className="mt-6 inline-block text-gold hover:underline">Back to {siteConfig.name}</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const header = (
+    <div className="flex items-center gap-2.5 px-2">
+      <LogoMark className="size-7" />
+      <div className="leading-tight">
+        <div className="font-display text-base">{siteConfig.name}</div>
+        <div className="text-[11px] uppercase tracking-widest text-gold">Admin</div>
+      </div>
+    </div>
+  );
+  const footer = (
+    <div className="rounded-xl bg-midnight/50 p-3 text-xs ring-1 ring-line">
+      <div className="truncate font-medium">{viewer.email}</div>
+      <div className="text-muted">{humanize(viewer.role)}</div>
+      <Link href="/" className="mt-2 inline-block text-gold hover:underline">View site →</Link>
+    </div>
+  );
+
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r border-line bg-midnight-2 p-4 lg:flex">
+        {header}
+        <nav className="flex-1 overflow-y-auto" aria-label="Admin"><NavList perms={viewer.permissions} /></nav>
+        {footer}
+      </aside>
+      <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-midnight/90 px-4 backdrop-blur lg:hidden">
+        {header}
+        <D.Root open={open} onOpenChange={setOpen}>
+          <D.Trigger className="grid size-10 place-items-center rounded-full hover:bg-ivory/8" aria-label="Open menu"><Menu className="size-5" /></D.Trigger>
+          <D.Portal>
+            <D.Overlay className="fixed inset-0 z-40 bg-black/60" />
+            <D.Content className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-6 bg-midnight-2 p-4 shadow-2xl">
+              <D.Title className="sr-only">Admin navigation</D.Title>
+              <D.Description className="sr-only">Navigate admin sections</D.Description>
+              <div className="flex items-center justify-between">{header}<D.Close className="grid size-9 place-items-center rounded-full hover:bg-ivory/8" aria-label="Close menu"><X className="size-4" /></D.Close></div>
+              <nav className="flex-1 overflow-y-auto" aria-label="Admin"><NavList perms={viewer.permissions} onNavigate={() => setOpen(false)} /></nav>
+              {footer}
+            </D.Content>
+          </D.Portal>
+        </D.Root>
+      </div>
+      <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</main>
+    </div>
+  );
+}

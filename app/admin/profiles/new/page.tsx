@@ -1,0 +1,120 @@
+"use client";
+
+import { useMutation } from "convex/react";
+import { ArrowDown, ArrowUp, ImagePlus, Star, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { ConsentFields, EMPTY_CONSENT, type ConsentValue } from "@/components/admin/consent-fields";
+import { EMPTY_BASICS, ProfileBasicsFields, validateBasics, type ProfileBasics } from "@/components/admin/profile-basics";
+import { ACCEPTED_IMAGES, uploadImages } from "@/components/admin/upload";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/input";
+import { Card, PageHeader } from "@/components/ui/misc";
+import { api } from "@/convex/_generated/api";
+import { errorMessage } from "@/lib/errors";
+
+type LocalPhoto = { file: File; url: string };
+
+export default function NewProfilePage() {
+  const router = useRouter();
+  const create = useMutation(api.adminProfiles.create);
+  const getUploadUrl = useMutation(api.adminProfiles.generateUploadUrl);
+  const [basics, setBasics] = useState<ProfileBasics>(EMPTY_BASICS);
+  const [contact, setContact] = useState({ phone: "", whatsapp: "", alternativeContact: "" });
+  const [consent, setConsent] = useState<ConsentValue>(EMPTY_CONSENT);
+  const [photos, setPhotos] = useState<LocalPhoto[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+  useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
+
+  const move = (i: number, d: -1 | 1) =>
+    setPhotos((ps) => {
+      const next = [...ps];
+      const j = i + d;
+      if (j < 0 || j >= next.length) return ps;
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const err = validateBasics(basics);
+    if (err) return toast.error(err);
+    if (consent.consentStatus === "granted" && (!consent.consentSource.trim() || !consent.consentDate)) return toast.error("Granted consent needs a source and a date.");
+    setBusy(true);
+    try {
+      const photoIds = await uploadImages(photos.map((p) => p.file), () => getUploadUrl());
+      const id = await create({ ...basics, ...contact, ...consent, photoIds });
+      toast.success("Profile created as a draft");
+      router.push(`/admin/profiles/${id}`);
+    } catch (err) {
+      toast.error(err instanceof Error && !("data" in err) ? err.message : errorMessage(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="mx-auto max-w-3xl space-y-5">
+      <PageHeader eyebrow="Profiles" title="New profile" description="Create profiles only with the documented permission of the person represented. New profiles start as drafts." />
+      <Card>
+        <h2 className="mb-4 font-display text-xl">Basic information</h2>
+        <ProfileBasicsFields value={basics} onChange={setBasics} />
+      </Card>
+      <Card>
+        <h2 className="font-display text-xl">Photographs</h2>
+        <p className="mt-1 text-sm text-muted">The first photo is the main photo. JPEG, PNG, WebP or AVIF up to 8 MB each.</p>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {photos.map((p, i) => (
+            <div key={p.url} className="relative overflow-hidden rounded-xl ring-1 ring-line">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.url} alt={`Upload preview ${i + 1}`} className="aspect-[3/4] w-full object-cover" />
+              {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-gold px-2 py-0.5 text-[10px] font-semibold text-midnight">Main</span>}
+              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/60 p-1">
+                <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="grid size-8 place-items-center rounded-lg disabled:opacity-30" aria-label="Move earlier"><ArrowUp className="size-4 -rotate-90" /></button>
+                {i !== 0 && <button type="button" onClick={() => setPhotos((ps) => [ps[i], ...ps.filter((_, j) => j !== i)])} className="grid size-8 place-items-center rounded-lg" aria-label="Make main photo"><Star className="size-4" /></button>}
+                <button type="button" onClick={() => { URL.revokeObjectURL(p.url); setPhotos((ps) => ps.filter((_, j) => j !== i)); }} className="grid size-8 place-items-center rounded-lg text-error" aria-label="Remove photo"><Trash2 className="size-4" /></button>
+                <button type="button" onClick={() => move(i, 1)} disabled={i === photos.length - 1} className="grid size-8 place-items-center rounded-lg disabled:opacity-30" aria-label="Move later"><ArrowDown className="size-4 -rotate-90" /></button>
+              </div>
+            </div>
+          ))}
+          {photos.length < 12 && (
+            <label className="grid aspect-[3/4] cursor-pointer place-items-center rounded-xl border-2 border-dashed border-line text-muted transition hover:border-gold/50 hover:text-ivory">
+              <span className="flex flex-col items-center gap-2 text-sm"><ImagePlus className="size-6" /> Add photos</span>
+              <input
+                type="file"
+                accept={ACCEPTED_IMAGES}
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []).slice(0, 12 - photos.length);
+                  setPhotos((ps) => [...ps, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          )}
+        </div>
+      </Card>
+      <Card>
+        <h2 className="font-display text-xl">Private contact information</h2>
+        <p className="mt-1 text-sm text-muted">Stored separately and only revealed to customers who unlock this profile.</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <Field label="Phone number" htmlFor="ct-phone"><Input id="ct-phone" type="tel" placeholder="+251 9..." value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} /></Field>
+          <Field label="WhatsApp number" htmlFor="ct-wa"><Input id="ct-wa" type="tel" placeholder="+251 9..." value={contact.whatsapp} onChange={(e) => setContact({ ...contact, whatsapp: e.target.value })} /></Field>
+          <Field label="Alternative contact (optional)" htmlFor="ct-alt" className="sm:col-span-2"><Input id="ct-alt" maxLength={120} placeholder="e.g. Telegram @username" value={contact.alternativeContact} onChange={(e) => setContact({ ...contact, alternativeContact: e.target.value })} /></Field>
+        </div>
+      </Card>
+      <Card>
+        <h2 className="mb-4 font-display text-xl">Consent</h2>
+        <ConsentFields value={consent} onChange={setConsent} />
+      </Card>
+      <div className="flex justify-end gap-2 pb-10">
+        <Button type="button" variant="ghost" onClick={() => router.back()}>Cancel</Button>
+        <Button type="submit" loading={busy}>Create draft profile</Button>
+      </div>
+    </form>
+  );
+}
