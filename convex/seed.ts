@@ -19,11 +19,20 @@ const DEMO = [
   { displayName: "Abel", dob: "1993-03-17", gender: "Man", city: "Dire Dawa", loc: "Kezira", bio: "Teacher, chess player and a lover of old Ethiopian music. Looking for someone kind and witty.", interests: ["Chess", "Music", "Teaching", "Reading"], languages: ["Amharic", "English", "Somali"], intentions: ["Long-term relationship"] },
 ];
 
+/**
+ * Inserts the demo profiles (published, with fictional contacts). Safe to re-run:
+ * does nothing if demo profiles already exist. `adminEmail` is optional and only
+ * records who created them, so this works on a fresh deployment with no users.
+ */
 export const demoProfiles = internalMutation({
-  args: { adminEmail: v.string() },
+  args: { adminEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const admin = await ctx.db.query("users").withIndex("email", (q) => q.eq("email", args.adminEmail.toLowerCase())).unique();
-    if (!admin) throw new ConvexError("Admin account not found.");
+    const admin = args.adminEmail
+      ? await ctx.db.query("users").withIndex("email", (q) => q.eq("email", args.adminEmail!.toLowerCase())).unique()
+      : null;
+    if (args.adminEmail && !admin) throw new ConvexError("Admin account not found.");
+    const existing = (await ctx.db.query("profiles").collect()).filter((p) => p.isDemo).length;
+    if (existing > 0) return `Demo profiles already exist (${existing}); nothing inserted.`;
     const now = Date.now();
     let i = 0;
     for (const d of DEMO) {
@@ -41,7 +50,7 @@ export const demoProfiles = internalMutation({
         featured: i <= 4,
         searchText: buildSearchText(profile),
         isDemo: true,
-        createdBy: admin._id,
+        createdBy: admin?._id,
         createdAt: now,
         updatedAt: now,
       });
@@ -56,7 +65,7 @@ export const demoProfiles = internalMutation({
         updatedAt: now,
       });
     }
-    await logAudit(ctx, { adminId: admin._id, action: "seed.demo_profiles", targetType: "profile", metadata: { count: DEMO.length } });
+    await logAudit(ctx, { adminId: admin?._id, action: "seed.demo_profiles", targetType: "profile", metadata: { count: DEMO.length } });
     return `Inserted ${DEMO.length} demo profiles.`;
   },
 });

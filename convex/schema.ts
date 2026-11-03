@@ -75,7 +75,7 @@ export default defineSchema({
     // Lower-cased concatenation used by the search index.
     searchText: v.string(),
     isDemo: v.optional(v.boolean()),
-    createdBy: v.id("users"),
+    createdBy: v.optional(v.id("users")), // unset for seeded demo profiles
     updatedBy: v.optional(v.id("users")),
     createdAt: v.number(),
     updatedAt: v.number(),
