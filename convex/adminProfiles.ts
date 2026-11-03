@@ -335,7 +335,7 @@ export const create = mutation({
       createdAt: now,
       updatedAt: now,
     });
-    await ctx.db.insert("privateContacts", {
+    const contactId = await ctx.db.insert("privateContacts", {
       profileId: id,
       ...contact,
       ...consent,
@@ -350,7 +350,22 @@ export const create = mutation({
       targetId: id,
       metadata: { displayName: profile.displayName, photos: args.photos.length, consentStatus: consent.consentStatus },
     });
-    return id;
+
+    // Go live straight away when nothing blocks publishing (adult, documented
+    // consent, photo consent). Identity verification is optional and can be
+    // added later; otherwise the profile stays a draft and the reasons are returned.
+    const blockers = publishBlockers((await ctx.db.get(id))!, await ctx.db.get(contactId));
+    if (blockers.length === 0) {
+      await ctx.db.patch(id, { publicationStatus: "published", publishedAt: now });
+      await logAudit(ctx, {
+        adminId: admin._id,
+        action: "profile.publication_changed",
+        targetType: "profile",
+        targetId: id,
+        metadata: { from: "draft", to: "published", via: "create" },
+      });
+    }
+    return { id, published: blockers.length === 0, blockers };
   },
 });
 

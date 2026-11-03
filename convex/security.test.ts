@@ -94,13 +94,12 @@ describe("role-based access control", () => {
 });
 
 describe("profile management rules", () => {
-  test("admin create -> publish flow makes the profile discoverable", async () => {
+  test("creating a profile with documented consent publishes it immediately, without verification", async () => {
     const t = setup();
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
-    const id = await admin.as.mutation(api.adminProfiles.create, profileInput);
-    // Drafts are not public.
-    expect(await t.query(api.profiles.get, { id })).toBeNull();
-    await admin.as.mutation(api.adminProfiles.setPublication, { id, status: "published" });
+    const { id, published, blockers } = await admin.as.mutation(api.adminProfiles.create, profileInput);
+    expect(published).toBe(true);
+    expect(blockers).toEqual([]);
     const pub = await t.query(api.profiles.get, { id });
     expect(pub?.displayName).toBe("Liya");
     const page = await t.query(api.profiles.discover, { paginationOpts: { numItems: 10, cursor: null } });
@@ -120,12 +119,16 @@ describe("profile management rules", () => {
   test("publishing requires documented consent", async () => {
     const t = setup();
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
-    const id = await admin.as.mutation(api.adminProfiles.create, {
+    const { id, published, blockers } = await admin.as.mutation(api.adminProfiles.create, {
       ...profileInput,
       consentStatus: "pending",
       consentSource: "",
       consentDate: "",
     });
+    // Without consent the new profile stays a draft and is not public.
+    expect(published).toBe(false);
+    expect(blockers.join(" ")).toMatch(/consent/i);
+    expect(await t.query(api.profiles.get, { id })).toBeNull();
     await expect(admin.as.mutation(api.adminProfiles.setPublication, { id, status: "published" })).rejects.toThrow(/consent/i);
     // "granted" without documentation is rejected outright.
     await expect(
@@ -136,7 +139,7 @@ describe("profile management rules", () => {
   test("deletion requires archiving first and erases contact details", async () => {
     const t = setup();
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
-    const id = await admin.as.mutation(api.adminProfiles.create, profileInput);
+    const { id } = await admin.as.mutation(api.adminProfiles.create, profileInput);
     await expect(admin.as.mutation(api.adminProfiles.remove, { id, confirmName: "Liya" })).rejects.toThrow(/Archive/);
     await admin.as.mutation(api.adminProfiles.setPublication, { id, status: "archived" });
     await admin.as.mutation(api.adminProfiles.remove, { id, confirmName: "Liya" });
@@ -174,7 +177,7 @@ describe("private contact protection", () => {
   test("audit logs never contain contact numbers", async () => {
     const t = setup();
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
-    const id = await admin.as.mutation(api.adminProfiles.create, profileInput);
+    const { id } = await admin.as.mutation(api.adminProfiles.create, profileInput);
     await admin.as.mutation(api.adminProfiles.updateContact, { id, phone: "+251955555555", whatsapp: "+251955555555" });
     const logs = await t.run((ctx) => ctx.db.query("auditLogs").collect());
     const json = JSON.stringify(logs);

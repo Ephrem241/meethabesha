@@ -88,8 +88,9 @@ export default function NewProfilePage() {
     setBusy(true);
     try {
       const uploaded = await uploadPreparedPhotos(photos, () => getUploadUrl());
-      const id = await create({ ...basics, ...contact, ...consent, photos: uploaded });
-      toast.success("Profile created as a draft");
+      const { id, published, blockers } = await create({ ...basics, ...contact, ...consent, photos: uploaded });
+      if (published) toast.success("Profile published");
+      else toast.warning(`Saved as a draft: ${blockers.join(" ")}`, { duration: 10000 });
       router.push(`/admin/profiles/${id}`);
     } catch (err) {
       toast.error(err instanceof Error && !("data" in err) ? err.message : errorMessage(err));
@@ -99,7 +100,7 @@ export default function NewProfilePage() {
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-3xl space-y-5">
-      <PageHeader eyebrow="Profiles" title="New profile" description="Create profiles only with the documented permission of the person represented. New profiles start as drafts." />
+      <PageHeader eyebrow="Profiles" title="New profile" description="Create profiles only with the documented permission of the person represented. A profile goes live as soon as it's created, provided consent is recorded below and the person is 18 or older." />
       <Card>
         <h2 className="mb-4 font-display text-xl">Basic information</h2>
         <ProfileBasicsFields value={basics} onChange={setBasics} />
@@ -173,7 +174,7 @@ export default function NewProfilePage() {
       </Card>
       <div className="flex justify-end gap-2 pb-10">
         <Button type="button" variant="ghost" onClick={() => router.back()}>Cancel</Button>
-        <Button type="submit" loading={busy} disabled={processing > 0}>Create draft profile</Button>
+        <Button type="submit" loading={busy} disabled={processing > 0}>Create and publish</Button>
       </div>
       <HeadPicker
         src={picking !== null ? (photos[picking]?.originalUrl ?? null) : null}
