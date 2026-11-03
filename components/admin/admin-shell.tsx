@@ -1,12 +1,14 @@
 "use client";
 
 import * as D from "@radix-ui/react-dialog";
+import { useQuery } from "convex/react";
 import { BarChart3, CreditCard, Flag, Gem, LayoutDashboard, Menu, ScrollText, Settings, Ticket, Unlock, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogoMark } from "@/components/site/logo";
 import { Skeleton } from "@/components/ui/misc";
+import { api } from "@/convex/_generated/api";
 import { useViewer } from "@/hooks/use-viewer";
 import { siteConfig } from "@/lib/site";
 import { cn, humanize } from "@/lib/utils";
@@ -28,6 +30,8 @@ const NAV: { href: string; label: string; icon: typeof Users; perm: Perm }[] = [
 
 function NavList({ perms, onNavigate }: { perms: string[]; onNavigate?: () => void }) {
   const pathname = usePathname();
+  // Payment proofs waiting for a decision, shown as a badge on "Payments".
+  const toReview = useQuery(api.payments.reviewCount, perms.includes("payments.review") ? {} : "skip");
   return (
     <ul className="space-y-0.5">
       {NAV.filter((n) => perms.includes(n.perm)).map(({ href, label, icon: Icon }) => {
@@ -41,6 +45,9 @@ function NavList({ perms, onNavigate }: { perms: string[]; onNavigate?: () => vo
               className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition", active ? "bg-rose/15 text-ivory ring-1 ring-rose/30" : "text-ivory/70 hover:bg-ivory/5 hover:text-ivory")}
             >
               <Icon className={cn("size-4", active ? "text-rose" : "text-muted")} /> {label}
+              {href === "/admin/payments" && !!toReview && (
+                <span className="ml-auto rounded-full bg-rose px-2 py-0.5 text-[11px] font-semibold text-ivory" aria-label={`${toReview} payments awaiting review`}>{toReview}</span>
+              )}
             </Link>
           </li>
         );

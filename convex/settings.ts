@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { logAudit } from "./lib/audit";
+import { activeAccounts } from "./paymentAccounts";
 import { requirePermission } from "./lib/permissions";
 import { getSettings, SETTINGS_DEFAULTS } from "./lib/settings";
 
@@ -12,17 +13,11 @@ export const publicSettings = query({
     return {
       creditsRollover: s.creditsRollover,
       supportEmail: s.supportEmail,
-      paymentMode: paymentMode(),
+      // Payments open once at least one active payment account is configured.
+      paymentsOpen: (await activeAccounts(ctx)).length > 0,
     };
   },
 });
-
-export function paymentMode(): "chapa" | "test" | "disabled" {
-  const provider = process.env.PAYMENT_PROVIDER;
-  if (provider === "chapa" && process.env.CHAPA_SECRET_KEY) return "chapa";
-  if (provider === "test" && process.env.ALLOW_TEST_PAYMENTS === "true") return "test";
-  return "disabled";
-}
 
 export const get = query({
   args: {},
@@ -31,9 +26,7 @@ export const get = query({
     return {
       settings: await getSettings(ctx),
       integrations: {
-        paymentMode: paymentMode(),
-        chapaConfigured: !!process.env.CHAPA_SECRET_KEY,
-        chapaWebhookSecretConfigured: !!process.env.CHAPA_WEBHOOK_SECRET,
+        activePaymentAccounts: (await activeAccounts(ctx)).length,
         emailConfigured: !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM,
         siteUrl: process.env.SITE_URL ?? null,
       },

@@ -11,7 +11,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Members:</strong> name, email, optional phone, password (stored as a secure hash), subscriptions, payment records, unlocks, favorites, blocks and reports.</li>
         <li><strong>People featured on profiles:</strong> the profile information and photos they agreed to publish, their contact details, and a record of their consent.</li>
-        <li><strong>Payments:</strong> processed by our payment provider. We store the amount, status and transaction reference — never card or mobile-money credentials.</li>
+        <li><strong>Payments:</strong> the amount, status, the receipt image you upload, the transaction ID and (optionally) the sender name. Receipts are visible only to you and our payment staff. We never ask for or store bank or mobile-money PINs or passwords.</li>
       </ul>
       <h2>How we use it</h2>
       <ul>

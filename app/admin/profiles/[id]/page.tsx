@@ -7,7 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConsentFields, type ConsentValue } from "@/components/admin/consent-fields";
-import { ACCEPTED_IMAGES, uploadImages } from "@/components/admin/upload";
+import { ACCEPTED_IMAGES, uploadImages } from "@/lib/upload";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";

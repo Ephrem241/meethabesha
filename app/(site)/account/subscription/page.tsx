@@ -83,11 +83,18 @@ export default function SubscriptionPage() {
                 <div>
                   <div className="text-sm font-medium">{p.planName} · {humanize(p.purpose)}</div>
                   <div className="text-xs text-muted">{formatDateTime(p.createdAt)} · {p.reference.slice(-10)}</div>
+                  {p.failureReason === "proof_rejected" && p.reviewNote && <div className="mt-1 text-xs text-error">Not confirmed: {p.reviewNote}</div>}
                 </div>
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-sm">{formatMoney(p.amount, p.currency)}</span>
-                <StatusBadge status={p.status} />
+                {p.status === "pending" && p.provider === "manual" ? (
+                  <Link href={`/checkout/${encodeURIComponent(p.reference)}`} className="text-xs font-medium text-gold hover:underline">
+                    {p.awaitingReview ? "Awaiting approval" : "Upload receipt"} →
+                  </Link>
+                ) : (
+                  <StatusBadge status={p.status} />
+                )}
               </div>
             </div>
           ))}

@@ -157,34 +157,51 @@ export default defineSchema({
       advancedFilters: v.boolean(),
     }),
     subscriptionId: v.optional(v.id("subscriptions")),
-    provider: v.string(),
-    reference: v.string(), // our unique tx reference
-    providerReference: v.optional(v.string()),
+    provider: v.string(), // "manual" (legacy rows: "chapa" / "test")
+    reference: v.string(), // our unique payment code, shown to the payer
     amount: v.number(),
     currency: v.string(),
     status: paymentStatus,
     purpose: v.union(v.literal("new"), v.literal("renewal"), v.literal("change")),
-    checkoutUrl: v.optional(v.string()),
     failureReason: v.optional(v.string()),
     verifiedAt: v.optional(v.number()),
     // Set exactly once, in the same transaction that activates the subscription.
     processedAt: v.optional(v.number()),
     refundNote: v.optional(v.string()),
+    // Manual payment proof submitted by the payer.
+    proofStorageId: v.optional(v.id("_storage")),
+    payerTransactionRef: v.optional(v.string()), // trimmed, upper-cased
+    payerName: v.optional(v.string()),
+    paidTo: v.optional(v.object({ label: v.string(), accountNumber: v.string() })),
+    proofSubmittedAt: v.optional(v.number()),
+    // Staff review of the proof.
+    reviewedBy: v.optional(v.id("users")),
+    reviewedAt: v.optional(v.number()),
+    reviewNote: v.optional(v.string()),
+    // Legacy fields from the former hosted-checkout provider.
+    providerReference: v.optional(v.string()),
+    checkoutUrl: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_reference", ["reference"])
     .index("by_user", ["userId", "createdAt"])
     .index("by_status", ["status", "createdAt"])
-    .index("by_created", ["createdAt"]),
+    .index("by_created", ["createdAt"])
+    .index("by_transaction_ref", ["payerTransactionRef"]),
 
-  // Hosted-checkout simulator used only when ALLOW_TEST_PAYMENTS=true.
-  testCheckouts: defineTable({
-    reference: v.string(),
-    amount: v.number(),
-    currency: v.string(),
-    status: v.union(v.literal("pending"), v.literal("success"), v.literal("failed")),
-  }).index("by_reference", ["reference"]),
+  // Bank / mobile-money accounts customers transfer to. Managed in admin settings.
+  paymentAccounts: defineTable({
+    label: v.string(), // e.g. "Commercial Bank of Ethiopia", "Telebirr"
+    accountName: v.string(),
+    accountNumber: v.string(),
+    instructions: v.optional(v.string()),
+    isActive: v.boolean(),
+    displayOrder: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_active_order", ["isActive", "displayOrder"])
+    .index("by_order", ["displayOrder"]),
 
   contactCredits: defineTable({
     userId: v.id("users"),

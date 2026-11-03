@@ -3,7 +3,7 @@ import { Badge } from "./misc";
 
 const TONES: Record<string, "neutral" | "rose" | "gold" | "success" | "warning" | "error"> = {
   active: "success", success: "success", published: "success", verified: "success", granted: "success", resolved: "success",
-  pending: "warning", draft: "neutral", reviewing: "warning", refund_pending: "warning", unverified: "neutral", not_requested: "neutral",
+  pending: "warning", draft: "neutral", reviewing: "warning", awaiting_review: "warning", refund_pending: "warning", unverified: "neutral", not_requested: "neutral",
   hidden: "gold", replaced: "neutral", archived: "neutral", expired: "neutral", dismissed: "neutral", open: "rose",
   failed: "error", cancelled: "error", rejected: "error", revoked: "error", suspended: "error", refunded: "gold", closed: "neutral",
 };

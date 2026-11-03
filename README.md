@@ -3,8 +3,15 @@
 A mobile-first, subscription-based profile discovery app for the Ethiopian market. Admins publish consent-verified
 profiles; customers browse for free and subscribe to unlock contact details.
 
-**Stack:** Next.js 15 · TypeScript · Tailwind CSS v4 · Convex (database, auth, storage, crons) · Chapa payments ·
-Resend email · Vitest
+**Stack:** Next.js 15 · TypeScript · Tailwind CSS v4 · Convex (database, auth, storage, crons) · manual bank/Telebirr
+payments with admin approval · Resend email · Vitest
+
+## Payments
+
+Customers pick a plan, transfer the amount to one of the payment accounts shown at checkout, and upload a receipt
+screenshot with the transaction ID. An admin or super admin reviews it in `/admin/payments` and approves (the plan
+activates immediately) or rejects it with a reason the customer sees. A transaction ID can't be reused on another
+payment. Super admins manage the payment accounts in `/admin/settings`; plans can't be bought until one is active.
 
 ## Getting started
 
@@ -16,10 +23,6 @@ npx convex dev            # log in and create a project (writes .env.local)
 npx @convex-dev/auth      # sets up auth keys
 npx convex env set SITE_URL http://localhost:3000
 
-# Simulated payments for local testing
-npx convex env set PAYMENT_PROVIDER test
-npx convex env set ALLOW_TEST_PAYMENTS true
-
 npm run dev
 ```
 
@@ -30,6 +33,8 @@ npx convex run plans:seedDefaults
 # register at /register first, then:
 npx convex run users:grantRole '{"email":"you@example.com","role":"super_admin"}'
 ```
+
+Finally, add a payment account (bank or Telebirr) in `/admin/settings` so plans can be bought.
 
 Optional demo data: `npx convex run seed:demoProfiles '{"adminEmail":"you@example.com"}'`
 (remove with `npx convex run seed:removeDemoData`).
@@ -54,10 +59,7 @@ See [`.env.example`](.env.example).
 | Next.js | `NEXT_PUBLIC_SITE_NAME` | Brand name (optional) |
 | Convex | `SITE_URL` | Frontend URL |
 | Convex | `JWT_PRIVATE_KEY`, `JWKS` | Auth keys |
-| Convex | `PAYMENT_PROVIDER` | `chapa` or `test` |
-| Convex | `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET` | Chapa credentials |
-| Convex | `ALLOW_TEST_PAYMENTS` | `true` for test mode only — never in production |
-| Convex | `RESEND_API_KEY`, `EMAIL_FROM` | Email sending |
+| Convex | `RESEND_API_KEY`, `EMAIL_FROM` | Email sending (payment confirmations; new-receipt alerts go to the support email set in `/admin/settings`) |
 | Convex | `SITE_NAME` | Brand name in emails (optional) |
 
 ## Deployment
@@ -65,6 +67,5 @@ See [`.env.example`](.env.example).
 1. Deploy the backend with `npx convex deploy` and set the Convex variables with `npx convex env set --prod ...`.
 2. Deploy the frontend (e.g. Vercel) with build command `npx convex deploy --cmd 'npm run build'` and
    `CONVEX_DEPLOY_KEY` set.
-3. In the Chapa dashboard, set the webhook URL to
-   `https://<your-deployment>.convex.site/payments/chapa/webhook`.
-4. Seed plans, create the first super admin, and set prices in `/admin/plans`.
+3. Seed plans, create the first super admin, set prices in `/admin/plans`, and add payment accounts in
+   `/admin/settings`.

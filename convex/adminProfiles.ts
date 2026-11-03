@@ -1,10 +1,11 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { mutation, query, type QueryCtx } from "./_generated/server";
 import { logAudit } from "./lib/audit";
 import { ageFromDob, isValidIsoDate, MIN_AGE } from "./lib/dates";
 import { hasPermission, requirePermission } from "./lib/permissions";
 import { buildSearchText } from "./lib/profiles";
+import { validateUploadedImages } from "./lib/storage";
 import { consentStatus, publicationStatus, verificationStatus } from "./lib/validators";
 
 const MAX_PHOTOS = 12;
@@ -286,20 +287,6 @@ export const generateUploadUrl = mutation({
   },
 });
 
-async function validateUploadedImages(ctx: MutationCtx, ids: Id<"_storage">[]) {
-  for (const id of ids) {
-    const meta = await ctx.db.system.get(id);
-    if (!meta) throw new ConvexError("Uploaded file not found.");
-    if (!meta.contentType || !/^image\/(jpeg|png|webp|avif)$/.test(meta.contentType)) {
-      await ctx.storage.delete(id);
-      throw new ConvexError("Only JPEG, PNG, WebP or AVIF images are allowed.");
-    }
-    if (meta.size > 8 * 1024 * 1024) {
-      await ctx.storage.delete(id);
-      throw new ConvexError("Images must be 8 MB or smaller.");
-    }
-  }
-}
 
 export const create = mutation({
   args: {

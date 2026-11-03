@@ -19,6 +19,7 @@ export const PERMISSIONS = {
   "contacts.write": ["admin", "super_admin"],
   "plans.manage": ["super_admin"],
   "payments.read": ["admin", "super_admin"],
+  "payments.review": ["admin", "super_admin"],
   "payments.manage": ["super_admin"],
   "subscriptions.read": ["admin", "super_admin"],
   "subscriptions.manage": ["admin", "super_admin"],

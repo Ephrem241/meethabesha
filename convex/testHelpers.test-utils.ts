@@ -9,8 +9,6 @@ import schema from "./schema";
 import { modules } from "./test.setup";
 
 export function setup() {
-  process.env.PAYMENT_PROVIDER = "test";
-  process.env.ALLOW_TEST_PAYMENTS = "true";
   process.env.SITE_URL = "http://localhost:3000";
   return convexTest(schema, modules);
 }
@@ -32,6 +30,7 @@ export async function seedPlans(t: T) {
     const base = { currency: "ETB", billingInterval: "month" as const, isActive: true, isPopular: false, features: [], updatedAt: now };
     await ctx.db.insert("plans", { ...base, name: "VIP", code: "vip", price: 99, contactAllowance: 3, displayOrder: 1, perks: { advancedFilters: false, prioritySupport: false } });
     await ctx.db.insert("plans", { ...base, name: "VVIP", code: "vvip", price: 199, contactAllowance: 10, displayOrder: 2, perks: { advancedFilters: true, prioritySupport: true } });
+    await ctx.db.insert("paymentAccounts", { label: "Test Bank", accountName: "Habesha Hookup", accountNumber: "1000123456789", isActive: true, displayOrder: 1, updatedAt: now });
   });
   const plans = await t.query(api.plans.listActive, {});
   return { vip: plans.find((p) => p.code === "vip")!._id, vvip: plans.find((p) => p.code === "vvip")!._id };
@@ -84,10 +83,43 @@ export async function insertProfile(
   });
 }
 
-/** Runs the full test-mode checkout: start -> simulate provider -> server verify. */
-export async function subscribe(as: ReturnType<T["withIdentity"]>, planId: Id<"plans">, outcome: "success" | "failed" = "success") {
-  const { reference } = await as.action(api.payments.startCheckout, { planId });
-  await as.mutation(api.payments.simulateTestPayment, { reference, outcome });
-  const result = await as.action(api.payments.verifyMyPayment, { reference });
-  return { reference, ...result };
+type As = ReturnType<T["withIdentity"]>;
+
+/** Stores a tiny file in test storage, as a customer's upload would. */
+export async function storeTestImage(t: T, type = "image/png") {
+  return await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], { type })));
+}
+
+export async function getPayment(t: T, reference: string) {
+  return (await t.run((ctx) => ctx.db.query("payments").withIndex("by_reference", (q) => q.eq("reference", reference)).unique()))!;
+}
+
+/** Uploads a receipt and submits proof for a started payment. */
+export async function submitTestProof(t: T, as: As, reference: string, transactionRef = `TX-${reference}`) {
+  const storageId = await storeTestImage(t);
+  const [account] = await t.query(api.paymentAccounts.listActive, {});
+  await as.mutation(api.payments.submitProof, { reference, storageId, transactionRef, accountId: account._id });
+}
+
+const reviewers = new WeakMap<T, As>();
+/** An admin who reviews payment proofs in tests (created once per test database). */
+export async function reviewer(t: T) {
+  let r = reviewers.get(t);
+  if (!r) {
+    r = (await createUser(t, { email: "reviewer@test.local", role: "admin" })).as;
+    reviewers.set(t, r);
+  }
+  return r;
+}
+
+/** Runs the full manual payment flow: start -> submit proof -> admin approves (or rejects). */
+export async function subscribe(t: T, as: As, planId: Id<"plans">, outcome: "success" | "failed" = "success") {
+  const { reference } = await as.mutation(api.payments.start, { planId });
+  await submitTestProof(t, as, reference);
+  const { _id: paymentId } = await getPayment(t, reference);
+  const admin = await reviewer(t);
+  if (outcome === "success") await admin.mutation(api.payments.approve, { paymentId });
+  else await admin.mutation(api.payments.reject, { paymentId, reason: "Receipt does not match" });
+  const { status } = await getPayment(t, reference);
+  return { reference, paymentId, status };
 }

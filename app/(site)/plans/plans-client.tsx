@@ -1,7 +1,7 @@
 "use client";
 
-import { useAction, useQuery } from "convex/react";
-import { FlaskConical, Info, Lock, RefreshCcw, ShieldCheck } from "lucide-react";
+import { useMutation, useQuery } from "convex/react";
+import { Info, Landmark, RefreshCcw, ShieldCheck } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -21,7 +21,7 @@ export function PlansClient() {
   const { viewer } = useViewer();
   const router = useRouter();
   const params = useSearchParams();
-  const startCheckout = useAction(api.payments.startCheckout);
+  const startPayment = useMutation(api.payments.start);
   const [selected, setSelected] = useState<PublicPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const highlighted = params.get("plan");
@@ -39,8 +39,8 @@ export function PlansClient() {
     if (!selected) return;
     setBusy(true);
     try {
-      const { checkoutUrl } = await startCheckout({ planId: selected._id });
-      window.location.assign(checkoutUrl);
+      const { reference } = await startPayment({ planId: selected._id });
+      router.push(`/checkout/${encodeURIComponent(reference)}`);
     } catch (err) {
       toast.error(errorMessage(err));
       setBusy(false);
@@ -58,16 +58,10 @@ export function PlansClient() {
         className="text-center sm:block [&>div]:mx-auto"
       />
 
-      {settings?.paymentMode === "test" && (
-        <div className="mx-auto mb-8 flex max-w-2xl items-start gap-3 rounded-2xl bg-warning/10 p-4 text-sm text-warning ring-1 ring-warning/30">
-          <FlaskConical className="mt-0.5 size-4 shrink-0" />
-          <p><strong>Test mode.</strong> Payments are simulated and no money is charged. Do not use this mode in production.</p>
-        </div>
-      )}
-      {settings?.paymentMode === "disabled" && (
+      {settings && !settings.paymentsOpen && (
         <div className="mx-auto mb-8 flex max-w-2xl items-start gap-3 rounded-2xl bg-ivory/6 p-4 text-sm text-ivory/85 ring-1 ring-line">
           <Info className="mt-0.5 size-4 shrink-0 text-gold" />
-          <p>Online payments are not available yet. Plans are shown for reference and will open for purchase soon.</p>
+          <p>Payments are not open yet. Plans are shown for reference and will open for purchase soon.</p>
         </div>
       )}
 
@@ -92,7 +86,7 @@ export function PlansClient() {
                   plan={p}
                   isCurrent={isCurrent}
                   action={
-                    <Button className="w-full" size="lg" variant={p.isPopular ? "primary" : "secondary"} disabled={settings?.paymentMode === "disabled"} onClick={() => choose(p)}>
+                    <Button className="w-full" size="lg" variant={p.isPopular ? "primary" : "secondary"} disabled={settings?.paymentsOpen === false} onClick={() => choose(p)}>
                       {isCurrent ? <><RefreshCcw /> Renew {p.name}</> : current ? `Switch to ${p.name}` : `Subscribe to ${p.name}`}
                     </Button>
                   }
@@ -105,8 +99,8 @@ export function PlansClient() {
 
       <div className="mx-auto mt-14 grid max-w-4xl gap-4 sm:grid-cols-3">
         {[
-          { icon: ShieldCheck, t: "Verified before activation", d: "Your plan activates only after we confirm the payment with our provider." },
-          { icon: Lock, t: "Secure checkout", d: "You pay on the provider's secure page. We never see your payment credentials." },
+          { icon: Landmark, t: "Pay by bank or Telebirr", d: "Transfer to one of our accounts from your own bank or wallet app, then upload the receipt." },
+          { icon: ShieldCheck, t: "Confirmed by our team", d: "Your plan activates as soon as our team checks the receipt. You'll see the result on the payment page." },
           { icon: RefreshCcw, t: "Fresh credits each period", d: settings?.creditsRollover ? "Unused credits carry over when you renew." : "Each renewal resets your credits; unused credits don't roll over." },
         ].map((x) => (
           <div key={x.t} className="rounded-2xl p-5 ring-1 ring-line">
@@ -121,8 +115,8 @@ export function PlansClient() {
         open={!!selected}
         onOpenChange={(o) => !o && !busy && setSelected(null)}
         title={selected ? `${isSamePlan ? "Renew" : "Subscribe to"} ${selected.name}` : ""}
-        description="You'll be taken to our payment provider's secure checkout to complete payment."
-        confirmLabel={selected ? `Pay ${formatMoney(selected.price, selected.currency)}` : "Pay"}
+        description="Next you'll see our account details. Transfer the exact amount, then upload your receipt and transaction ID. Your plan activates once our team confirms the payment."
+        confirmLabel="Continue to payment"
         loading={busy}
         onConfirm={pay}
       >
@@ -133,7 +127,7 @@ export function PlansClient() {
             <Row k="Billing" v={`${formatMoney(selected.price, selected.currency)} / ${intervalLabel(selected.billingInterval)}`} />
             {current && (
               <p className="border-t border-line pt-2 text-xs text-muted">
-                Your new period starts as soon as payment is confirmed and replaces your current {current.planName} period
+                Your new period starts as soon as our team confirms the payment and replaces your current {current.planName} period
                 {settings?.creditsRollover ? "; your remaining credits carry over." : `; your ${current.remainingCredits} remaining credit${current.remainingCredits === 1 ? "" : "s"} will not carry over.`}
               </p>
             )}

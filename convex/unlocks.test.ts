@@ -41,7 +41,7 @@ describe("contact unlocking", () => {
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const customer = await createUser(t, { email: "c@test.local" });
     const profileId = await insertProfile(t, admin.id, { phone: "+251922333444" });
-    await subscribe(customer.as, plans.vip);
+    await subscribe(t, customer.as, plans.vip);
 
     const first = await customer.as.mutation(api.unlocks.unlock, { profileId });
     expect(first.alreadyUnlocked).toBe(false);
@@ -69,7 +69,7 @@ describe("contact unlocking", () => {
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const customer = await createUser(t, { email: "c@test.local" });
     const profileId = await insertProfile(t, admin.id);
-    await subscribe(customer.as, plans.vip);
+    await subscribe(t, customer.as, plans.vip);
     await Promise.all([
       customer.as.mutation(api.unlocks.unlock, { profileId }),
       customer.as.mutation(api.unlocks.unlock, { profileId }),
@@ -87,7 +87,7 @@ describe("contact unlocking", () => {
     const customer = await createUser(t, { email: "c@test.local" });
     const ids = [];
     for (let i = 0; i < 4; i++) ids.push(await insertProfile(t, admin.id, { name: `P${i}` }));
-    await subscribe(customer.as, plans.vip); // 3 credits
+    await subscribe(t, customer.as, plans.vip); // 3 credits
     for (let i = 0; i < 3; i++) await customer.as.mutation(api.unlocks.unlock, { profileId: ids[i] });
     expect(await errorCode(customer.as.mutation(api.unlocks.unlock, { profileId: ids[3] }))).toBe("NO_CREDITS");
     // Already-unlocked profiles remain accessible at zero credits.
@@ -103,7 +103,7 @@ describe("contact unlocking", () => {
     const plans = await seedPlans(t);
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const customer = await createUser(t, { email: "c@test.local" });
-    await subscribe(customer.as, plans.vip);
+    await subscribe(t, customer.as, plans.vip);
     for (const status of ["draft", "hidden", "archived"] as const) {
       const profileId = await insertProfile(t, admin.id, { status });
       expect(await errorCode(customer.as.mutation(api.unlocks.unlock, { profileId }))).toBe("NOT_AVAILABLE");
@@ -117,7 +117,7 @@ describe("contact unlocking", () => {
     const plans = await seedPlans(t);
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const customer = await createUser(t, { email: "c@test.local" });
-    await subscribe(customer.as, plans.vip);
+    await subscribe(t, customer.as, plans.vip);
     for (const consent of ["pending", "revoked", "not_requested"] as const) {
       const profileId = await insertProfile(t, admin.id, { consent });
       expect(await errorCode(customer.as.mutation(api.unlocks.unlock, { profileId }))).toBe("CONTACT_UNAVAILABLE");
@@ -132,7 +132,7 @@ describe("contact unlocking", () => {
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const customer = await createUser(t, { email: "c@test.local" });
     const profileId = await insertProfile(t, admin.id);
-    await subscribe(customer.as, plans.vip);
+    await subscribe(t, customer.as, plans.vip);
     await customer.as.mutation(api.unlocks.unlock, { profileId });
     await admin.as.mutation(api.adminProfiles.updateConsent, { id: profileId, consentStatus: "revoked", photoConsent: false });
     // Profile is auto-hidden and the contact is no longer served.
@@ -146,7 +146,7 @@ describe("contact unlocking", () => {
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const customer = await createUser(t, { email: "c@test.local" });
     const profileId = await insertProfile(t, admin.id);
-    await subscribe(customer.as, plans.vip);
+    await subscribe(t, customer.as, plans.vip);
     await t.run(async (ctx) => {
       const sub = (await ctx.db.query("subscriptions").collect())[0];
       await ctx.db.patch(sub._id, { currentPeriodEnd: Date.now() - 1000 });
@@ -164,7 +164,7 @@ describe("contact unlocking", () => {
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const customer = await createUser(t, { email: "c@test.local" });
     const profileId = await insertProfile(t, admin.id);
-    await subscribe(customer.as, plans.vip);
+    await subscribe(t, customer.as, plans.vip);
     const mine = await customer.as.query(api.subscriptions.mine, {});
     await customer.as.mutation(api.subscriptions.cancelMine, { subscriptionId: mine.current!._id });
     expect(await errorCode(customer.as.mutation(api.unlocks.unlock, { profileId }))).toBe("NO_SUBSCRIPTION");
@@ -176,7 +176,7 @@ describe("contact unlocking", () => {
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const customer = await createUser(t, { email: "c@test.local" });
     const profileId = await insertProfile(t, admin.id);
-    await subscribe(customer.as, plans.vip);
+    await subscribe(t, customer.as, plans.vip);
     await admin.as.mutation(api.admin.setCustomerStatus, { userId: customer.id, status: "suspended", reason: "Abuse" });
     expect(await errorCode(customer.as.mutation(api.unlocks.unlock, { profileId }))).toBe("SUSPENDED");
   });

@@ -1,0 +1,263 @@
+"use client";
+
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { motion } from "framer-motion";
+import { CheckCircle2, Clock, Compass, Copy, ImageUp, Landmark, Loader2, XCircle } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Field, Input, Select } from "@/components/ui/input";
+import { Card } from "@/components/ui/misc";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { errorMessage } from "@/lib/errors";
+import { ACCEPTED_IMAGES, MAX_IMAGE_BYTES, uploadImages } from "@/lib/upload";
+import { formatDateTime, formatMoney } from "@/lib/utils";
+
+/**
+ * Manual payment page: show our accounts, collect the receipt and transaction
+ * ID, then wait for staff to approve. The status updates live.
+ */
+export function ManualCheckout() {
+  const { ref } = useParams<{ ref: string }>();
+  const reference = decodeURIComponent(ref);
+  const payment = useQuery(api.payments.getMyPayment, { reference });
+
+  if (payment === undefined) return <Shell icon={<Loader2 className="size-10 animate-spin text-gold" />} title="Loading your payment…" />;
+  if (payment === null) return <Shell icon={<XCircle className="size-10 text-error" />} title="Payment not found" body="This payment doesn't belong to your account." />;
+
+  if (payment.status === "success") {
+    return (
+      <Shell
+        icon={<motion.div initial={{ scale: 0.5 }} animate={{ scale: 1 }} transition={{ type: "spring" }}><CheckCircle2 className="size-14 text-success" /></motion.div>}
+        title={`Welcome to ${payment.planName}`}
+        body={`Your payment of ${formatMoney(payment.amount, payment.currency)} was confirmed. ${payment.credits} contact credits are ready to use.`}
+      >
+        <Button asChild size="lg"><Link href="/discover"><Compass /> Start discovering</Link></Button>
+        <Button asChild size="lg" variant="secondary"><Link href="/account/subscription">View subscription</Link></Button>
+      </Shell>
+    );
+  }
+
+  if (payment.status === "pending" && payment.proofSubmitted) {
+    return (
+      <Shell
+        icon={<Clock className="size-12 text-warning" />}
+        title="Waiting for confirmation"
+        body="We received your receipt. Our team will check it and activate your plan. This page updates by itself, so you can leave and come back any time."
+      >
+        <div className="w-full space-y-2 rounded-xl bg-midnight/40 p-4 text-left text-sm ring-1 ring-line">
+          <Row k="Plan" v={payment.planName} />
+          <Row k="Amount" v={formatMoney(payment.amount, payment.currency)} />
+          <Row k="Payment code" v={payment.reference} mono />
+          {payment.transactionRef && <Row k="Transaction ID" v={payment.transactionRef} mono />}
+          {payment.paidTo && <Row k="Paid to" v={`${payment.paidTo.label} · ${payment.paidTo.accountNumber}`} />}
+          {payment.proofSubmittedAt && <Row k="Submitted" v={formatDateTime(payment.proofSubmittedAt)} />}
+        </div>
+      </Shell>
+    );
+  }
+
+  if (payment.status === "pending") return <PayAndUpload payment={payment} />;
+
+  if (payment.failureReason === "proof_rejected") {
+    return (
+      <Shell icon={<XCircle className="size-12 text-error" />} title="We couldn't confirm this payment" body={payment.reviewNote ? `Reason: ${payment.reviewNote}` : "Your receipt could not be confirmed."}>
+        <Button asChild size="lg"><Link href={`/plans?plan=${encodeURIComponent(payment.planCode)}`}>Try again</Link></Button>
+      </Shell>
+    );
+  }
+  if (payment.status === "refunded" || payment.status === "refund_pending") {
+    return <Shell icon={<Landmark className="size-12 text-gold" />} title={payment.status === "refunded" ? "Payment refunded" : "Refund in progress"} body="This payment has been refunded and its plan is no longer active." />;
+  }
+  return (
+    <Shell icon={<XCircle className="size-12 text-error" />} title="This payment has expired" body="No receipt was uploaded in time. If you already transferred the money, start again and upload your receipt, or contact support.">
+      <Button asChild size="lg"><Link href="/plans">Back to plans</Link></Button>
+    </Shell>
+  );
+}
+
+type Payment = NonNullable<FunctionReturnType<typeof api.payments.getMyPayment>>;
+
+function PayAndUpload({ payment }: { payment: Payment }) {
+  const accounts = useQuery(api.paymentAccounts.listActive, {});
+  const getUploadUrl = useMutation(api.payments.generateProofUploadUrl);
+  const submitProof = useMutation(api.payments.submitProof);
+  const [accountId, setAccountId] = useState<Id<"paymentAccounts"> | "">("");
+  const [transactionRef, setTransactionRef] = useState("");
+  const [payerName, setPayerName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (accounts?.length === 1 && !accountId) setAccountId(accounts[0]._id);
+  }, [accounts, accountId]);
+
+  useEffect(() => {
+    if (!file) return setPreview(null);
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const pickFile = (f: File | undefined) => {
+    if (!f) return;
+    if (!ACCEPTED_IMAGES.split(",").includes(f.type)) return toast.error("Please choose a JPEG, PNG, WebP or AVIF image.");
+    if (f.size > MAX_IMAGE_BYTES) return toast.error("The image must be 8 MB or smaller.");
+    setFile(f);
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accountId) return toast.error("Choose the account you paid to.");
+    if (!file) return toast.error("Upload a screenshot or photo of your receipt.");
+    setBusy(true);
+    try {
+      const [storageId] = await uploadImages([file], () => getUploadUrl());
+      await submitProof({ reference: payment.reference, storageId, transactionRef, payerName: payerName || undefined, accountId });
+      toast.success("Receipt sent. We'll confirm it shortly.");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-xl space-y-5 px-4 py-10 sm:py-14">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">{payment.planName} plan</p>
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl">Complete your payment</h1>
+      </div>
+
+      <Card>
+        <StepTitle n={1} title="Transfer the exact amount" />
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <CopyBox label="Amount" value={formatMoney(payment.amount, payment.currency)} copyValue={String(payment.amount)} />
+          <CopyBox label="Payment code" value={payment.reference} mono />
+        </div>
+        <p className="mt-3 text-sm text-muted">Write the payment code in the transfer reason or remark so we can match your payment quickly.</p>
+
+        <div className="mt-5 space-y-3">
+          {accounts === undefined ? (
+            <div className="h-24 animate-pulse rounded-xl bg-ivory/[0.06]" />
+          ) : accounts.length === 0 ? (
+            <p className="text-sm text-error">No payment accounts are available right now. Please try again later.</p>
+          ) : (
+            accounts.map((a) => (
+              <div key={a._id} className="rounded-xl bg-midnight/40 p-4 ring-1 ring-line">
+                <div className="flex items-center gap-2 font-medium"><Landmark className="size-4 text-gold" /> {a.label}</div>
+                <div className="mt-1 text-sm text-muted">{a.accountName}</div>
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <span className="font-mono text-lg tracking-wide">{a.accountNumber}</span>
+                  <CopyButton value={a.accountNumber} label={`Copy ${a.label} account number`} />
+                </div>
+                {a.instructions && <p className="mt-2 text-xs text-muted">{a.instructions}</p>}
+              </div>
+            ))
+          )}
+        </div>
+      </Card>
+
+      <Card>
+        <StepTitle n={2} title="Upload your receipt" />
+        <form className="mt-4 space-y-4" onSubmit={submit}>
+          <Field label="Account you paid to" htmlFor="pp-account">
+            <Select id="pp-account" required value={accountId} onChange={(e) => setAccountId(e.target.value as Id<"paymentAccounts">)}>
+              <option value="" disabled>Choose an account</option>
+              {accounts?.map((a) => <option key={a._id} value={a._id}>{a.label} · {a.accountNumber}</option>)}
+            </Select>
+          </Field>
+          <Field label="Transaction ID" htmlFor="pp-tx" hint="The reference number on your bank or Telebirr receipt, e.g. FT24123ABC45.">
+            <Input id="pp-tx" required minLength={4} maxLength={64} autoComplete="off" value={transactionRef} onChange={(e) => setTransactionRef(e.target.value)} />
+          </Field>
+          <Field label="Name on the sending account (optional)" htmlFor="pp-name">
+            <Input id="pp-name" maxLength={80} value={payerName} onChange={(e) => setPayerName(e.target.value)} />
+          </Field>
+          <div>
+            <span className="mb-1.5 block text-sm font-medium text-ivory/90">Receipt screenshot</span>
+            <label htmlFor="pp-file" className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-ivory/20 p-5 text-center text-sm text-muted transition hover:border-gold/60">
+              {preview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={preview} alt="Receipt preview" className="max-h-64 rounded-lg object-contain" />
+              ) : (
+                <ImageUp className="size-7 text-gold" />
+              )}
+              <span>{file ? `${file.name} · tap to change` : "Tap to choose a screenshot or photo (max 8 MB)"}</span>
+            </label>
+            <input id="pp-file" type="file" accept={ACCEPTED_IMAGES} className="sr-only" onChange={(e) => pickFile(e.target.files?.[0])} />
+          </div>
+          <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!accounts?.length}>Submit for confirmation</Button>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+function StepTitle({ n, title }: { n: number; title: string }) {
+  return (
+    <h2 className="flex items-center gap-3 font-display text-xl">
+      <span className="grid size-7 place-items-center rounded-full bg-rose/15 text-sm text-rose ring-1 ring-rose/30">{n}</span>
+      {title}
+    </h2>
+  );
+}
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  return (
+    <Button
+      type="button"
+      size="icon"
+      variant="ghost"
+      aria-label={label}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          toast.success("Copied");
+        } catch {
+          toast.error("Couldn't copy. Please copy it manually.");
+        }
+      }}
+    >
+      <Copy />
+    </Button>
+  );
+}
+
+function CopyBox({ label, value, copyValue, mono }: { label: string; value: string; copyValue?: string; mono?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-xl bg-midnight/40 p-3.5 ring-1 ring-line">
+      <div>
+        <div className="text-xs text-muted">{label}</div>
+        <div className={mono ? "mt-0.5 font-mono text-lg tracking-wide" : "mt-0.5 font-display text-2xl"}>{value}</div>
+      </div>
+      <CopyButton value={copyValue ?? value} label={`Copy ${label.toLowerCase()}`} />
+    </div>
+  );
+}
+
+function Row({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <span className="text-muted">{k}</span>
+      <span className={mono ? "font-mono" : "font-medium"}>{v}</span>
+    </div>
+  );
+}
+
+function Shell({ icon, title, body, children }: { icon: React.ReactNode; title: string; body?: string; children?: React.ReactNode }) {
+  return (
+    <div className="mx-auto max-w-lg px-4 py-16">
+      <Card className="flex flex-col items-center p-8 text-center">
+        {icon}
+        <h1 className="mt-5 font-display text-3xl">{title}</h1>
+        {body && <p className="mt-3 text-muted">{body}</p>}
+        {children && <div className="mt-8 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">{children}</div>}
+      </Card>
+    </div>
+  );
+}

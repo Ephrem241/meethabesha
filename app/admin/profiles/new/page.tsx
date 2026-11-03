@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConsentFields, EMPTY_CONSENT, type ConsentValue } from "@/components/admin/consent-fields";
 import { EMPTY_BASICS, ProfileBasicsFields, validateBasics, type ProfileBasics } from "@/components/admin/profile-basics";
-import { ACCEPTED_IMAGES, uploadImages } from "@/components/admin/upload";
+import { ACCEPTED_IMAGES, uploadImages } from "@/lib/upload";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Card, PageHeader } from "@/components/ui/misc";

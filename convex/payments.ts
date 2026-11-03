@@ -1,110 +1,92 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import {
-  action,
-  internalAction,
-  internalMutation,
-  internalQuery,
-  mutation,
-  query,
-} from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalAction, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { activeAccounts } from "./paymentAccounts";
 import { logAudit } from "./lib/audit";
-import { activateSubscriptionForPayment, sameAmount } from "./lib/billing";
+import { activateSubscriptionForPayment } from "./lib/billing";
 import { emailConfigured, sendEmail } from "./lib/email";
-import { getProvider } from "./lib/paymentProviders";
 import { requirePermission, requireUser } from "./lib/permissions";
 import { enforceRateLimit } from "./lib/rateLimit";
 import { getSettings } from "./lib/settings";
+import { validateUploadedImages } from "./lib/storage";
 import { getActiveSubscription } from "./lib/subscriptions";
 import { paymentStatus } from "./lib/validators";
-import { paymentMode } from "./settings";
 
 /**
- * Payment lifecycle
+ * Manual payment lifecycle
  *
- *  1. startCheckout (action)    -> createPending (pending payment, unique reference)
- *                               -> provider.initialize -> hosted checkout URL
- *  2. Customer pays on the provider's page.
- *  3. Any of: return page (verifyMyPayment), provider callback, provider webhook
- *     -> verifyAndApply (action) -> provider.verify (server-to-server)
- *     -> applyVerification (mutation, transactional + idempotent)
- *        -> amount & currency checks -> activateSubscriptionForPayment
+ *  1. start (customer)         -> pending payment with a short payment code
+ *  2. Customer transfers the amount to one of the `paymentAccounts`.
+ *  3. submitProof (customer)   -> receipt screenshot + bank/wallet transaction ID
+ *  4. approve (admin)          -> success + activateSubscriptionForPayment, in one transaction
+ *     or reject (admin)        -> failed ("proof_rejected") with a reason shown to the customer
  *
- * Nothing the browser sends is trusted as proof of payment: every path ends in
- * a server-side verification call against the provider.
+ * Only staff with `payments.review` can turn a payment into "success". Nothing
+ * the customer submits activates a subscription on its own.
  */
 
-/** Pending, or abandoned by the cleanup job (a late provider success still counts). */
-function isOpen(p: { status: string; processedAt?: number; failureReason?: string }) {
-  if (p.processedAt) return false;
-  return p.status === "pending" || (p.status === "cancelled" && p.failureReason === "abandoned");
+/** Transaction IDs already used by a payment in one of these states cannot be reused. */
+const BLOCKING_STATUSES = new Set(["pending", "success", "refund_pending", "refunded"]);
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+async function newReference(ctx: MutationCtx) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    let code = "HH-";
+    for (let i = 0; i < 6; i++) code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+    const taken = await ctx.db.query("payments").withIndex("by_reference", (q) => q.eq("reference", code)).unique();
+    if (!taken) return code;
+  }
+  throw new ConvexError("Could not create a payment code. Please try again.");
 }
 
-function newReference() {
-  return `hh-${Date.now().toString(36)}-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+function normalizeTransactionRef(raw: string) {
+  return raw.trim().toUpperCase().replace(/\s+/g, "");
 }
 
-// ---------- Checkout ----------
+function isAwaitingReview(p: Doc<"payments">) {
+  return p.status === "pending" && !p.processedAt && p.proofSubmittedAt !== undefined;
+}
 
-export const startCheckout = action({
+async function byReference(ctx: QueryCtx, reference: string) {
+  return await ctx.db.query("payments").withIndex("by_reference", (q) => q.eq("reference", reference)).unique();
+}
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+// ---------- Customer ----------
+
+/** Starts a manual payment for a plan. Reuses an unfinished one for the same plan. */
+export const start = mutation({
   args: { planId: v.id("plans") },
-  handler: async (ctx, args): Promise<{ checkoutUrl: string; reference: string }> => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new ConvexError({ code: "UNAUTHENTICATED", message: "Please sign in to subscribe." });
-    const mode = paymentMode();
-    if (mode === "disabled") {
-      throw new ConvexError({ code: "PAYMENTS_DISABLED", message: "Online payments are not available yet. Please try again later." });
-    }
-    const reference = newReference();
-    const pending = await ctx.runMutation(internal.payments.createPending, {
-      userId,
-      planId: args.planId,
-      provider: mode,
-      reference,
-    });
-    const site = process.env.SITE_URL ?? "http://localhost:3000";
-    const convexSite = process.env.CONVEX_SITE_URL ?? "";
-    const [firstName, ...rest] = (pending.name || "Customer").split(" ");
-    try {
-      const { checkoutUrl } = await getProvider(mode).initialize(ctx, {
-        reference,
-        amount: pending.amount,
-        currency: pending.currency,
-        email: pending.email,
-        firstName: firstName || "Customer",
-        lastName: rest.join(" ") || "-",
-        title: process.env.SITE_NAME ?? "Habesha Hookup",
-        description: `${pending.planName} subscription`,
-        returnUrl: `${site}/checkout/return?ref=${encodeURIComponent(reference)}`,
-        callbackUrl: `${convexSite}/payments/chapa/callback`,
-      });
-      await ctx.runMutation(internal.payments.attachCheckout, { reference, checkoutUrl });
-      return { checkoutUrl, reference };
-    } catch (err) {
-      console.error("Checkout initialization failed", { reference, error: err instanceof Error ? err.message : "unknown" });
-      await ctx.runMutation(internal.payments.markInitFailed, { reference });
-      throw new ConvexError({ code: "CHECKOUT_FAILED", message: "We couldn't start the payment. Please try again." });
-    }
-  },
-});
-
-export const createPending = internalMutation({
-  args: { userId: v.id("users"), planId: v.id("plans"), provider: v.string(), reference: v.string() },
-  handler: async (ctx, args) => {
-    const user = await ctx.db.get(args.userId);
-    if (!user || (user.status ?? "active") !== "active") throw new ConvexError({ code: "FORBIDDEN", message: "Your account cannot make purchases." });
+  handler: async (ctx, args): Promise<{ reference: string }> => {
+    const user = await requireUser(ctx);
     if (!user.email) throw new ConvexError("An email address is required to subscribe.");
     const plan = await ctx.db.get(args.planId);
     if (!plan || !plan.isActive) throw new ConvexError("This plan is not available.");
-    await enforceRateLimit(ctx, `checkout:${args.userId}`, { max: 10, windowMs: 60 * 60 * 1000 });
-    const dupe = await ctx.db.query("payments").withIndex("by_reference", (q) => q.eq("reference", args.reference)).unique();
-    if (dupe) throw new ConvexError("Duplicate payment reference.");
-    const active = await getActiveSubscription(ctx, args.userId);
+    if ((await activeAccounts(ctx)).length === 0) {
+      throw new ConvexError({ code: "PAYMENTS_DISABLED", message: "Payments are not available yet. Please try again later." });
+    }
+
+    const settings = await getSettings(ctx);
+    const freshAfter = Date.now() - settings.pendingPaymentTtlHours * 60 * 60 * 1000;
+    const recent = await ctx.db
+      .query("payments")
+      .withIndex("by_user", (q) => q.eq("userId", user._id).gt("createdAt", freshAfter))
+      .collect();
+    const reusable = recent.find(
+      (p) => p.planId === plan._id && p.provider === "manual" && p.status === "pending" && !p.proofSubmittedAt && !p.processedAt,
+    );
+    if (reusable) return { reference: reusable.reference };
+
+    await enforceRateLimit(ctx, `checkout:${user._id}`, { max: 10, windowMs: 60 * 60 * 1000 });
+    const active = await getActiveSubscription(ctx, user._id);
+    const reference = await newReference(ctx);
     const now = Date.now();
     await ctx.db.insert("payments", {
-      userId: args.userId,
+      userId: user._id,
       planId: plan._id,
       planCode: plan.code,
       planSnapshot: {
@@ -113,8 +95,8 @@ export const createPending = internalMutation({
         billingInterval: plan.billingInterval,
         advancedFilters: plan.perks.advancedFilters,
       },
-      provider: args.provider,
-      reference: args.reference,
+      provider: "manual",
+      reference,
       amount: plan.price,
       currency: plan.currency,
       status: "pending",
@@ -122,143 +104,69 @@ export const createPending = internalMutation({
       createdAt: now,
       updatedAt: now,
     });
-    return { amount: plan.price, currency: plan.currency, email: user.email, name: user.name ?? "", planName: plan.name };
+    return { reference };
   },
 });
 
-export const attachCheckout = internalMutation({
-  args: { reference: v.string(), checkoutUrl: v.string() },
-  handler: async (ctx, args) => {
-    const p = await ctx.db.query("payments").withIndex("by_reference", (q) => q.eq("reference", args.reference)).unique();
-    if (p) await ctx.db.patch(p._id, { checkoutUrl: args.checkoutUrl, updatedAt: Date.now() });
+export const generateProofUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    await enforceRateLimit(ctx, `proofUpload:${user._id}`, { max: 20, windowMs: 60 * 60 * 1000 });
+    return await ctx.storage.generateUploadUrl();
   },
 });
 
-export const markInitFailed = internalMutation({
-  args: { reference: v.string() },
-  handler: async (ctx, args) => {
-    const p = await ctx.db.query("payments").withIndex("by_reference", (q) => q.eq("reference", args.reference)).unique();
-    if (p && p.status === "pending") {
-      await ctx.db.patch(p._id, { status: "failed", failureReason: "initialization_failed", updatedAt: Date.now() });
-    }
-  },
-});
-
-// ---------- Verification ----------
-
-export const getByReference = internalQuery({
-  args: { reference: v.string() },
-  handler: async (ctx, args) =>
-    await ctx.db.query("payments").withIndex("by_reference", (q) => q.eq("reference", args.reference)).unique(),
-});
-
-/** Server-to-server verification with the provider, then transactional apply. */
-export const verifyAndApply = internalAction({
-  args: { reference: v.string() },
-  handler: async (ctx, args): Promise<{ status: string }> => {
-    const payment = await ctx.runQuery(internal.payments.getByReference, { reference: args.reference });
-    if (!payment) return { status: "not_found" };
-    if (!isOpen(payment)) return { status: payment.status };
-    let result;
-    try {
-      result = await getProvider(payment.provider).verify(ctx, payment.reference);
-    } catch (err) {
-      console.error("Payment verification error", { reference: payment.reference, error: err instanceof Error ? err.message : "unknown" });
-      return { status: "pending" };
-    }
-    return await ctx.runMutation(internal.payments.applyVerification, {
-      reference: payment.reference,
-      status: result.status,
-      amount: result.amount,
-      currency: result.currency,
-      providerReference: result.providerReference,
-    });
-  },
-});
-
-/**
- * Idempotent: Convex mutations are serializable transactions, so concurrent
- * callers (webhook + callback + return page) cannot both pass the
- * `processedAt` check — the loser retries, sees it set, and exits.
- */
-export const applyVerification = internalMutation({
+export const submitProof = mutation({
   args: {
     reference: v.string(),
-    status: v.union(v.literal("success"), v.literal("failed"), v.literal("pending")),
-    amount: v.optional(v.number()),
-    currency: v.optional(v.string()),
-    providerReference: v.optional(v.string()),
+    storageId: v.id("_storage"),
+    transactionRef: v.string(),
+    payerName: v.optional(v.string()),
+    accountId: v.id("paymentAccounts"),
   },
-  handler: async (ctx, args): Promise<{ status: string }> => {
-    const payment = await ctx.db.query("payments").withIndex("by_reference", (q) => q.eq("reference", args.reference)).unique();
-    if (!payment) return { status: "not_found" };
-    if (!isOpen(payment)) return { status: payment.status };
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+    const p = await byReference(ctx, args.reference);
+    if (!p || p.userId !== user._id) throw new ConvexError("Payment not found.");
+    if (p.status !== "pending" || p.processedAt) throw new ConvexError("This payment is no longer open. Please start again from the plans page.");
+    if (p.proofSubmittedAt) throw new ConvexError("Proof was already submitted for this payment.");
+
+    const transactionRef = normalizeTransactionRef(args.transactionRef);
+    if (!/^[A-Z0-9\-_/.#]{4,64}$/.test(transactionRef)) {
+      throw new ConvexError("Enter the transaction ID exactly as shown on your receipt (4–64 letters or numbers).");
+    }
+    const sameRef = await ctx.db.query("payments").withIndex("by_transaction_ref", (q) => q.eq("payerTransactionRef", transactionRef)).collect();
+    if (sameRef.some((o) => o._id !== p._id && BLOCKING_STATUSES.has(o.status))) {
+      throw new ConvexError("This transaction ID has already been submitted. Please check it, or contact support.");
+    }
+
+    const account = await ctx.db.get(args.accountId);
+    if (!account || !account.isActive) throw new ConvexError("Please choose the account you paid to.");
+    const payerName = args.payerName?.trim().slice(0, 80) || undefined;
+
+    await validateUploadedImages(ctx, [args.storageId]);
     const now = Date.now();
-    if (args.status === "pending") return { status: payment.status };
+    await ctx.db.patch(p._id, {
+      proofStorageId: args.storageId,
+      payerTransactionRef: transactionRef,
+      payerName,
+      paidTo: { label: account.label, accountNumber: account.accountNumber },
+      proofSubmittedAt: now,
+      updatedAt: now,
+    });
+    await logAudit(ctx, { action: "payment.proof_submitted", targetType: "payment", targetId: p._id, metadata: { reference: p.reference, transactionRef } });
 
-    if (args.status === "failed") {
-      await ctx.db.patch(payment._id, { status: "failed", failureReason: "provider_reported_failure", providerReference: args.providerReference, updatedAt: now });
-      await logAudit(ctx, { action: "payment.failed", targetType: "payment", targetId: payment._id, metadata: { reference: payment.reference } });
-      return { status: "failed" };
-    }
-
-    if (args.amount === undefined || !sameAmount(args.amount, payment.amount) || (args.currency ?? "").toUpperCase() !== payment.currency) {
-      await ctx.db.patch(payment._id, { status: "failed", failureReason: "amount_or_currency_mismatch", providerReference: args.providerReference, updatedAt: now });
-      await logAudit(ctx, {
-        action: "payment.mismatch",
-        targetType: "payment",
-        targetId: payment._id,
-        metadata: { reference: payment.reference, expected: payment.amount, received: args.amount ?? null, currency: args.currency ?? null },
-      });
-      return { status: "failed" };
-    }
-
-    const user = await ctx.db.get(payment.userId);
-    await ctx.db.patch(payment._id, { status: "success", verifiedAt: now, processedAt: now, providerReference: args.providerReference, updatedAt: now });
-    const fresh = (await ctx.db.get(payment._id))!;
-    const subscriptionId = await activateSubscriptionForPayment(ctx, fresh);
-    await ctx.db.patch(payment._id, { subscriptionId });
-    await logAudit(ctx, { action: "payment.verified", targetType: "payment", targetId: payment._id, metadata: { reference: payment.reference, amount: payment.amount } });
-    if (user?.email) {
-      await ctx.scheduler.runAfter(0, internal.payments.sendConfirmationEmail, {
-        email: user.email,
-        planName: payment.planSnapshot.name,
-        amount: payment.amount,
-        currency: payment.currency,
-        credits: payment.planSnapshot.contactAllowance,
+    const { supportEmail } = await getSettings(ctx);
+    if (supportEmail) {
+      await ctx.scheduler.runAfter(0, internal.payments.sendProofSubmittedEmail, {
+        to: supportEmail,
+        reference: p.reference,
+        planName: p.planSnapshot.name,
+        amount: p.amount,
+        currency: p.currency,
       });
     }
-    return { status: "success" };
-  },
-});
-
-export const sendConfirmationEmail = internalAction({
-  args: { email: v.string(), planName: v.string(), amount: v.number(), currency: v.string(), credits: v.number() },
-  handler: async (_ctx, a) => {
-    if (!emailConfigured()) return;
-    const site = process.env.SITE_NAME ?? "Habesha Hookup";
-    try {
-      await sendEmail({
-        to: a.email,
-        subject: `Your ${site} ${a.planName} subscription is active`,
-        text: `Thank you! Your ${a.planName} subscription is active. Amount paid: ${a.currency} ${a.amount}. Contact credits: ${a.credits}.`,
-        html: `<p>Thank you! Your <strong>${a.planName}</strong> subscription is active.</p><p>Amount paid: ${a.currency} ${a.amount}<br/>Contact credits: ${a.credits}</p>`,
-      });
-    } catch (err) {
-      console.error("Confirmation email failed", err instanceof Error ? err.message : "unknown");
-    }
-  },
-});
-
-/** Called by the return page. Only the payment's owner may trigger it. */
-export const verifyMyPayment = action({
-  args: { reference: v.string() },
-  handler: async (ctx, args): Promise<{ status: string }> => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new ConvexError({ code: "UNAUTHENTICATED", message: "Please sign in." });
-    const payment = await ctx.runQuery(internal.payments.getByReference, { reference: args.reference });
-    if (!payment || payment.userId !== userId) throw new ConvexError("Payment not found.");
-    return await ctx.runAction(internal.payments.verifyAndApply, { reference: args.reference });
   },
 });
 
@@ -266,17 +174,24 @@ export const getMyPayment = query({
   args: { reference: v.string() },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
-    const p = await ctx.db.query("payments").withIndex("by_reference", (q) => q.eq("reference", args.reference)).unique();
+    const p = await byReference(ctx, args.reference);
     if (!p || p.userId !== user._id) return null;
     return {
       reference: p.reference,
       status: p.status,
       amount: p.amount,
       currency: p.currency,
+      planCode: p.planCode,
       planName: p.planSnapshot.name,
       credits: p.planSnapshot.contactAllowance,
       provider: p.provider,
-      checkoutUrl: p.status === "pending" ? (p.checkoutUrl ?? null) : null,
+      proofSubmitted: p.proofSubmittedAt !== undefined,
+      proofSubmittedAt: p.proofSubmittedAt ?? null,
+      proofUrl: p.proofStorageId ? await ctx.storage.getUrl(p.proofStorageId) : null,
+      transactionRef: p.payerTransactionRef ?? null,
+      payerName: p.payerName ?? null,
+      paidTo: p.paidTo ?? null,
+      reviewNote: p.reviewNote ?? null,
       failureReason: p.failureReason ?? null,
       createdAt: p.createdAt,
     };
@@ -297,80 +212,126 @@ export const myPayments = query({
       status: p.status,
       provider: p.provider,
       purpose: p.purpose,
+      awaitingReview: isAwaitingReview(p),
+      failureReason: p.failureReason ?? null,
+      reviewNote: p.reviewNote ?? null,
       createdAt: p.createdAt,
       verifiedAt: p.verifiedAt ?? null,
     }));
   },
 });
 
-// ---------- Test mode ----------
-
-export const createTestCheckout = internalMutation({
-  args: { reference: v.string(), amount: v.number(), currency: v.string() },
-  handler: async (ctx, args) => {
-    await ctx.db.insert("testCheckouts", { ...args, status: "pending" });
-  },
-});
-
-export const getTestCheckout = internalQuery({
-  args: { reference: v.string() },
-  handler: async (ctx, args) =>
-    await ctx.db.query("testCheckouts").withIndex("by_reference", (q) => q.eq("reference", args.reference)).unique(),
-});
-
-/** Data for the simulated checkout page (test mode only). */
-export const testCheckoutInfo = query({
-  args: { reference: v.string() },
-  handler: async (ctx, args) => {
-    if (paymentMode() !== "test") return null;
-    const user = await requireUser(ctx);
-    const p = await ctx.db.query("payments").withIndex("by_reference", (q) => q.eq("reference", args.reference)).unique();
-    if (!p || p.userId !== user._id || p.provider !== "test") return null;
-    return { reference: p.reference, amount: p.amount, currency: p.currency, planName: p.planSnapshot.name, status: p.status };
-  },
-});
+// ---------- Admin review ----------
 
 /**
- * Simulates the customer's action on the provider's hosted page. This only
- * changes the simulated provider's record; activation still goes through
- * verifyAndApply exactly like a real payment.
+ * Approves a manual payment and activates the subscription in the same
+ * transaction. `processedAt` makes this idempotent: a second approval (or an
+ * approval racing a rejection) finds the payment closed and is refused.
  */
-export const simulateTestPayment = mutation({
-  args: { reference: v.string(), outcome: v.union(v.literal("success"), v.literal("failed")) },
+export const approve = mutation({
+  args: { paymentId: v.id("payments"), note: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    if (paymentMode() !== "test") throw new ConvexError("Test payments are disabled.");
-    const user = await requireUser(ctx);
-    const p = await ctx.db.query("payments").withIndex("by_reference", (q) => q.eq("reference", args.reference)).unique();
-    if (!p || p.userId !== user._id || p.provider !== "test") throw new ConvexError("Payment not found.");
-    const tc = await ctx.db.query("testCheckouts").withIndex("by_reference", (q) => q.eq("reference", args.reference)).unique();
-    if (!tc || tc.status !== "pending") throw new ConvexError("This test checkout is already completed.");
-    await ctx.db.patch(tc._id, { status: args.outcome });
+    const admin = await requirePermission(ctx, "payments.review");
+    const p = await ctx.db.get(args.paymentId);
+    if (!p) throw new ConvexError("Payment not found.");
+    if (!isAwaitingReview(p)) throw new ConvexError("This payment is not awaiting review.");
+    const now = Date.now();
+    await ctx.db.patch(p._id, {
+      status: "success",
+      verifiedAt: now,
+      processedAt: now,
+      reviewedBy: admin._id,
+      reviewedAt: now,
+      reviewNote: args.note?.trim().slice(0, 500) || undefined,
+      updatedAt: now,
+    });
+    const subscriptionId = await activateSubscriptionForPayment(ctx, (await ctx.db.get(p._id))!);
+    await ctx.db.patch(p._id, { subscriptionId });
+    await logAudit(ctx, {
+      adminId: admin._id,
+      action: "payment.approved",
+      targetType: "payment",
+      targetId: p._id,
+      metadata: { reference: p.reference, amount: p.amount, transactionRef: p.payerTransactionRef ?? null },
+    });
+    const user = await ctx.db.get(p.userId);
+    if (user?.email) {
+      await ctx.scheduler.runAfter(0, internal.payments.sendConfirmationEmail, {
+        email: user.email,
+        planName: p.planSnapshot.name,
+        amount: p.amount,
+        currency: p.currency,
+        credits: p.planSnapshot.contactAllowance,
+      });
+    }
   },
 });
 
-// ---------- Admin ----------
+export const reject = mutation({
+  args: { paymentId: v.id("payments"), reason: v.string() },
+  handler: async (ctx, args) => {
+    const admin = await requirePermission(ctx, "payments.review");
+    const p = await ctx.db.get(args.paymentId);
+    if (!p) throw new ConvexError("Payment not found.");
+    if (!isAwaitingReview(p)) throw new ConvexError("This payment is not awaiting review.");
+    const reason = args.reason.trim().slice(0, 500);
+    if (reason.length < 3) throw new ConvexError("Please tell the customer why the proof was rejected.");
+    const now = Date.now();
+    await ctx.db.patch(p._id, {
+      status: "failed",
+      failureReason: "proof_rejected",
+      reviewedBy: admin._id,
+      reviewedAt: now,
+      reviewNote: reason,
+      updatedAt: now,
+    });
+    await logAudit(ctx, { adminId: admin._id, action: "payment.rejected", targetType: "payment", targetId: p._id, metadata: { reference: p.reference, reason } });
+    const user = await ctx.db.get(p.userId);
+    if (user?.email) {
+      await ctx.scheduler.runAfter(0, internal.payments.sendRejectionEmail, {
+        email: user.email,
+        planName: p.planSnapshot.name,
+        reference: p.reference,
+        reason,
+      });
+    }
+  },
+});
 
 export const adminList = query({
-  args: { status: v.optional(paymentStatus), search: v.optional(v.string()) },
+  args: { status: v.optional(paymentStatus), needsReview: v.optional(v.boolean()), search: v.optional(v.string()) },
   handler: async (ctx, args) => {
     await requirePermission(ctx, "payments.read");
-    const rows = args.status
-      ? await ctx.db.query("payments").withIndex("by_status", (q) => q.eq("status", args.status!)).order("desc").take(300)
-      : await ctx.db.query("payments").withIndex("by_created").order("desc").take(300);
+    let rows: Doc<"payments">[];
+    if (args.needsReview) {
+      rows = (await ctx.db.query("payments").withIndex("by_status", (q) => q.eq("status", "pending")).order("desc").take(500)).filter(isAwaitingReview);
+    } else if (args.status) {
+      rows = await ctx.db.query("payments").withIndex("by_status", (q) => q.eq("status", args.status!)).order("desc").take(300);
+    } else {
+      rows = await ctx.db.query("payments").withIndex("by_created").order("desc").take(300);
+    }
     const users = new Map<Id<"users">, { name: string | null; email: string | null }>();
+    const userInfo = async (id: Id<"users">) => {
+      if (!users.has(id)) {
+        const u = await ctx.db.get(id);
+        users.set(id, { name: u?.name ?? null, email: u?.email ?? null });
+      }
+      return users.get(id)!;
+    };
     const out = [];
     const s = args.search?.trim().toLowerCase();
     for (const p of rows) {
-      if (!users.has(p.userId)) {
-        const u = await ctx.db.get(p.userId);
-        users.set(p.userId, { name: u?.name ?? null, email: u?.email ?? null });
-      }
-      const u = users.get(p.userId)!;
-      if (s && !p.reference.toLowerCase().includes(s) && !(u.email ?? "").includes(s)) continue;
+      const u = await userInfo(p.userId);
+      if (
+        s &&
+        !p.reference.toLowerCase().includes(s) &&
+        !(u.email ?? "").toLowerCase().includes(s) &&
+        !(p.payerTransactionRef ?? "").toLowerCase().includes(s)
+      )
+        continue;
       out.push({
         _id: p._id,
         reference: p.reference,
-        providerReference: p.providerReference ?? null,
         provider: p.provider,
         userId: p.userId,
         customerName: u.name,
@@ -380,6 +341,14 @@ export const adminList = query({
         currency: p.currency,
         status: p.status,
         purpose: p.purpose,
+        awaitingReview: isAwaitingReview(p),
+        payerTransactionRef: p.payerTransactionRef ?? null,
+        payerName: p.payerName ?? null,
+        paidTo: p.paidTo ?? null,
+        proofSubmittedAt: p.proofSubmittedAt ?? null,
+        reviewerEmail: p.reviewedBy ? (await userInfo(p.reviewedBy)).email : null,
+        reviewedAt: p.reviewedAt ?? null,
+        reviewNote: p.reviewNote ?? null,
         failureReason: p.failureReason ?? null,
         refundNote: p.refundNote ?? null,
         createdAt: p.createdAt,
@@ -390,26 +359,43 @@ export const adminList = query({
   },
 });
 
-/** Staff can re-run provider verification for a pending payment. */
-export const adminReverify = action({
-  args: { reference: v.string() },
-  handler: async (ctx, args): Promise<{ status: string }> => {
-    await ctx.runQuery(internal.payments.assertPermission, { permission: "payments.read" });
-    return await ctx.runAction(internal.payments.verifyAndApply, { reference: args.reference });
+/** Receipt image plus other payments that used the same transaction ID. */
+export const adminProof = query({
+  args: { paymentId: v.id("payments") },
+  handler: async (ctx, args) => {
+    await requirePermission(ctx, "payments.review");
+    const p = await ctx.db.get(args.paymentId);
+    if (!p) return null;
+    const others = p.payerTransactionRef
+      ? (await ctx.db.query("payments").withIndex("by_transaction_ref", (q) => q.eq("payerTransactionRef", p.payerTransactionRef)).collect()).filter(
+          (o) => o._id !== p._id,
+        )
+      : [];
+    const duplicates = [];
+    for (const o of others) {
+      const u = await ctx.db.get(o.userId);
+      duplicates.push({ reference: o.reference, status: o.status, customerEmail: u?.email ?? null, createdAt: o.createdAt });
+    }
+    return {
+      proofUrl: p.proofStorageId ? await ctx.storage.getUrl(p.proofStorageId) : null,
+      duplicates,
+    };
   },
 });
 
-export const assertPermission = internalQuery({
-  args: { permission: v.literal("payments.read") },
-  handler: async (ctx, args) => {
-    await requirePermission(ctx, args.permission);
-    return true;
+/** Number of proofs waiting for a decision (admin nav badge). */
+export const reviewCount = query({
+  args: {},
+  handler: async (ctx) => {
+    await requirePermission(ctx, "payments.review");
+    const pending = await ctx.db.query("payments").withIndex("by_status", (q) => q.eq("status", "pending")).take(500);
+    return pending.filter(isAwaitingReview).length;
   },
 });
 
 /**
- * Records refund status (refunds themselves are issued in the provider's
- * dashboard). Marking a payment refunded cancels the subscription it created.
+ * Records refund status (the money is returned to the customer outside the
+ * app). Marking a payment refunded cancels the subscription it created.
  */
 export const setRefundStatus = mutation({
   args: { paymentId: v.id("payments"), status: v.union(v.literal("refund_pending"), v.literal("refunded")), note: v.string() },
@@ -432,40 +418,80 @@ export const setRefundStatus = mutation({
   },
 });
 
+// ---------- Emails ----------
+
+export const sendConfirmationEmail = internalAction({
+  args: { email: v.string(), planName: v.string(), amount: v.number(), currency: v.string(), credits: v.number() },
+  handler: async (_ctx, a) => {
+    if (!emailConfigured()) return;
+    const site = process.env.SITE_NAME ?? "Habesha Hookup";
+    try {
+      await sendEmail({
+        to: a.email,
+        subject: `Your ${site} ${a.planName} subscription is active`,
+        text: `Thank you! We confirmed your payment and your ${a.planName} subscription is active. Amount paid: ${a.currency} ${a.amount}. Contact credits: ${a.credits}.`,
+        html: `<p>Thank you! We confirmed your payment and your <strong>${escapeHtml(a.planName)}</strong> subscription is active.</p><p>Amount paid: ${a.currency} ${a.amount}<br/>Contact credits: ${a.credits}</p>`,
+      });
+    } catch (err) {
+      console.error("Confirmation email failed", err instanceof Error ? err.message : "unknown");
+    }
+  },
+});
+
+export const sendRejectionEmail = internalAction({
+  args: { email: v.string(), planName: v.string(), reference: v.string(), reason: v.string() },
+  handler: async (_ctx, a) => {
+    if (!emailConfigured()) return;
+    const site = process.env.SITE_NAME ?? "Habesha Hookup";
+    try {
+      await sendEmail({
+        to: a.email,
+        subject: `We couldn't confirm your ${site} payment`,
+        text: `We couldn't confirm your payment ${a.reference} for ${a.planName}. Reason: ${a.reason}. You can start again from the plans page or reply to contact support.`,
+        html: `<p>We couldn't confirm your payment <strong>${escapeHtml(a.reference)}</strong> for ${escapeHtml(a.planName)}.</p><p>Reason: ${escapeHtml(a.reason)}</p><p>You can start again from the plans page or contact support.</p>`,
+      });
+    } catch (err) {
+      console.error("Rejection email failed", err instanceof Error ? err.message : "unknown");
+    }
+  },
+});
+
+export const sendProofSubmittedEmail = internalAction({
+  args: { to: v.string(), reference: v.string(), planName: v.string(), amount: v.number(), currency: v.string() },
+  handler: async (_ctx, a) => {
+    if (!emailConfigured()) return;
+    const site = process.env.SITE_URL ?? "http://localhost:3000";
+    try {
+      await sendEmail({
+        to: a.to,
+        subject: `Payment proof to review: ${a.reference}`,
+        text: `A customer submitted payment proof for ${a.planName} (${a.currency} ${a.amount}), payment ${a.reference}. Review it at ${site}/admin/payments`,
+        html: `<p>A customer submitted payment proof for <strong>${escapeHtml(a.planName)}</strong> (${a.currency} ${a.amount}), payment ${escapeHtml(a.reference)}.</p><p><a href="${site}/admin/payments">Review it in the admin dashboard</a></p>`,
+      });
+    } catch (err) {
+      console.error("Proof notification email failed", err instanceof Error ? err.message : "unknown");
+    }
+  },
+});
+
 // ---------- Maintenance (cron) ----------
 
-export const listStalePending = internalQuery({
+/** Cancels pending payments that never received proof. Proofs awaiting review are left alone. */
+export const cleanupStalePending = internalMutation({
   args: {},
-  handler: async (ctx) => {
+  handler: async (ctx): Promise<number> => {
     const settings = await getSettings(ctx);
     const cutoff = Date.now() - settings.pendingPaymentTtlHours * 60 * 60 * 1000;
     const stale = await ctx.db
       .query("payments")
       .withIndex("by_status", (q) => q.eq("status", "pending").lt("createdAt", cutoff))
-      .take(100);
-    return stale.map((p) => p.reference);
-  },
-});
-
-export const markAbandoned = internalMutation({
-  args: { reference: v.string() },
-  handler: async (ctx, args) => {
-    const p = await ctx.db.query("payments").withIndex("by_reference", (q) => q.eq("reference", args.reference)).unique();
-    if (p && p.status === "pending" && !p.processedAt) {
-      await ctx.db.patch(p._id, { status: "cancelled", failureReason: "abandoned", updatedAt: Date.now() });
+      .filter((q) => q.eq(q.field("proofSubmittedAt"), undefined))
+      .take(200);
+    const now = Date.now();
+    for (const p of stale) {
+      if (p.processedAt) continue;
+      await ctx.db.patch(p._id, { status: "cancelled", failureReason: "abandoned", updatedAt: now });
     }
-  },
-});
-
-/** Re-verifies stale pending payments once more, then marks the rest abandoned. */
-export const cleanupStalePending = internalAction({
-  args: {},
-  handler: async (ctx): Promise<number> => {
-    const refs: string[] = await ctx.runQuery(internal.payments.listStalePending, {});
-    for (const reference of refs) {
-      const r = await ctx.runAction(internal.payments.verifyAndApply, { reference });
-      if (r.status === "pending") await ctx.runMutation(internal.payments.markAbandoned, { reference });
-    }
-    return refs.length;
+    return stale.length;
   },
 });

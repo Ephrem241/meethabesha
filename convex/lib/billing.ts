@@ -10,7 +10,7 @@ export function sameAmount(a: number, b: number) {
 
 /**
  * Activates (or renews / changes) a subscription for a VERIFIED payment.
- * Must only be called from `applyVerification`, inside the same transaction
+ * Must only be called from `payments.approve`, inside the same transaction
  * that marks the payment processed, so it runs at most once per payment.
  *
  * Billing-cycle policy: every successful payment starts a fresh period from

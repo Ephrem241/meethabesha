@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { PaymentAccountsCard } from "@/components/admin/payment-accounts";
 import { Table, Td } from "@/components/admin/table";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -39,6 +40,7 @@ export default function AdminSettingsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <PageHeader eyebrow="Platform" title="Settings" />
+      <PaymentAccountsCard />
       <Card>
         <h2 className="font-display text-xl">Billing policy</h2>
         <form className="mt-5 space-y-5" onSubmit={async (e) => {
@@ -51,7 +53,7 @@ export default function AdminSettingsPage() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Support email" htmlFor="st-email"><Input id="st-email" type="email" value={form.supportEmail} onChange={(e) => setForm({ ...form, supportEmail: e.target.value })} /></Field>
-            <Field label="Abandon pending checkouts after (hours)" htmlFor="st-ttl"><Input id="st-ttl" type="number" min={1} max={168} value={form.pendingPaymentTtlHours} onChange={(e) => setForm({ ...form, pendingPaymentTtlHours: e.target.value })} /></Field>
+            <Field label="Cancel payments with no receipt after (hours)" htmlFor="st-ttl"><Input id="st-ttl" type="number" min={1} max={168} value={form.pendingPaymentTtlHours} onChange={(e) => setForm({ ...form, pendingPaymentTtlHours: e.target.value })} /></Field>
           </div>
           <Button type="submit" loading={busy === "settings"}>Save settings</Button>
         </form>
@@ -61,11 +63,9 @@ export default function AdminSettingsPage() {
         <h2 className="font-display text-xl">Integrations</h2>
         <p className="mt-1 text-sm text-muted">Configured through Convex environment variables. Secrets are never shown here.</p>
         <ul className="mt-3 divide-y divide-line">
-          <Check ok={i.paymentMode === "chapa"} label={`Payment mode: ${i.paymentMode}`} detail={i.paymentMode === "test" ? "Test mode — payments are simulated. Never use in production." : i.paymentMode === "disabled" ? "Set PAYMENT_PROVIDER=chapa and CHAPA_SECRET_KEY to accept payments." : "Live Chapa payments enabled."} />
-          <Check ok={i.chapaConfigured} label="Chapa secret key" />
-          <Check ok={i.chapaWebhookSecretConfigured} label="Chapa webhook secret" detail="Recommended. Webhooks always trigger server-side re-verification." />
-          <Check ok={i.emailConfigured} label="Transactional email (Resend)" detail="Needed for password reset and payment confirmations." />
-          <Check ok={!!i.siteUrl} label="SITE_URL" detail={i.siteUrl ?? "Used for payment return URLs."} />
+          <Check ok={i.activePaymentAccounts > 0} label={`Payment accounts: ${i.activePaymentAccounts} active`} detail={i.activePaymentAccounts > 0 ? "Customers can buy plans." : "Add a payment account above to start accepting payments."} />
+          <Check ok={i.emailConfigured} label="Transactional email (Resend)" detail="Needed for password reset, payment confirmations and new-receipt alerts (sent to the support email)." />
+          <Check ok={!!i.siteUrl} label="SITE_URL" detail={i.siteUrl ?? "Used for links in emails."} />
         </ul>
       </Card>
 
