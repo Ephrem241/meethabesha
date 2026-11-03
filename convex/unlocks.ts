@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { getViewer, requirePermission, requireUser } from "./lib/permissions";
-import { isPubliclyVisible } from "./lib/profiles";
+import { isPubliclyVisible, publicPhotoUrls } from "./lib/profiles";
 import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
 
 /**
@@ -151,7 +151,7 @@ export const myUnlocks = query({
       rows.map(async (u) => {
         const p = await ctx.db.get(u.profileId);
         const visible = isPubliclyVisible(p);
-        const main = visible && p.photos[0] ? await ctx.storage.getUrl(p.photos[0].storageId) : null;
+        const main = visible ? ((await publicPhotoUrls(ctx, p, 1))[0] ?? null) : null;
         return {
           _id: u._id,
           profileId: u.profileId,

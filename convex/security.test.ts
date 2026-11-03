@@ -20,7 +20,7 @@ const profileInput = {
   consentDate: "2026-01-10",
   consentNotes: "",
   photoConsent: true,
-  photoIds: [],
+  photos: [],
 };
 
 describe("role-based access control", () => {

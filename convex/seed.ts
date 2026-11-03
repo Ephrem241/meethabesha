@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { logAudit } from "./lib/audit";
 import { buildSearchText } from "./lib/profiles";
+import { validateUploadedImages } from "./lib/storage";
 
 /**
  * DEMO DATA — fictional profiles for development and QA only.
@@ -66,9 +67,42 @@ export const removeDemoData = internalMutation({
     for (const p of rows) {
       const c = await ctx.db.query("privateContacts").withIndex("by_profile", (q) => q.eq("profileId", p._id)).unique();
       if (c) await ctx.db.delete(c._id);
-      for (const ph of p.photos) await ctx.storage.delete(ph.storageId);
+      for (const ph of p.photos) {
+        await ctx.storage.delete(ph.storageId);
+        if (ph.blurredStorageId) await ctx.storage.delete(ph.blurredStorageId);
+      }
       await ctx.db.delete(p._id);
     }
     return `Removed ${rows.length} demo profiles.`;
+  },
+});
+
+/** Upload URL for `scripts/seed-demo-photos.mjs` (run through `npx convex run`). */
+export const generateUploadUrl = internalMutation({
+  args: {},
+  handler: async (ctx) => await ctx.storage.generateUploadUrl(),
+});
+
+/**
+ * Replaces the photos of a DEMO profile with already-uploaded sample photos
+ * (original + face-blurred copy). Refuses non-demo profiles.
+ */
+export const attachDemoPhotos = internalMutation({
+  args: {
+    displayName: v.string(),
+    photos: v.array(v.object({ storageId: v.id("_storage"), blurredStorageId: v.id("_storage") })),
+  },
+  handler: async (ctx, args) => {
+    const matches = (await ctx.db.query("profiles").collect()).filter((p) => p.isDemo && p.displayName === args.displayName);
+    if (matches.length !== 1) throw new ConvexError(`Expected exactly one demo profile named ${args.displayName}, found ${matches.length}.`);
+    const p = matches[0];
+    await validateUploadedImages(ctx, args.photos.flatMap((ph) => [ph.storageId, ph.blurredStorageId]));
+    for (const ph of p.photos) {
+      await ctx.storage.delete(ph.storageId);
+      if (ph.blurredStorageId) await ctx.storage.delete(ph.blurredStorageId);
+    }
+    await ctx.db.patch(p._id, { photos: args.photos, updatedAt: Date.now() });
+    await logAudit(ctx, { action: "seed.demo_photos", targetType: "profile", targetId: p._id, metadata: { count: args.photos.length } });
+    return `${args.displayName}: ${args.photos.length} photo(s) attached.`;
   },
 });

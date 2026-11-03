@@ -7,9 +7,7 @@ import { ageFromDob } from "./dates";
  * Whitelist fields explicitly — never spread the document.
  */
 export async function toPublicProfile(ctx: QueryCtx, p: Doc<"profiles">) {
-  const photoUrls = (
-    await Promise.all(p.photos.map((ph) => ctx.storage.getUrl(ph.storageId)))
-  ).filter((u): u is string => u !== null);
+  const photoUrls = await publicPhotoUrls(ctx, p);
   return {
     _id: p._id,
     displayName: p.displayName,
@@ -28,6 +26,15 @@ export async function toPublicProfile(ctx: QueryCtx, p: Doc<"profiles">) {
   };
 }
 export type PublicProfile = Awaited<ReturnType<typeof toPublicProfile>>;
+
+/**
+ * URLs of the face-blurred copies, in display order. Customers never receive
+ * an original: a photo that has not been blurred yet is simply left out.
+ */
+export async function publicPhotoUrls(ctx: QueryCtx, p: Doc<"profiles">, limit = p.photos.length) {
+  const blurred = p.photos.flatMap((ph) => (ph.blurredStorageId ? [ph.blurredStorageId] : [])).slice(0, limit);
+  return (await Promise.all(blurred.map((id) => ctx.storage.getUrl(id)))).filter((u): u is string => u !== null);
+}
 
 export function buildSearchText(p: {
   displayName: string;

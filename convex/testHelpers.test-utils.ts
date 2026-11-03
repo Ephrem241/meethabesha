@@ -85,9 +85,10 @@ export async function insertProfile(
 
 type As = ReturnType<T["withIdentity"]>;
 
-/** Stores a tiny file in test storage, as a customer's upload would. */
+/** Stores a tiny, unique file in test storage, as an upload would. */
 export async function storeTestImage(t: T, type = "image/png") {
-  return await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], { type })));
+  const unique = new TextEncoder().encode(crypto.randomUUID()); // test storage URLs are content-addressed
+  return await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), unique], { type })));
 }
 
 export async function getPayment(t: T, reference: string) {

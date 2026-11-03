@@ -1,13 +1,15 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
-import { AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, ImagePlus, Pencil, Star, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, Eye, EyeOff, ImagePlus, Pencil, ScanFace, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConsentFields, type ConsentValue } from "@/components/admin/consent-fields";
-import { ACCEPTED_IMAGES, uploadImages } from "@/lib/upload";
+import { blurLabel, fetchAndBlur } from "@/lib/face-blur";
+import { preparePhoto, releasePhoto, uploadPreparedPhotos, type PreparedPhoto } from "@/lib/profile-photos";
+import { ACCEPTED_IMAGES, uploadBlob } from "@/lib/upload";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -55,7 +57,9 @@ export default function AdminProfileDetail() {
   const removePhoto = useMutation(api.adminProfiles.removePhoto);
   const reorderPhotos = useMutation(api.adminProfiles.reorderPhotos);
   const getUploadUrl = useMutation(api.adminProfiles.generateUploadUrl);
+  const setBlurredPhoto = useMutation(api.adminProfiles.setBlurredPhoto);
   const remove = useMutation(api.adminProfiles.remove);
+  const [showOriginal, setShowOriginal] = useState<Id<"_storage"> | null>(null);
 
   const [ver, setVer] = useState<{ status: VerStatus; notes: string }>({ status: "unverified", notes: "" });
   const [consent, setConsent] = useState<ConsentValue | null>(null);
@@ -85,6 +89,30 @@ export default function AdminProfileDetail() {
     [next[i], next[j]] = [next[j], next[i]];
     run("reorder", () => reorderPhotos({ id, storageIds: next }));
   };
+
+  /** Blurs faces in the browser, then uploads each original with its blurred copy. */
+  const uploadNewPhotos = (files: File[]) =>
+    run("upload", async () => {
+      const prepared: PreparedPhoto[] = [];
+      try {
+        for (const f of files) prepared.push(await preparePhoto(f));
+        await addPhotos({ id, photos: await uploadPreparedPhotos(prepared, () => getUploadUrl()) });
+        const whole = prepared.filter((x) => x.blurred.mode === "whole").length;
+        if (whole) toast.warning(`${whole} photo${whole === 1 ? "" : "s"}: no face found, so the whole photo was blurred.`);
+      } finally {
+        prepared.forEach(releasePhoto);
+      }
+    }, "Photos added with faces blurred");
+
+  /** Regenerates the customer-facing copy of an existing photo. */
+  const reblur = (storageId: Id<"_storage">, url: string | null, whole: boolean) =>
+    run(`blur:${storageId}`, async () => {
+      if (!url) throw new Error("The original photo is missing.");
+      const r = await fetchAndBlur(url, { whole });
+      const blurredStorageId = await uploadBlob(r.blob, () => getUploadUrl(), "blurred photo");
+      await setBlurredPhoto({ id, storageId, blurredStorageId });
+      toast.success(blurLabel(r));
+    });
 
   const pubActions: { status: PubStatus; label: string; variant: "primary" | "secondary" | "danger" }[] = [];
   if (p.publicationStatus !== "published") pubActions.push({ status: "published", label: "Publish", variant: "primary" });
@@ -142,21 +170,38 @@ export default function AdminProfileDetail() {
           <h2 className="font-display text-xl">Photographs</h2>
           {can.canEdit && photos.length < 12 && (
             <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-ivory/8 px-3.5 text-sm ring-1 ring-line hover:bg-ivory/12">
-              <ImagePlus className="size-4" /> {busy === "upload" ? "Uploading…" : "Add photos"}
+              <ImagePlus className="size-4" /> {busy === "upload" ? "Blurring & uploading…" : "Add photos"}
               <input type="file" accept={ACCEPTED_IMAGES} multiple className="sr-only" disabled={busy === "upload"} onChange={(e) => {
                 const files = Array.from(e.target.files ?? []).slice(0, 12 - photos.length);
                 e.target.value = "";
-                if (files.length) run("upload", async () => addPhotos({ id, storageIds: await uploadImages(files, () => getUploadUrl()) }), "Photos added");
+                if (files.length) uploadNewPhotos(files);
               }} />
             </label>
           )}
         </div>
+        <p className="mt-1 text-sm text-muted">Customers only ever see the face-blurred version. Use the eye icon to compare with the original.</p>
         {photos.length === 0 ? <p className="mt-3 text-sm text-muted">No photos yet. A monogram is shown publicly instead.</p> : (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {photos.map((ph, i) => (
               <div key={ph.storageId} className="relative overflow-hidden rounded-xl ring-1 ring-line">
-                <ProfilePhoto src={ph.url} name={p.displayName} sizes="200px" className="aspect-[3/4] w-full" />
+                <ProfilePhoto src={showOriginal === ph.storageId || !ph.blurredUrl ? ph.url : ph.blurredUrl} name={p.displayName} sizes="200px" className="aspect-[3/4] w-full" />
                 {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-gold px-2 py-0.5 text-[10px] font-semibold text-midnight">Main</span>}
+                {ph.blurredUrl && (
+                  <button onClick={() => setShowOriginal(showOriginal === ph.storageId ? null : ph.storageId)} className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-black/60" aria-label={showOriginal === ph.storageId ? "Show customer view" : "Show original"} title={showOriginal === ph.storageId ? "Show customer view" : "Show original"}>
+                    {showOriginal === ph.storageId ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                  </button>
+                )}
+                {!ph.blurredUrl ? (
+                  <div className="absolute inset-x-0 top-1/3 mx-2 rounded-lg bg-black/75 p-2 text-center text-[11px] text-warning">
+                    Hidden from customers — not blurred yet
+                    {can.canEdit && <button onClick={() => reblur(ph.storageId, ph.url, false)} disabled={!!busy} className="mt-1 block w-full rounded-md bg-rose px-2 py-1 text-ivory disabled:opacity-50">{busy === `blur:${ph.storageId}` ? "Blurring…" : "Blur faces"}</button>}
+                  </div>
+                ) : can.canEdit && (
+                  <div className="absolute inset-x-0 bottom-10 flex justify-between gap-1 bg-black/60 px-2 py-1 text-[11px]">
+                    <button onClick={() => reblur(ph.storageId, ph.url, false)} disabled={!!busy} className="inline-flex items-center gap-1 hover:underline disabled:opacity-50" title="Detect faces again"><ScanFace className="size-3" /> Re-blur</button>
+                    <button onClick={() => reblur(ph.storageId, ph.url, true)} disabled={!!busy} className="hover:underline disabled:opacity-50" title="Use if a face was missed">{busy === `blur:${ph.storageId}` ? "Blurring…" : "Blur all"}</button>
+                  </div>
+                )}
                 {can.canEdit && (
                   <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/65 p-1">
                     <button onClick={() => movePhoto(i, -1)} disabled={i === 0 || !!busy} className="grid size-8 place-items-center rounded-lg disabled:opacity-30" aria-label="Move earlier"><ArrowLeft className="size-4" /></button>

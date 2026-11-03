@@ -58,7 +58,10 @@ export default defineSchema({
     datingIntentions: v.array(v.string()),
     photos: v.array(
       v.object({
-        storageId: v.id("_storage"),
+        storageId: v.id("_storage"), // original — staff only
+        // Copy with faces blurred. The ONLY version customers are ever served;
+        // photos without one are not shown publicly.
+        blurredStorageId: v.optional(v.id("_storage")),
         caption: v.optional(v.string()),
       }),
     ), // photos[0] is the main photo

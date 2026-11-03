@@ -4,6 +4,7 @@ import { useQuery } from "convex/react";
 import { Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { BlurBackfillBanner } from "@/components/admin/blur-backfill";
 import { FilterBar, Table, TableSkeleton, Td } from "@/components/admin/table";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ export default function AdminProfilesPage() {
         description="Only staff create and manage profiles. Publishing requires documented consent."
         actions={canWrite && <Button asChild><Link href="/admin/profiles/new"><Plus /> New profile</Link></Button>}
       />
+      {canWrite && <BlurBackfillBanner />}
       <FilterBar>
         <div className="relative sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -61,7 +63,10 @@ export default function AdminProfilesPage() {
               <Td><StatusBadge status={p.publicationStatus} /></Td>
               <Td><StatusBadge status={p.verificationStatus} /></Td>
               <Td>{p.consentStatus ? <StatusBadge status={p.consentStatus} /> : <span className="text-muted">—</span>}</Td>
-              <Td>{p.photoCount}</Td>
+              <Td>
+                {p.photoCount}
+                {p.unblurredPhotos > 0 && <span className="ml-2 text-xs text-warning">{p.unblurredPhotos} not blurred</span>}
+              </Td>
               <Td className="text-muted">{formatDate(p.updatedAt)}</Td>
             </tr>
           ))}

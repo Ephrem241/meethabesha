@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { logAudit } from "./lib/audit";
 import { ageFromDob, isValidIsoDate, MIN_AGE } from "./lib/dates";
 import { hasPermission, requirePermission } from "./lib/permissions";
@@ -180,6 +180,7 @@ export const list = query({
           verificationStatus: p.verificationStatus,
           featured: p.featured,
           photoCount: p.photos.length,
+          unblurredPhotos: p.photos.filter((ph) => !ph.blurredStorageId).length,
           mainPhotoUrl: main,
           consentStatus: c?.consentStatus ?? null,
           isDemo: p.isDemo ?? false,
@@ -198,7 +199,12 @@ export const get = query({
     if (!p) return null;
     const c = await getContact(ctx, p._id);
     const photos = await Promise.all(
-      p.photos.map(async (ph) => ({ storageId: ph.storageId, url: await ctx.storage.getUrl(ph.storageId) })),
+      p.photos.map(async (ph) => ({
+        storageId: ph.storageId,
+        url: await ctx.storage.getUrl(ph.storageId),
+        // What customers see; null means the photo is hidden from customers until blurred.
+        blurredUrl: ph.blurredStorageId ? await ctx.storage.getUrl(ph.blurredStorageId) : null,
+      })),
     );
     const canContacts = hasPermission(viewer, "contacts.read");
     const canConsent = hasPermission(viewer, "consent.review");
@@ -287,13 +293,26 @@ export const generateUploadUrl = mutation({
   },
 });
 
+/** An uploaded photo: the original plus the face-blurred copy made in the admin's browser. */
+const photoInput = v.object({ storageId: v.id("_storage"), blurredStorageId: v.optional(v.id("_storage")) });
+type PhotoInput = { storageId: Id<"_storage">; blurredStorageId?: Id<"_storage"> };
+
+async function validatePhotos(ctx: MutationCtx, photos: PhotoInput[]) {
+  await validateUploadedImages(ctx, photos.flatMap((ph) => (ph.blurredStorageId ? [ph.storageId, ph.blurredStorageId] : [ph.storageId])));
+  return photos.map((ph) => ({ storageId: ph.storageId, blurredStorageId: ph.blurredStorageId }));
+}
+
+async function deletePhotoFiles(ctx: MutationCtx, ph: { storageId: Id<"_storage">; blurredStorageId?: Id<"_storage"> }) {
+  await ctx.storage.delete(ph.storageId);
+  if (ph.blurredStorageId) await ctx.storage.delete(ph.blurredStorageId);
+}
 
 export const create = mutation({
   args: {
     ...profileFields,
     ...contactFields,
     ...consentFields,
-    photoIds: v.array(v.id("_storage")),
+    photos: v.array(photoInput),
   },
   handler: async (ctx, args) => {
     const admin = await requirePermission(ctx, "profiles.write");
@@ -301,12 +320,12 @@ export const create = mutation({
     const profile = validateProfile(args);
     const contact = validateContact(args);
     const consent = validateConsent(args);
-    if (args.photoIds.length > MAX_PHOTOS) throw new ConvexError(`At most ${MAX_PHOTOS} photos.`);
-    await validateUploadedImages(ctx, args.photoIds);
+    if (args.photos.length > MAX_PHOTOS) throw new ConvexError(`At most ${MAX_PHOTOS} photos.`);
+    const photos = await validatePhotos(ctx, args.photos);
     const now = Date.now();
     const id = await ctx.db.insert("profiles", {
       ...profile,
-      photos: args.photoIds.map((storageId) => ({ storageId })),
+      photos,
       verificationStatus: "unverified",
       publicationStatus: "draft",
       featured: false,
@@ -329,7 +348,7 @@ export const create = mutation({
       action: "profile.created",
       targetType: "profile",
       targetId: id,
-      metadata: { displayName: profile.displayName, photos: args.photoIds.length, consentStatus: consent.consentStatus },
+      metadata: { displayName: profile.displayName, photos: args.photos.length, consentStatus: consent.consentStatus },
     });
     return id;
   },
@@ -458,22 +477,63 @@ export const setFeatured = mutation({
 });
 
 export const addPhotos = mutation({
-  args: { id: v.id("profiles"), storageIds: v.array(v.id("_storage")) },
+  args: { id: v.id("profiles"), photos: v.array(photoInput) },
   handler: async (ctx, args) => {
     const admin = await requirePermission(ctx, "profiles.write");
     const p = await loadProfile(ctx, args.id);
-    if (p.photos.length + args.storageIds.length > MAX_PHOTOS) throw new ConvexError(`At most ${MAX_PHOTOS} photos per profile.`);
-    await validateUploadedImages(ctx, args.storageIds);
+    if (p.photos.length + args.photos.length > MAX_PHOTOS) throw new ConvexError(`At most ${MAX_PHOTOS} photos per profile.`);
+    const added = await validatePhotos(ctx, args.photos);
     const c = await getContact(ctx, p._id);
     const now = Date.now();
     await ctx.db.patch(args.id, {
-      photos: [...p.photos, ...args.storageIds.map((storageId) => ({ storageId }))],
+      photos: [...p.photos, ...added],
       // New photos on a published profile require photo consent to remain public.
       ...(p.publicationStatus === "published" && !c?.photoConsent ? { publicationStatus: "hidden" as const } : {}),
       updatedAt: now,
       updatedBy: admin._id,
     });
-    await logAudit(ctx, { adminId: admin._id, action: "profile.photos_added", targetType: "profile", targetId: args.id, metadata: { count: args.storageIds.length } });
+    await logAudit(ctx, { adminId: admin._id, action: "profile.photos_added", targetType: "profile", targetId: args.id, metadata: { count: args.photos.length } });
+  },
+});
+
+/**
+ * Sets (or replaces) the face-blurred copy of a photo. Used when adding photos
+ * that were uploaded before blurring existed, and to re-blur a photo whose
+ * face was missed by detection.
+ */
+export const setBlurredPhoto = mutation({
+  args: { id: v.id("profiles"), storageId: v.id("_storage"), blurredStorageId: v.id("_storage") },
+  handler: async (ctx, args) => {
+    const admin = await requirePermission(ctx, "profiles.write");
+    const p = await loadProfile(ctx, args.id);
+    const photo = p.photos.find((ph) => ph.storageId === args.storageId);
+    if (!photo) throw new ConvexError("Photo not found on this profile.");
+    await validateUploadedImages(ctx, [args.blurredStorageId]);
+    const previous = photo.blurredStorageId;
+    await ctx.db.patch(args.id, {
+      photos: p.photos.map((ph) => (ph.storageId === args.storageId ? { ...ph, blurredStorageId: args.blurredStorageId } : ph)),
+      updatedAt: Date.now(),
+      updatedBy: admin._id,
+    });
+    if (previous && previous !== args.blurredStorageId) await ctx.storage.delete(previous);
+    await logAudit(ctx, { adminId: admin._id, action: previous ? "profile.photo_reblurred" : "profile.photo_blurred", targetType: "profile", targetId: args.id });
+  },
+});
+
+/** Photos that have no blurred copy yet, so customers can't see them. */
+export const photosNeedingBlur = query({
+  args: {},
+  handler: async (ctx) => {
+    await requirePermission(ctx, "profiles.write");
+    const out: { profileId: Id<"profiles">; displayName: string; storageId: Id<"_storage">; url: string }[] = [];
+    for (const p of await ctx.db.query("profiles").collect()) {
+      for (const ph of p.photos) {
+        if (ph.blurredStorageId) continue;
+        const url = await ctx.storage.getUrl(ph.storageId);
+        if (url) out.push({ profileId: p._id, displayName: p.displayName, storageId: ph.storageId, url });
+      }
+    }
+    return out;
   },
 });
 
@@ -482,9 +542,10 @@ export const removePhoto = mutation({
   handler: async (ctx, args) => {
     const admin = await requirePermission(ctx, "profiles.write");
     const p = await loadProfile(ctx, args.id);
-    if (!p.photos.some((ph) => ph.storageId === args.storageId)) throw new ConvexError("Photo not found on this profile.");
+    const photo = p.photos.find((ph) => ph.storageId === args.storageId);
+    if (!photo) throw new ConvexError("Photo not found on this profile.");
     await ctx.db.patch(args.id, { photos: p.photos.filter((ph) => ph.storageId !== args.storageId), updatedAt: Date.now(), updatedBy: admin._id });
-    await ctx.storage.delete(args.storageId);
+    await deletePhotoFiles(ctx, photo);
     await logAudit(ctx, { adminId: admin._id, action: "profile.photo_removed", targetType: "profile", targetId: args.id });
   },
 });
@@ -499,7 +560,8 @@ export const reorderPhotos = mutation({
     if (args.storageIds.length !== current.size || !args.storageIds.every((id) => current.has(id))) {
       throw new ConvexError("Photo order must contain exactly the profile's photos.");
     }
-    await ctx.db.patch(args.id, { photos: args.storageIds.map((storageId) => ({ storageId })), updatedAt: Date.now(), updatedBy: admin._id });
+    const byId = new Map(p.photos.map((ph) => [ph.storageId, ph]));
+    await ctx.db.patch(args.id, { photos: args.storageIds.map((storageId) => byId.get(storageId)!), updatedAt: Date.now(), updatedBy: admin._id });
     await logAudit(ctx, { adminId: admin._id, action: "profile.photos_reordered", targetType: "profile", targetId: args.id });
   },
 });
@@ -516,7 +578,7 @@ export const remove = mutation({
     const p = await loadProfile(ctx, args.id);
     if (p.publicationStatus !== "archived") throw new ConvexError("Archive the profile before deleting it.");
     if (args.confirmName.trim() !== p.displayName) throw new ConvexError("Type the display name exactly to confirm deletion.");
-    for (const ph of p.photos) await ctx.storage.delete(ph.storageId);
+    for (const ph of p.photos) await deletePhotoFiles(ctx, ph);
     const c = await getContact(ctx, p._id);
     if (c) await ctx.db.delete(c._id);
     for (const table of ["favorites"] as const) {
