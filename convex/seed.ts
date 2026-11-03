@@ -5,9 +5,10 @@ import { buildSearchText } from "./lib/profiles";
 import { validateUploadedImages } from "./lib/storage";
 
 /**
- * DEMO DATA — fictional profiles for development and QA only.
- * Every record is flagged `isDemo: true`, shows a "Demo" badge in admin, and
- * can be removed with `npx convex run seed:removeDemoData`. Never run in production.
+ * DEMO DATA — fictional profiles (AI-generated photos of people who don't exist).
+ * Used in development and, by the owner's choice, on the live site until real
+ * profiles are added. Every record is flagged `isDemo: true`, shows a "Demo"
+ * badge in admin, and can be removed with `npx convex run [--prod] seed:removeDemoData`.
  */
 const DEMO = [
   { displayName: "Selam", dob: "1997-04-12", gender: "Woman", city: "Addis Ababa", loc: "Bole", bio: "Coffee ceremony enthusiast, architect by day, amateur painter by night. Looking for good conversation and someone who loves Sunday walks up Entoto.", interests: ["Art", "Coffee", "Hiking", "Architecture"], languages: ["Amharic", "English"], intentions: ["Long-term relationship"] },

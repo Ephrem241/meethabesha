@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Uploads sample photos for the DEMO profiles into the Convex deployment in
- * .env.local (your dev deployment). Never point this at production.
+ * Uploads sample photos for the DEMO profiles (isDemo) into Convex: the dev
+ * deployment in .env.local by default, or production with --prod.
  *
- * Usage: node scripts/seed-demo-photos.mjs <folder>
+ * Usage: node scripts/seed-demo-photos.mjs <folder> [--prod]
  *
  * The folder holds, per demo profile, an original and its face-blurred copy:
  *   selam.jpg  selam.blurred.jpg  dawit.jpg  dawit.blurred.jpg ...
@@ -16,9 +16,11 @@ import { readdir, readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const folder = process.argv[2];
+const args = process.argv.slice(2);
+const prod = args.includes("--prod");
+const folder = args.find((a) => !a.startsWith("--"));
 if (!folder) {
-  console.error("Usage: node scripts/seed-demo-photos.mjs <folder>");
+  console.error("Usage: node scripts/seed-demo-photos.mjs <folder> [--prod]");
   process.exit(1);
 }
 
@@ -27,7 +29,7 @@ const TYPES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"
 const CONVEX_CLI = fileURLToPath(new URL("../node_modules/convex/bin/main.js", import.meta.url));
 
 function convexRun(fn, args = {}) {
-  const out = execFileSync(process.execPath, [CONVEX_CLI, "run", fn, JSON.stringify(args)], { encoding: "utf8" });
+  const out = execFileSync(process.execPath, [CONVEX_CLI, "run", ...(prod ? ["--prod"] : []), fn, JSON.stringify(args)], { encoding: "utf8" });
   return JSON.parse(out.trim());
 }
 
