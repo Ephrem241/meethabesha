@@ -78,7 +78,7 @@ export function HeadPicker({
                   e.stopPropagation();
                   setPoints((ps) => ps.filter((_, j) => j !== i));
                 }}
-                className="absolute rounded-[50%] bg-ivory/10 ring-2 ring-rose backdrop-blur-xl"
+                className="absolute rounded-[50%] bg-ivory/10 ring-2 ring-rose backdrop-blur-3xl"
                 style={{ left: `${(p.x - size) * 100}%`, top: `${(p.y - ry) * 100}%`, width: `${size * 200}%`, height: `${ry * 200}%` }}
               />
             ))}

@@ -130,6 +130,26 @@ export function ellipseRect(e: HeadEllipse, width: number, height: number): Box 
   return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 }
 
+/**
+ * Image sizes for a heavy, smooth blur that needs no `ctx.filter` (not
+ * reliable on iPhone Safari): halve repeatedly from w×h until the longer side
+ * is at most `target` px. Halving averages neighbouring pixels, so shrinking
+ * this way and growing back produces a soft, featureless smudge. Returns each
+ * size in order, ending with the smallest; empty if already small enough.
+ */
+export function blurSteps(w: number, h: number, target: number): { w: number; h: number }[] {
+  const t = Math.max(1, target);
+  const steps: { w: number; h: number }[] = [];
+  let cw = Math.max(1, Math.round(w));
+  let ch = Math.max(1, Math.round(h));
+  while (Math.max(cw, ch) > t) {
+    cw = Math.max(1, Math.ceil(cw / 2));
+    ch = Math.max(1, Math.ceil(ch / 2));
+    steps.push({ w: cw, h: ch });
+  }
+  return steps;
+}
+
 function overlaps(a: HeadEllipse, b: HeadEllipse) {
   const inside = (p: HeadEllipse, e: HeadEllipse) => ((p.cx - e.cx) / e.rx) ** 2 + ((p.cy - e.cy) / e.ry) ** 2 <= 1;
   if (inside(a, b) || inside(b, a)) return true;

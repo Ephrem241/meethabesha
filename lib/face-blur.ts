@@ -17,6 +17,7 @@ import {
   ellipsesFromPose,
   ellipseFromTap,
   groupHeads,
+  blurSteps,
   groupRect,
   type Box,
   type HeadEllipse,
@@ -34,6 +35,11 @@ const POSE_MODEL_URL =
 /** Longest side of the generated image, in pixels. */
 export const MAX_OUTPUT_PX = 1600;
 const JPEG_QUALITY = 0.85;
+/**
+ * A head is averaged down to at most this many pixels across before being
+ * smoothed back up, so no facial features (eyes, nose, mouth, outline) survive.
+ */
+const HEAD_BLUR_TARGET_PX = 4;
 
 export type BlurResult = {
   blob: Blob;
@@ -179,13 +185,29 @@ function findPoseHeads(landmarker: PoseLandmarker, src: HTMLCanvasElement): Head
   return out;
 }
 
-/** Covers `rect` of `ctx` with a heavily downsampled copy of `src`, clipped by `clip`. */
-function smear(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, rect: Box, factor: number, clip?: () => void) {
-  const small = canvas(Math.max(3, rect.w / factor), Math.max(3, rect.h / factor));
-  const sctx = context(small);
-  sctx.imageSmoothingEnabled = true;
-  sctx.imageSmoothingQuality = "high";
-  sctx.drawImage(src, rect.x, rect.y, rect.w, rect.h, 0, 0, small.width, small.height);
+/** Draws `img` scaled onto a new canvas of w×h with smoothing. */
+function resample(img: HTMLCanvasElement, w: number, h: number) {
+  const c = canvas(w, h);
+  const cctx = context(c);
+  cctx.imageSmoothingEnabled = true;
+  cctx.imageSmoothingQuality = "high";
+  cctx.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+/**
+ * Covers `rect` of `ctx` with a heavy, smooth blur of `src`, clipped by `clip`.
+ * The area is halved step by step until its longer side is `target` px, then
+ * doubled back up, which averages it into a soft smudge with no recoverable
+ * features and no visible blocks (and needs no `ctx.filter`).
+ */
+function smear(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, rect: Box, target: number, clip?: () => void) {
+  const full = canvas(rect.w, rect.h);
+  context(full).drawImage(src, rect.x, rect.y, rect.w, rect.h, 0, 0, full.width, full.height);
+  const steps = blurSteps(full.width, full.height, target);
+  let small = full;
+  for (const s of steps) small = resample(small, s.w, s.h);
+  for (const s of steps.slice(0, -1).reverse()) small = resample(small, s.w, s.h);
   ctx.save();
   if (clip) {
     ctx.beginPath();
@@ -254,8 +276,7 @@ export async function blurFaces(input: Blob, opts: { whole?: boolean; heads?: Ma
   for (const group of groupHeads(heads)) {
     const rect = groupRect(group, src.width, src.height);
     if (!rect) continue;
-    const factor = Math.max(12, Math.max(...group.map((e) => e.rx)) / 4);
-    smear(ctx, src, rect, factor, () => {
+    smear(ctx, src, rect, HEAD_BLUR_TARGET_PX, () => {
       for (const e of group) {
         ctx.moveTo(e.cx + e.rx, e.cy);
         ctx.ellipse(e.cx, e.cy, e.rx, e.ry, 0, 0, Math.PI * 2);
@@ -265,7 +286,7 @@ export async function blurFaces(input: Blob, opts: { whole?: boolean; heads?: Ma
   }
 
   if (blurred === 0) {
-    smear(ctx, src, { x: 0, y: 0, w: src.width, h: src.height }, 40);
+    smear(ctx, src, { x: 0, y: 0, w: src.width, h: src.height }, Math.max(src.width, src.height) / 40);
     return { blob: await toJpeg(out), heads: 0, mode: "whole", detectionFailed, needsManual: !opts.whole };
   }
   return { blob: await toJpeg(out), heads: blurred, mode: "heads", detectionFailed: false, needsManual: false };

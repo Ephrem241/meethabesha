@@ -1,5 +1,31 @@
 import { describe, expect, test } from "vitest";
-import { ellipseFromFaceBox, ellipsesFromPose, ellipseFromTap, ellipseRect, groupHeads, groupRect, type HeadEllipse, type Point } from "./head-region";
+import { blurSteps, ellipseFromFaceBox, ellipsesFromPose, ellipseFromTap, ellipseRect, groupHeads, groupRect, type HeadEllipse, type Point } from "./head-region";
+
+describe("blurSteps", () => {
+  test("halves each step until the longer side is at most the target", () => {
+    const steps = blurSteps(300, 375, 4);
+    expect(steps[0]).toEqual({ w: 150, h: 188 });
+    for (let i = 1; i < steps.length; i++) {
+      expect(steps[i].w).toBe(Math.ceil(steps[i - 1].w / 2));
+      expect(steps[i].h).toBe(Math.ceil(steps[i - 1].h / 2));
+    }
+    const last = steps.at(-1)!;
+    expect(Math.max(last.w, last.h)).toBeLessThanOrEqual(4);
+    expect(Math.max(steps.at(-2)!.w, steps.at(-2)!.h)).toBeGreaterThan(4);
+  });
+
+  test("never goes below 1 px, even for thin areas or a zero target", () => {
+    for (const s of blurSteps(1000, 3, 0)) {
+      expect(s.w).toBeGreaterThanOrEqual(1);
+      expect(s.h).toBeGreaterThanOrEqual(1);
+    }
+    expect(blurSteps(1000, 3, 0).at(-1)).toEqual({ w: 1, h: 1 });
+  });
+
+  test("does nothing when the area is already small enough", () => {
+    expect(blurSteps(4, 3, 4)).toEqual([]);
+  });
+});
 
 const bottom = (e: HeadEllipse) => e.cy + e.ry;
 const top = (e: HeadEllipse) => e.cy - e.ry;
