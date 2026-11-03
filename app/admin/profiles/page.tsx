@@ -4,7 +4,7 @@ import { useQuery } from "convex/react";
 import { Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { BlurBackfillBanner } from "@/components/admin/blur-backfill";
+import { BlurBackfillBanner, ReblurAllPhotos } from "@/components/admin/blur-backfill";
 import { FilterBar, Table, TableSkeleton, Td } from "@/components/admin/table";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ export default function AdminProfilesPage() {
         actions={canWrite && <Button asChild><Link href="/admin/profiles/new"><Plus /> New profile</Link></Button>}
       />
       {canWrite && <BlurBackfillBanner />}
+      {canWrite && <ReblurAllPhotos />}
       <FilterBar>
         <div className="relative sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />

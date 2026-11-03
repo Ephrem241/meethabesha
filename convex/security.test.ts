@@ -38,6 +38,8 @@ describe("role-based access control", () => {
       () => customer.as.mutation(api.adminProfiles.generateUploadUrl, {}),
       () => customer.as.query(api.adminProfiles.get, { id: profileId }),
       () => customer.as.query(api.adminProfiles.list, {}),
+      () => customer.as.query(api.adminProfiles.allPhotos, {}),
+      () => customer.as.query(api.adminProfiles.photosNeedingBlur, {}),
       () => customer.as.mutation(api.plans.setActive, { id: plans.vip, isActive: false }),
       () => customer.as.query(api.payments.adminList, {}),
       () => customer.as.query(api.admin.dashboard, {}),
@@ -66,6 +68,7 @@ describe("role-based access control", () => {
     expect(detail?.consent?.consentStatus).toBe("granted");
     await expect(mod.as.mutation(api.adminProfiles.setPublication, { id: profileId, status: "hidden" })).rejects.toThrow(/permission/);
     await expect(mod.as.mutation(api.plans.setActive, { id: plans.vip, isActive: false })).rejects.toThrow(/permission/);
+    await expect(mod.as.query(api.adminProfiles.allPhotos, {})).rejects.toThrow(/permission/); // originals are unblurred
   });
 
   test("admins cannot manage plans or staff; super admins can", async () => {

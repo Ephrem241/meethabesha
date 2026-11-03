@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { Info, Landmark, RefreshCcw, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -26,6 +27,8 @@ export function PlansClient() {
   const [busy, setBusy] = useState(false);
   const highlighted = params.get("plan");
   const current = viewer?.subscription;
+  const paymentsClosed = settings?.paymentsOpen === false;
+  const canOpenPayments = !!viewer?.permissions.includes("settings.manage");
 
   const choose = (plan: PublicPlan) => {
     if (!viewer) {
@@ -58,10 +61,18 @@ export function PlansClient() {
         className="text-center sm:block [&>div]:mx-auto"
       />
 
-      {settings && !settings.paymentsOpen && (
+      {paymentsClosed && (
         <div className="mx-auto mb-8 flex max-w-2xl items-start gap-3 rounded-2xl bg-ivory/6 p-4 text-sm text-ivory/85 ring-1 ring-line">
           <Info className="mt-0.5 size-4 shrink-0 text-gold" />
-          <p>Payments are not open yet. Plans are shown for reference and will open for purchase soon.</p>
+          {canOpenPayments ? (
+            <p>
+              Subscriptions are switched off because no payment account is active.{" "}
+              <Link href="/admin/settings" className="font-medium text-gold underline-offset-4 hover:underline">Add a bank or Telebirr account in Settings</Link>{" "}
+              to open them.
+            </p>
+          ) : (
+            <p>Payments are not open yet. Plans are shown for reference and will open for purchase soon.</p>
+          )}
         </div>
       )}
 
@@ -86,8 +97,8 @@ export function PlansClient() {
                   plan={p}
                   isCurrent={isCurrent}
                   action={
-                    <Button className="w-full" size="lg" variant={p.isPopular ? "primary" : "secondary"} disabled={settings?.paymentsOpen === false} onClick={() => choose(p)}>
-                      {isCurrent ? <><RefreshCcw /> Renew {p.name}</> : current ? `Switch to ${p.name}` : `Subscribe to ${p.name}`}
+                    <Button className="w-full" size="lg" variant={p.isPopular ? "primary" : "secondary"} disabled={paymentsClosed} onClick={() => choose(p)}>
+                      {paymentsClosed ? "Opening soon" : isCurrent ? <><RefreshCcw /> Renew {p.name}</> : current ? `Switch to ${p.name}` : `Subscribe to ${p.name}`}
                     </Button>
                   }
                 />

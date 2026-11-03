@@ -1,13 +1,99 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
-import { ScanFace } from "lucide-react";
+import { useConvex, useMutation, useQuery } from "convex/react";
+import { RefreshCcw, ScanFace } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { fetchAndBlur } from "@/lib/face-blur";
 import { uploadBlob } from "@/lib/upload";
+
+/**
+ * Regenerates every photo's blurred copy with the current head-only blur.
+ * Runs in the admin's browser (blurring is client-side). Photos where no head
+ * is found stay fully blurred and are listed so an admin can place the blur.
+ */
+export function ReblurAllPhotos() {
+  const convex = useConvex();
+  const getUploadUrl = useMutation(api.adminProfiles.generateUploadUrl);
+  const setBlurredPhoto = useMutation(api.adminProfiles.setBlurredPhoto);
+  const [confirm, setConfirm] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [needsManual, setNeedsManual] = useState<{ profileId: Id<"profiles">; displayName: string; count: number }[] | null>(null);
+
+  const start = async () => {
+    setConfirm(false);
+    setNeedsManual(null);
+    setProgress({ done: 0, total: 0 });
+    try {
+      const list = await convex.query(api.adminProfiles.allPhotos, {});
+      const manual = new Map<Id<"profiles">, { profileId: Id<"profiles">; displayName: string; count: number }>();
+      let failed = 0;
+      setProgress({ done: 0, total: list.length });
+      for (const [i, ph] of list.entries()) {
+        try {
+          const r = await fetchAndBlur(ph.url);
+          const blurredStorageId = await uploadBlob(r.blob, () => getUploadUrl(), "blurred photo");
+          await setBlurredPhoto({ id: ph.profileId, storageId: ph.storageId, blurredStorageId });
+          if (r.needsManual) {
+            const m = manual.get(ph.profileId) ?? { profileId: ph.profileId, displayName: ph.displayName, count: 0 };
+            m.count++;
+            manual.set(ph.profileId, m);
+          }
+        } catch (err) {
+          failed++;
+          console.error(`Re-blurring a photo of ${ph.displayName} failed`, err);
+        }
+        setProgress({ done: i + 1, total: list.length });
+      }
+      setNeedsManual([...manual.values()]);
+      if (failed) toast.error(`${failed} photo${failed === 1 ? "" : "s"} could not be re-blurred. Please try again.`);
+      else toast.success(`Re-blurred ${list.length} photo${list.length === 1 ? "" : "s"}.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not load the photos.");
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  return (
+    <div className="mb-4 rounded-2xl bg-ivory/5 p-4 text-sm ring-1 ring-line">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="flex items-start gap-2 text-muted">
+          <ScanFace className="mt-0.5 size-4 shrink-0 text-gold" />
+          {progress
+            ? `Re-blurring photos… ${progress.done} of ${progress.total}. Keep this page open.`
+            : "Customers see each photo with only the head blurred. Re-blur all photos to apply the latest blur to older ones."}
+        </p>
+        <Button size="sm" variant="secondary" onClick={() => setConfirm(true)} loading={!!progress} className="shrink-0"><RefreshCcw /> Re-blur all photos</Button>
+      </div>
+      {needsManual && needsManual.length > 0 && (
+        <div className="mt-3 rounded-xl bg-warning/10 p-3 text-warning ring-1 ring-warning/30">
+          No head was found in these photos, so they are fully blurred. Open each profile and use “Place” to blur just the head:
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {needsManual.map((m) => (
+              <li key={m.profileId}>
+                <Link href={`/admin/profiles/${m.profileId}`} className="rounded-full bg-black/30 px-2.5 py-1 text-ivory hover:underline">{m.displayName} ({m.count})</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <ConfirmDialog
+        open={confirm}
+        onOpenChange={setConfirm}
+        title="Re-blur every photo?"
+        description="Every customer-facing photo is regenerated from its original with the head-only blur, including any blur you placed by hand. Keep this page open until it finishes."
+        confirmLabel="Re-blur all"
+        onConfirm={start}
+      />
+    </div>
+  );
+}
 
 /**
  * Photos uploaded before face blurring existed (or whose blur failed) are not
@@ -46,8 +132,8 @@ export function BlurBackfillBanner() {
       <p className="flex items-start gap-2">
         <ScanFace className="mt-0.5 size-4 shrink-0" />
         {progress
-          ? `Blurring faces… ${progress.done} of ${progress.total}. Keep this page open.`
-          : `${pending.length} photo${pending.length === 1 ? " is" : "s are"} hidden from customers until the faces are blurred.`}
+          ? `Blurring heads… ${progress.done} of ${progress.total}. Keep this page open.`
+          : `${pending.length} photo${pending.length === 1 ? " is" : "s are"} hidden from customers until they are blurred.`}
       </p>
       <Button size="sm" onClick={start} loading={!!progress} className="shrink-0">Blur now</Button>
     </div>

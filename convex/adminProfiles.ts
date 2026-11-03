@@ -520,21 +520,30 @@ export const setBlurredPhoto = mutation({
   },
 });
 
+/** Every photo's original (staff-only) URL, optionally only those with no blurred copy. */
+async function photoOriginals(ctx: QueryCtx, onlyUnblurred: boolean) {
+  await requirePermission(ctx, "profiles.write");
+  const out: { profileId: Id<"profiles">; displayName: string; storageId: Id<"_storage">; url: string }[] = [];
+  for (const p of await ctx.db.query("profiles").collect()) {
+    for (const ph of p.photos) {
+      if (onlyUnblurred && ph.blurredStorageId) continue;
+      const url = await ctx.storage.getUrl(ph.storageId);
+      if (url) out.push({ profileId: p._id, displayName: p.displayName, storageId: ph.storageId, url });
+    }
+  }
+  return out;
+}
+
 /** Photos that have no blurred copy yet, so customers can't see them. */
 export const photosNeedingBlur = query({
   args: {},
-  handler: async (ctx) => {
-    await requirePermission(ctx, "profiles.write");
-    const out: { profileId: Id<"profiles">; displayName: string; storageId: Id<"_storage">; url: string }[] = [];
-    for (const p of await ctx.db.query("profiles").collect()) {
-      for (const ph of p.photos) {
-        if (ph.blurredStorageId) continue;
-        const url = await ctx.storage.getUrl(ph.storageId);
-        if (url) out.push({ profileId: p._id, displayName: p.displayName, storageId: ph.storageId, url });
-      }
-    }
-    return out;
-  },
+  handler: (ctx) => photoOriginals(ctx, true),
+});
+
+/** All photos, for regenerating every blurred copy after the blur method changes. */
+export const allPhotos = query({
+  args: {},
+  handler: (ctx) => photoOriginals(ctx, false),
 });
 
 export const removePhoto = mutation({

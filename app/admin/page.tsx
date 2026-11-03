@@ -1,16 +1,19 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { BadgeCheck, CreditCard, Flag, Gem, Unlock, UserRound, Users, Wallet } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CreditCard, Flag, Gem, Unlock, UserRound, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { BarChart } from "@/components/admin/bar-chart";
 import { Card, PageHeader, Skeleton, Stat } from "@/components/ui/misc";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { api } from "@/convex/_generated/api";
+import { useViewer } from "@/hooks/use-viewer";
 import { formatDateTime, formatMoney, humanize } from "@/lib/utils";
 
 export default function AdminDashboard() {
   const d = useQuery(api.admin.dashboard, {});
+  const settings = useQuery(api.settings.publicSettings, {});
+  const { viewer } = useViewer();
   if (d === undefined) {
     return <div className="space-y-4"><Skeleton className="h-10 w-48" /><div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div></div>;
   }
@@ -22,6 +25,19 @@ export default function AdminDashboard() {
   return (
     <>
       <PageHeader eyebrow="Overview" title="Dashboard" description="Live figures from the database." />
+      {settings?.paymentsOpen === false && (
+        <div className="mb-5 flex items-start gap-3 rounded-2xl bg-warning/10 p-4 text-sm text-warning ring-1 ring-warning/30">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <p>
+            Customers can&apos;t subscribe: no payment account is active, so every Subscribe button is switched off.{" "}
+            {viewer?.permissions.includes("settings.manage") ? (
+              <Link href="/admin/settings" className="font-medium underline underline-offset-4">Add a bank or Telebirr account in Settings.</Link>
+            ) : (
+              "Ask a super admin to add a bank or Telebirr account in Settings."
+            )}
+          </p>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {m.totalCustomers !== null && <Stat label="Customers" value={fmt(m.totalCustomers)} icon={<Users />} />}
         {m.activeSubscribers !== null && <Stat label="Active subscribers" value={fmt(m.activeSubscribers)} icon={<Gem />} />}
