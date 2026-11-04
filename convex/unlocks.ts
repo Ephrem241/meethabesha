@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
+import { canViewProfile, getAccess, hasMembership } from "./lib/access";
 import { getViewer, requirePermission, requireUser } from "./lib/permissions";
 import { isPubliclyVisible, publicPhotoUrls } from "./lib/profiles";
 import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
@@ -49,6 +50,12 @@ export const unlock = mutation({
     const profile = await ctx.db.get(args.profileId);
     if (!isPubliclyVisible(profile)) {
       throw new ConvexError({ code: "NOT_AVAILABLE", message: "This profile is not available." });
+    }
+    // Members can only unlock profiles their plan includes (or the free samples). Customers
+    // without a plan fall through to the NO_SUBSCRIPTION error below, which tells them what to do.
+    const access = await getAccess(ctx, user);
+    if (hasMembership(access) && !(await canViewProfile(ctx, user, access, profile))) {
+      throw new ConvexError({ code: "NOT_AVAILABLE", message: "This profile isn't included in your plan." });
     }
     const contact = await getContactRow(ctx, profile._id);
 
@@ -105,6 +112,7 @@ export const statusForProfile = query({
     if (!profileId) return null;
     const profile = await ctx.db.get(profileId);
     if (!isPubliclyVisible(profile)) return null;
+    if (!(await canViewProfile(ctx, viewer, await getAccess(ctx, viewer), profile))) return null;
     const contact = await getContactRow(ctx, profileId);
     const shareable = contactIsShareable(contact);
     if (!viewer) {

@@ -9,7 +9,8 @@ import { EmptyState } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
 
 export function FeaturedProfiles() {
-  const profiles = useQuery(api.profiles.featured, { limit: 8 });
+  // The free sample profiles (at most 4); everything else needs a plan.
+  const profiles = useQuery(api.profiles.featured, { limit: 4 });
   const favs = useQuery(api.favorites.myIds, {});
   const favSet = new Set(favs ?? []);
   if (profiles === undefined) {
@@ -34,9 +35,12 @@ export function FeaturedProfiles() {
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         {profiles.map((p, i) => <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} priority={i < 2} />)}
       </div>
-      <div className="mt-8 flex justify-center">
+      <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+        <Button asChild size="lg">
+          <Link href="/plans">Unlock all profiles <ArrowRight /></Link>
+        </Button>
         <Button asChild variant="secondary" size="lg">
-          <Link href="/discover">See all profiles <ArrowRight /></Link>
+          <Link href="/discover">Go to discovery</Link>
         </Button>
       </div>
     </>

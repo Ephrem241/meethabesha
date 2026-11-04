@@ -136,6 +136,7 @@ export default function AdminProfileDetail() {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-3xl sm:text-4xl">{p.displayName}</h1>
             {p.isDemo && <Badge tone="warning">Demo data</Badge>}
+            <Badge tone="gold" title="Members of this plan can see the profile">{p.tier.toUpperCase()} tier</Badge>
           </div>
           <p className="mt-1 text-sm text-muted">{p.age} · {p.city} · created {formatDate(p.createdAt)} · {data.stats.unlockCount} unlocks · {data.stats.openReports} open reports</p>
           <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={p.publicationStatus} /><StatusBadge status={p.verificationStatus} />{data.consent && <StatusBadge status={data.consent.consentStatus} />}</div>
@@ -167,7 +168,7 @@ export default function AdminProfileDetail() {
           )}
           {p.publicationStatus === "published" && (
             <div className="mt-4 rounded-xl bg-midnight/40 p-4 ring-1 ring-line">
-              <Switch checked={p.featured} disabled={busy === "feature"} onCheckedChange={(v) => run("feature", () => setFeatured({ id, featured: v }), v ? "Featured" : "No longer featured")} label="Featured on homepage" description="Featured profiles appear first on the homepage." />
+              <Switch checked={p.featured} disabled={busy === "feature"} onCheckedChange={(v) => run("feature", () => setFeatured({ id, featured: v }), v ? "Now a free sample" : "No longer a free sample")} label="Free sample on homepage" description="Up to 4 profiles. Anyone can view them without a plan; all other profiles are for members of their tier." />
             </div>
           )}
         </Card>

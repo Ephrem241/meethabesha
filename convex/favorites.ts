@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { canViewProfile, getAccess } from "./lib/access";
 import { getViewer, requireUser } from "./lib/permissions";
 import { isPubliclyVisible, toPublicProfile } from "./lib/profiles";
 
@@ -16,7 +17,8 @@ export const toggle = mutation({
       return false;
     }
     const p = await ctx.db.get(args.profileId);
-    if (!isPubliclyVisible(p)) throw new ConvexError("This profile is not available.");
+    if (!isPubliclyVisible(p) || !(await canViewProfile(ctx, user, await getAccess(ctx, user), p)))
+      throw new ConvexError("This profile is not available.");
     const count = (await ctx.db.query("favorites").withIndex("by_user", (q) => q.eq("userId", user._id)).take(501)).length;
     if (count >= 500) throw new ConvexError("You can save up to 500 favorites.");
     await ctx.db.insert("favorites", { userId: user._id, profileId: args.profileId, createdAt: Date.now() });
@@ -39,7 +41,10 @@ export const mine = query({
   handler: async (ctx) => {
     const user = await requireUser(ctx);
     const rows = await ctx.db.query("favorites").withIndex("by_user", (q) => q.eq("userId", user._id)).order("desc").take(500);
-    const profiles = await Promise.all(rows.map((r) => ctx.db.get(r.profileId)));
-    return await Promise.all(profiles.filter(isPubliclyVisible).map((p) => toPublicProfile(ctx, p)));
+    const access = await getAccess(ctx, user);
+    const profiles = (await Promise.all(rows.map((r) => ctx.db.get(r.profileId)))).filter(isPubliclyVisible);
+    // Favorites outside the viewer's current plan stay saved but aren't shown.
+    const allowed = await Promise.all(profiles.map((p) => canViewProfile(ctx, user, access, p)));
+    return await Promise.all(profiles.filter((_, i) => allowed[i]).map((p) => toPublicProfile(ctx, p)));
   },
 });

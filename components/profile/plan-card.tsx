@@ -1,4 +1,4 @@
-import { Check, Sparkles } from "lucide-react";
+import { Check, Sparkles, Users } from "lucide-react";
 import type { PublicPlan } from "@/lib/types";
 import { cn, formatMoney, intervalLabel } from "@/lib/utils";
 
@@ -40,6 +40,10 @@ export function PlanCard({
         <span className="text-gradient-gold font-display text-3xl">{plan.contactAllowance}</span>
         <span className="ml-2 text-sm text-ivory/80">contact unlocks</span>
       </div>
+      <p className="mt-3 flex items-center gap-2 text-sm font-medium text-gold">
+        <Users className="size-4 shrink-0" />
+        {plan.perks.allTiers ? "See every profile" : `See ${plan.name} profiles`}
+      </p>
       {!compact && (
         <ul className="mt-5 flex-1 space-y-2.5">
           {plan.features.map((f) => (

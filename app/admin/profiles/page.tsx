@@ -56,8 +56,8 @@ export default function AdminProfilesPage() {
                   <span>
                     <span className="font-medium hover:text-gold">{p.displayName}</span>
                     {p.isDemo && <Badge tone="warning" className="ml-2">Demo</Badge>}
-                    {p.featured && <Badge tone="gold" className="ml-2">Featured</Badge>}
-                    <span className="block text-xs text-muted">{p.age} · {p.city}</span>
+                    {p.featured && <Badge tone="gold" className="ml-2">Free sample</Badge>}
+                    <span className="block text-xs text-muted">{p.age} · {p.city} · {p.tier.toUpperCase()}</span>
                   </span>
                 </Link>
               </Td>

@@ -19,6 +19,8 @@ const DEMO = [
   { displayName: "Abel", dob: "1993-03-17", gender: "Man", city: "Dire Dawa", loc: "Kezira", bio: "Teacher, chess player and a lover of old Ethiopian music. Looking for someone kind and witty.", interests: ["Chess", "Music", "Teaching", "Reading"], languages: ["Amharic", "English", "Somali"], intentions: ["Long-term relationship"] },
 ];
 
+const DEMO_TIERS = ["vip", "vvip", "super-vvip"];
+
 /**
  * Inserts the demo profiles (published, with fictional contacts). Safe to re-run:
  * does nothing if demo profiles already exist. `adminEmail` is optional and only
@@ -47,7 +49,8 @@ export const demoProfiles = internalMutation({
         verificationStatus: i % 3 === 0 ? "pending" : "verified",
         publicationStatus: "published",
         publishedAt: now - i * 3600_000,
-        featured: i <= 4,
+        featured: i <= 4, // the 4 free sample profiles
+        tier: DEMO_TIERS[(i - 1) % DEMO_TIERS.length],
         searchText: buildSearchText(profile),
         isDemo: true,
         createdBy: admin?._id,

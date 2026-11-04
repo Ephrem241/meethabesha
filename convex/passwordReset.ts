@@ -11,7 +11,7 @@ export const ResendOTPPasswordReset = Email({
     return Array.from(bytes, (b) => (b % 10).toString()).join("");
   },
   async sendVerificationRequest({ identifier: email, token }) {
-    const siteName = process.env.SITE_NAME ?? "Habesha Hookup";
+    const siteName = process.env.SITE_NAME ?? "Meethabesha";
     await sendEmail({
       to: email,
       subject: `${siteName} password reset code`,

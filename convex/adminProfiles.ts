@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { DEFAULT_TIER, SAMPLE_LIMIT, tierOf } from "./lib/access";
 import { logAudit } from "./lib/audit";
 import { ageFromDob, isValidIsoDate, MIN_AGE } from "./lib/dates";
 import { hasPermission, requirePermission } from "./lib/permissions";
@@ -21,6 +22,8 @@ const profileFields = {
   interests: v.array(v.string()),
   languages: v.array(v.string()),
   datingIntentions: v.array(v.string()),
+  // Plan code whose members can see the profile. Defaults to VIP.
+  tier: v.optional(v.string()),
 };
 
 const contactFields = {
@@ -121,6 +124,14 @@ function validateConsent(args: {
   };
 }
 
+/** The tier must be the code of an existing plan. */
+async function validateTier(ctx: QueryCtx, tier: string | undefined) {
+  const code = tier?.trim().toLowerCase() || DEFAULT_TIER;
+  const plan = await ctx.db.query("plans").withIndex("by_code", (q) => q.eq("code", code)).unique();
+  if (!plan && code !== DEFAULT_TIER) throw new ConvexError("Choose a valid tier (one of the plans).");
+  return code;
+}
+
 async function getContact(ctx: QueryCtx, profileId: Id<"profiles">) {
   return await ctx.db
     .query("privateContacts")
@@ -179,6 +190,7 @@ export const list = query({
           publicationStatus: p.publicationStatus,
           verificationStatus: p.verificationStatus,
           featured: p.featured,
+          tier: tierOf(p),
           photoCount: p.photos.length,
           unblurredPhotos: p.photos.filter((ph) => !ph.blurredStorageId).length,
           mainPhotoUrl: main,
@@ -231,6 +243,7 @@ export const get = query({
         publicationStatus: p.publicationStatus,
         publishedAt: p.publishedAt ?? null,
         featured: p.featured,
+        tier: tierOf(p),
         isDemo: p.isDemo ?? false,
         createdAt: p.createdAt,
         updatedAt: p.updatedAt,
@@ -318,6 +331,7 @@ export const create = mutation({
     const admin = await requirePermission(ctx, "profiles.write");
     if (!hasPermission(admin, "contacts.write")) throw new ConvexError("Permission denied.");
     const profile = validateProfile(args);
+    const tier = await validateTier(ctx, args.tier);
     const contact = validateContact(args);
     const consent = validateConsent(args);
     if (args.photos.length > MAX_PHOTOS) throw new ConvexError(`At most ${MAX_PHOTOS} photos.`);
@@ -325,6 +339,7 @@ export const create = mutation({
     const now = Date.now();
     const id = await ctx.db.insert("profiles", {
       ...profile,
+      tier,
       photos,
       verificationStatus: "unverified",
       publicationStatus: "draft",
@@ -348,7 +363,7 @@ export const create = mutation({
       action: "profile.created",
       targetType: "profile",
       targetId: id,
-      metadata: { displayName: profile.displayName, photos: args.photos.length, consentStatus: consent.consentStatus },
+      metadata: { displayName: profile.displayName, tier, photos: args.photos.length, consentStatus: consent.consentStatus },
     });
 
     // Go live straight away when nothing blocks publishing (adult, documented
@@ -375,10 +390,12 @@ export const update = mutation({
     const admin = await requirePermission(ctx, "profiles.write");
     const existing = await loadProfile(ctx, id);
     const profile = validateProfile(args);
-    const changed = (Object.keys(profile) as (keyof typeof profile)[]).filter(
+    const tier = await validateTier(ctx, args.tier);
+    const changed: string[] = (Object.keys(profile) as (keyof typeof profile)[]).filter(
       (k) => JSON.stringify(profile[k] ?? null) !== JSON.stringify(existing[k] ?? null),
     );
-    await ctx.db.patch(id, { ...profile, searchText: buildSearchText(profile), updatedBy: admin._id, updatedAt: Date.now() });
+    if (tier !== tierOf(existing)) changed.push("tier");
+    await ctx.db.patch(id, { ...profile, tier, searchText: buildSearchText(profile), updatedBy: admin._id, updatedAt: Date.now() });
     await logAudit(ctx, { adminId: admin._id, action: "profile.updated", targetType: "profile", targetId: id, metadata: { fields: changed } });
   },
 });
@@ -486,6 +503,14 @@ export const setFeatured = mutation({
     const admin = await requirePermission(ctx, "profiles.write");
     const p = await loadProfile(ctx, args.id);
     if (args.featured && p.publicationStatus !== "published") throw new ConvexError("Only published profiles can be featured.");
+    if (args.featured && !p.featured) {
+      const featured = await ctx.db
+        .query("profiles")
+        .withIndex("by_publication_featured", (q) => q.eq("publicationStatus", "published").eq("featured", true))
+        .take(SAMPLE_LIMIT);
+      if (featured.length >= SAMPLE_LIMIT)
+        throw new ConvexError(`Only ${SAMPLE_LIMIT} profiles can be free samples. Remove one first.`);
+    }
     await ctx.db.patch(args.id, { featured: args.featured, updatedAt: Date.now(), updatedBy: admin._id });
     await logAudit(ctx, { adminId: admin._id, action: "profile.featured_changed", targetType: "profile", targetId: args.id, metadata: { featured: args.featured } });
   },

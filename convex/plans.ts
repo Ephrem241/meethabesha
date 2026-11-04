@@ -64,6 +64,8 @@ const planInput = {
   features: v.array(v.string()),
   advancedFilters: v.boolean(),
   prioritySupport: v.boolean(),
+  // Members see profiles of every tier. Optional so older callers keep working.
+  allTiers: v.optional(v.boolean()),
   isPopular: v.boolean(),
   isActive: v.boolean(),
   displayOrder: v.number(),
@@ -108,7 +110,7 @@ export const create = mutation({
       currency: a.currency,
       billingInterval: a.billingInterval,
       contactAllowance: a.contactAllowance,
-      perks: { advancedFilters: a.advancedFilters, prioritySupport: a.prioritySupport },
+      perks: { advancedFilters: a.advancedFilters, prioritySupport: a.prioritySupport, allTiers: a.allTiers ?? false },
       isPopular: a.isPopular,
       isActive: a.isActive,
       displayOrder: a.displayOrder,
@@ -137,7 +139,7 @@ export const update = mutation({
       currency: a.currency,
       billingInterval: a.billingInterval,
       contactAllowance: a.contactAllowance,
-      perks: { advancedFilters: a.advancedFilters, prioritySupport: a.prioritySupport },
+      perks: { advancedFilters: a.advancedFilters, prioritySupport: a.prioritySupport, allTiers: a.allTiers ?? existing.perks.allTiers ?? false },
       isPopular: a.isPopular,
       isActive: a.isActive,
       displayOrder: a.displayOrder,
@@ -179,20 +181,36 @@ export const seedDefaults = internalMutation({
       { name: "VIP", code: "vip", price: 99, contactAllowance: 3, displayOrder: 1, isPopular: false,
         description: "A simple start for meeting someone new.",
         features: ["3 unique contact unlocks", "Monthly subscription", "Standard discovery"],
-        perks: { advancedFilters: false, prioritySupport: false } },
+        perks: { advancedFilters: false, prioritySupport: false, allTiers: false } },
       { name: "VVIP", code: "vvip", price: 199, contactAllowance: 10, displayOrder: 2, isPopular: true,
         description: "More connections and smarter filters.",
         features: ["10 unique contact unlocks", "Monthly subscription", "Advanced discovery filters", "Priority support"],
-        perks: { advancedFilters: true, prioritySupport: true } },
+        perks: { advancedFilters: true, prioritySupport: true, allTiers: false } },
       { name: "Super VVIP", code: "super-vvip", price: 349, contactAllowance: 30, displayOrder: 3, isPopular: false,
         description: "Everything we offer, with room to explore.",
         features: ["30 unique contact unlocks", "Monthly subscription", "All discovery features", "Premium support"],
-        perks: { advancedFilters: true, prioritySupport: true } },
+        perks: { advancedFilters: true, prioritySupport: true, allTiers: true } },
     ];
     for (const d of defaults) {
       await ctx.db.insert("plans", { ...d, currency: "ETB", billingInterval: "month", isActive: true, updatedAt: now });
     }
     await logAudit(ctx, { action: "plan.seeded", targetType: "plan", metadata: { count: defaults.length } });
     return "Seeded 3 plans.";
+  },
+});
+
+/**
+ * Turns the "sees every profile tier" perk on or off, for plans seeded before
+ * the perk existed:
+ * npx convex run --prod plans:setAllTiers '{"code":"super-vvip","allTiers":true}'
+ */
+export const setAllTiers = internalMutation({
+  args: { code: v.string(), allTiers: v.boolean() },
+  handler: async (ctx, args) => {
+    const plan = await ctx.db.query("plans").withIndex("by_code", (q) => q.eq("code", args.code)).unique();
+    if (!plan) throw new ConvexError(`No plan with code ${args.code}.`);
+    await ctx.db.patch(plan._id, { perks: { ...plan.perks, allTiers: args.allTiers }, updatedAt: Date.now() });
+    await logAudit(ctx, { action: "plan.updated", targetType: "plan", targetId: plan._id, metadata: { allTiers: args.allTiers } });
+    return `${plan.name}: allTiers = ${args.allTiers}`;
   },
 });

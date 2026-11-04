@@ -424,7 +424,7 @@ export const sendConfirmationEmail = internalAction({
   args: { email: v.string(), planName: v.string(), amount: v.number(), currency: v.string(), credits: v.number() },
   handler: async (_ctx, a) => {
     if (!emailConfigured()) return;
-    const site = process.env.SITE_NAME ?? "Habesha Hookup";
+    const site = process.env.SITE_NAME ?? "Meethabesha";
     try {
       await sendEmail({
         to: a.email,
@@ -442,7 +442,7 @@ export const sendRejectionEmail = internalAction({
   args: { email: v.string(), planName: v.string(), reference: v.string(), reason: v.string() },
   handler: async (_ctx, a) => {
     if (!emailConfigured()) return;
-    const site = process.env.SITE_NAME ?? "Habesha Hookup";
+    const site = process.env.SITE_NAME ?? "Meethabesha";
     try {
       await sendEmail({
         to: a.email,
