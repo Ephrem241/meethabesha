@@ -1,4 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npx convex deploy --cmd 'npm run build'"
+  "buildCommand": "npx convex deploy --cmd 'npm run build'",
+  "git": {
+    "deploymentEnabled": {
+      "ccr-*": false,
+      "ccr-8e52bf2b-sbwvl5": false
+    }
+  }
 }
