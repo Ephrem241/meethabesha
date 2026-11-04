@@ -10,6 +10,11 @@
  * by hand. When no head is found, or neither model can load, the WHOLE photo
  * is blurred and `needsManual` is set, so a missed detection never exposes a
  * face.
+ *
+ * Built for admins uploading from phones: the runtime and models are served
+ * from this site (public/mediapipe, see scripts/copy-mediapipe.cjs) rather than
+ * third-party CDNs, and the models run on the CPU, because on many phones the
+ * GPU path loads but silently finds nothing.
  */
 import type { FaceDetector, PoseLandmarker } from "@mediapipe/tasks-vision";
 import {
@@ -24,13 +29,11 @@ import {
   type ManualHead,
 } from "./head-region";
 
-// Keep in sync with the @mediapipe/tasks-vision version in package.json.
-const MEDIAPIPE_VERSION = "1.2.0";
-const WASM_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
-const FACE_MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
-const POSE_MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task";
+// Served by this site: the runtime is copied from node_modules at build time
+// (so it always matches the installed package); the models are committed.
+const WASM_URL = "/mediapipe/wasm";
+const FACE_MODEL_URL = "/mediapipe/models/blaze_face_short_range.tflite";
+const POSE_MODEL_URL = "/mediapipe/models/pose_landmarker_full.task";
 
 /** Longest side of the generated image, in pixels. */
 export const MAX_OUTPUT_PX = 1600;
@@ -80,40 +83,29 @@ function getFileset() {
   return cached(() => filesetPromise, (p) => (filesetPromise = p), loadFileset);
 }
 
-/** Tries the GPU first and falls back to the CPU. */
-async function withDelegate<T>(create: (delegate: "GPU" | "CPU") => Promise<T>) {
-  try {
-    return await create("GPU");
-  } catch {
-    return await create("CPU");
-  }
-}
-
+// CPU only: one still image per call is fast enough, and the GPU delegate is
+// unreliable on phones (it can load fine and then detect nothing).
 function getFaceDetector() {
   return cached(() => facePromise, (p) => (facePromise = p), async () => {
     const { vision, fileset } = await getFileset();
-    return withDelegate((delegate) =>
-      vision.FaceDetector.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate },
-        runningMode: "IMAGE",
-        minDetectionConfidence: 0.4,
-      }),
-    );
+    return vision.FaceDetector.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate: "CPU" },
+      runningMode: "IMAGE",
+      minDetectionConfidence: 0.4,
+    });
   });
 }
 
 function getPoseLandmarker() {
   return cached(() => posePromise, (p) => (posePromise = p), async () => {
     const { vision, fileset } = await getFileset();
-    return withDelegate((delegate) =>
-      vision.PoseLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate },
-        runningMode: "IMAGE",
-        numPoses: 6,
-        minPoseDetectionConfidence: 0.4,
-        minPosePresenceConfidence: 0.4,
-      }),
-    );
+    return vision.PoseLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: "CPU" },
+      runningMode: "IMAGE",
+      numPoses: 6,
+      minPoseDetectionConfidence: 0.4,
+      minPosePresenceConfidence: 0.4,
+    });
   });
 }
 

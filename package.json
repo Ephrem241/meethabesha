@@ -3,9 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-mediapipe.cjs",
     "dev": "npm-run-all --parallel dev:frontend dev:backend",
     "dev:frontend": "next dev",
     "dev:backend": "convex dev",
+    "prebuild": "node scripts/copy-mediapipe.cjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
