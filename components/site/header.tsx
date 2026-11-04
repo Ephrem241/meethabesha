@@ -11,7 +11,7 @@ import { cn, initials } from "@/lib/utils";
 import { Logo } from "./logo";
 
 const NAV = [
-  { href: "/discover", label: "Discover" },
+  { href: "/profiles", label: "Discover" },
   { href: "/plans", label: "Plans" },
   { href: "/#how-it-works", label: "How it works" },
   { href: "/safety", label: "Safety" },
@@ -45,7 +45,7 @@ export function SiteHeader() {
           ) : viewer ? (
             <>
               {viewer.subscription && (
-                <Link href="/account/subscription" className="hidden items-center gap-1.5 rounded-full bg-gold/12 px-3 py-1.5 text-xs font-medium text-gold ring-1 ring-gold/25 sm:flex">
+                <Link href="/dashboard/subscription" className="hidden items-center gap-1.5 rounded-full bg-gold/12 px-3 py-1.5 text-xs font-medium text-gold ring-1 ring-gold/25 sm:flex">
                   <Gem className="size-3.5" /> {viewer.subscription.remainingCredits} credits
                 </Link>
               )}
@@ -79,11 +79,11 @@ function AccountMenu({ name, isStaff }: { name: string; isStaff: boolean }) {
       <DM.Portal>
         <DM.Content align="end" sideOffset={8} className="z-50 w-60 rounded-2xl border border-line bg-plum p-1.5 shadow-2xl">
           <div className="truncate px-3 py-2 text-xs text-muted">{name}</div>
-          <DM.Item className={item} onSelect={() => router.push("/account")}><User /> My account</DM.Item>
-          <DM.Item className={item} onSelect={() => router.push("/account/subscription")}><Gem /> Subscription</DM.Item>
-          <DM.Item className={item} onSelect={() => router.push("/account/unlocked")}><Unlock /> Unlocked contacts</DM.Item>
-          <DM.Item className={item} onSelect={() => router.push("/account/favorites")}><Heart /> Favorites</DM.Item>
-          <DM.Item className={item} onSelect={() => router.push("/account/settings")}><Settings /> Settings</DM.Item>
+          <DM.Item className={item} onSelect={() => router.push("/dashboard")}><User /> My account</DM.Item>
+          <DM.Item className={item} onSelect={() => router.push("/dashboard/subscription")}><Gem /> Subscription</DM.Item>
+          <DM.Item className={item} onSelect={() => router.push("/dashboard/unlocked-contacts")}><Unlock /> Unlocked contacts</DM.Item>
+          <DM.Item className={item} onSelect={() => router.push("/dashboard/favorites")}><Heart /> Favorites</DM.Item>
+          <DM.Item className={item} onSelect={() => router.push("/dashboard/settings")}><Settings /> Settings</DM.Item>
           {isStaff && (
             <>
               <DM.Separator className="my-1 h-px bg-line" />

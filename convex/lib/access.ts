@@ -1,43 +1,83 @@
-import type { Doc } from "../_generated/dataModel";
+import type { FilterBuilder, NamedTableInfo } from "convex/server";
+import type { DataModel, Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { isStaff } from "./permissions";
-import { isPubliclyVisible } from "./profiles";
+import { categoryOf, isPubliclyVisible } from "./profiles";
 import { getActiveSubscription } from "./subscriptions";
+import {
+  accessibleCategories,
+  canAccessCategory,
+  legacyCodesFor,
+  MEMBERSHIP_TIERS,
+  parseTier,
+  type MembershipTier,
+} from "./tiers";
 
 /**
- * Who may see which profile.
+ * Who may see what. This is the backend security boundary: every customer
+ * query, mutation and image request decides access here, never in the UI.
  *
- * - Up to SAMPLE_LIMIT featured profiles are free samples, visible to everyone.
- * - Every other profile belongs to a tier (a plan code). Members see the
- *   profiles of their own plan's tier, or every tier if the plan has the
- *   `allTiers` perk. Staff see everything.
- * - A profile the viewer has already unlocked stays visible to them.
+ * - Up to SAMPLE_LIMIT admin-selected ("featured") profiles are free samples.
+ *   Anyone may view them, but only as face-blurred previews unless their
+ *   membership covers the sample's category.
+ * - Every profile has a category (VIP, VVIP, SUPER_VVIP). An active membership
+ *   opens its own category and every lower one (`canAccessCategory`). That is
+ *   "premium access": original photos, contact unlocking, saved contacts.
+ * - Staff see everything when browsing.
+ * - Expired, cancelled or replaced subscriptions grant nothing; nor does a past
+ *   unlock on its own.
  */
-export const DEFAULT_TIER = "vip";
 export const SAMPLE_LIMIT = 4;
 
-export type Access = { all: boolean; tier: string | null };
+export type Access = {
+  staff: boolean;
+  /** Tier of the viewer's current active subscription, if any. */
+  tier: MembershipTier | null;
+  subscription: Doc<"subscriptions"> | null;
+};
 
-export function tierOf(p: Doc<"profiles">) {
-  return p.tier ?? DEFAULT_TIER;
+export const NO_ACCESS: Access = { staff: false, tier: null, subscription: null };
+
+export function planTierOf(plan: Pick<Doc<"plans">, "tier" | "code"> | null): MembershipTier | null {
+  if (!plan) return null;
+  return plan.tier ?? parseTier(plan.code);
+}
+
+/** The tier a subscription grants. Falls back to its plan for rows saved before tiers were snapshotted. */
+export async function subscriptionTier(ctx: QueryCtx, sub: Doc<"subscriptions">): Promise<MembershipTier | null> {
+  if (sub.tier) return sub.tier;
+  return planTierOf(await ctx.db.get(sub.planId)) ?? parseTier(sub.planCode);
+}
+
+/** Membership-only access (ignores staff role). Used where a real subscription is required. */
+export async function getMemberAccess(ctx: QueryCtx, user: Doc<"users">): Promise<Access> {
+  const sub = await getActiveSubscription(ctx, user._id);
+  if (!sub) return NO_ACCESS;
+  return { staff: false, tier: await subscriptionTier(ctx, sub), subscription: sub };
 }
 
 export async function getAccess(ctx: QueryCtx, viewer: Doc<"users"> | null): Promise<Access> {
-  if (!viewer) return { all: false, tier: null };
-  if (isStaff(viewer)) return { all: true, tier: null };
-  const sub = await getActiveSubscription(ctx, viewer._id);
-  if (!sub) return { all: false, tier: null };
-  const plan = await ctx.db.get(sub.planId);
-  return { all: !!plan?.perks.allTiers, tier: sub.planCode };
+  if (!viewer) return NO_ACCESS;
+  if (isStaff(viewer)) return { staff: true, tier: null, subscription: null };
+  return await getMemberAccess(ctx, viewer);
 }
 
-/** True when the viewer has a plan (or staff role) that opens more than the samples. */
+/** True when the viewer can browse beyond the free samples. */
 export function hasMembership(access: Access) {
-  return access.all || access.tier !== null;
+  return access.staff || access.tier !== null;
 }
 
-export function tierMatches(access: Access, p: Doc<"profiles">) {
-  return access.all || (access.tier !== null && tierOf(p) === access.tier);
+/** Categories the viewer can browse. */
+export function allowedCategories(access: Access): MembershipTier[] {
+  return access.staff ? [...MEMBERSHIP_TIERS] : accessibleCategories(access.tier);
+}
+
+/**
+ * Premium access to a profile: original photos and contact details. Requires
+ * an active membership whose tier covers the profile's category (or staff).
+ */
+export function canAccessPremium(access: Access, p: Doc<"profiles">) {
+  return access.staff || canAccessCategory(access.tier, categoryOf(p));
 }
 
 /** The free sample profiles, newest first. */
@@ -55,14 +95,21 @@ export async function isSample(ctx: QueryCtx, p: Doc<"profiles">) {
   return (await getSampleProfiles(ctx)).some((s) => s._id === p._id);
 }
 
-/** Whether `viewer` may see a publicly visible profile `p`. */
-export async function canViewProfile(ctx: QueryCtx, viewer: Doc<"users"> | null, access: Access, p: Doc<"profiles">) {
-  if (tierMatches(access, p)) return true;
-  if (await isSample(ctx, p)) return true;
-  if (!viewer) return false;
-  const unlocked = await ctx.db
-    .query("contactUnlocks")
-    .withIndex("by_user_profile", (q) => q.eq("userId", viewer._id).eq("profileId", p._id))
-    .first();
-  return !!unlocked;
+/** Whether the viewer may see a publicly visible profile's page (premium access, or a free sample). */
+export async function canViewProfile(ctx: QueryCtx, access: Access, p: Doc<"profiles">) {
+  return canAccessPremium(access, p) || (await isSample(ctx, p));
+}
+
+/**
+ * Database-side category filter for profile queries. Matches `category`, and
+ * for rows saved before categories existed, their legacy `tier` code. The
+ * result is still re-checked with `canAccessPremium` in JS.
+ */
+export function categoryFilter(q: FilterBuilder<NamedTableInfo<DataModel, "profiles">>, allowed: MembershipTier[]) {
+  const legacy = allowed.flatMap((t) => legacyCodesFor(t)).map((code) => q.eq(q.field("tier"), code));
+  if (allowed.includes("VIP")) legacy.push(q.eq(q.field("tier"), undefined));
+  return q.or(
+    ...allowed.map((c) => q.eq(q.field("category"), c)),
+    q.and(q.eq(q.field("category"), undefined), q.or(...legacy)),
+  );
 }

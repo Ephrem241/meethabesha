@@ -1,8 +1,10 @@
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { planTierOf, subscriptionTier } from "./access";
 import { logAudit } from "./audit";
 import { addInterval } from "./dates";
 import { getSettings } from "./settings";
+import { parseTier } from "./tiers";
 
 export function sameAmount(a: number, b: number) {
   return Math.round(a * 100) === Math.round(b * 100);
@@ -13,38 +15,48 @@ export function sameAmount(a: number, b: number) {
  * Must only be called from `payments.approve`, inside the same transaction
  * that marks the payment processed, so it runs at most once per payment.
  *
- * Billing-cycle policy: every successful payment starts a fresh period from
- * now with the plan's full allowance. Any currently active subscription is
- * marked "replaced". Unused credits are dropped unless the `creditsRollover`
- * setting is enabled.
+ * Billing-cycle policy:
+ *  - Every successful payment creates a new subscription with the plan's full
+ *    contact allowance, and any currently active subscription is marked
+ *    "replaced". Unused credits are dropped unless `creditsRollover` is on.
+ *  - Renewing the SAME tier while still active extends from the current end
+ *    date, so paying early never loses days.
+ *  - Upgrading or downgrading starts the new tier immediately for a full period.
  */
 export async function activateSubscriptionForPayment(ctx: MutationCtx, payment: Doc<"payments">) {
   const now = Date.now();
   const settings = await getSettings(ctx);
   const plan = await ctx.db.get(payment.planId);
+  const tier = payment.planSnapshot.tier ?? planTierOf(plan) ?? parseTier(payment.planCode) ?? undefined;
 
   let rollover = 0;
+  let extendFrom = now;
   const active = await ctx.db
     .query("subscriptions")
     .withIndex("by_user_status", (q) => q.eq("userId", payment.userId).eq("status", "active"))
     .collect();
   for (const s of active) {
-    if (settings.creditsRollover && s.currentPeriodEnd > now) {
+    const live = s.currentPeriodEnd > now;
+    if (live && settings.creditsRollover) {
       const c = await ctx.db
         .query("contactCredits")
         .withIndex("by_subscription", (q) => q.eq("subscriptionId", s._id))
         .unique();
       rollover += c?.remainingCredits ?? 0;
     }
-    await ctx.db.patch(s._id, { status: s.currentPeriodEnd > now ? "replaced" : "expired", updatedAt: now });
+    if (live && tier && (await subscriptionTier(ctx, s)) === tier) {
+      extendFrom = Math.max(extendFrom, s.currentPeriodEnd);
+    }
+    await ctx.db.patch(s._id, { status: live ? "replaced" : "expired", updatedAt: now });
   }
 
-  const periodEnd = addInterval(now, payment.planSnapshot.billingInterval);
+  const periodEnd = addInterval(extendFrom, payment.planSnapshot.billingInterval);
   const subscriptionId = await ctx.db.insert("subscriptions", {
     userId: payment.userId,
     planId: payment.planId,
     planCode: payment.planCode,
     planName: plan?.name ?? payment.planSnapshot.name,
+    tier,
     status: "active",
     startDate: now,
     currentPeriodStart: now,
@@ -70,7 +82,15 @@ export async function activateSubscriptionForPayment(ctx: MutationCtx, payment: 
     action: "subscription.activated",
     targetType: "subscription",
     targetId: subscriptionId,
-    metadata: { userId: payment.userId, planCode: payment.planCode, paymentReference: payment.reference, credits: total, rollover },
+    metadata: {
+      userId: payment.userId,
+      planCode: payment.planCode,
+      tier: tier ?? null,
+      paymentReference: payment.reference,
+      credits: total,
+      rollover,
+      extendedFromPreviousEnd: extendFrom > now,
+    },
   });
   return subscriptionId;
 }

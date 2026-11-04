@@ -11,7 +11,8 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    // Keep the query string (e.g. /checkout?plan=vvip) so sign-in returns to the same step.
+    if (!isLoading && !isAuthenticated) router.replace(`/login?next=${encodeURIComponent(pathname + window.location.search)}`);
   }, [isLoading, isAuthenticated, router, pathname]);
   if (isLoading || !viewer) {
     return (

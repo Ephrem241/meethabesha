@@ -7,12 +7,15 @@ import { ProfileCard, ProfileCardSkeleton } from "@/components/profile/profile-c
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
+import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 
 export function FeaturedProfiles() {
   // The free sample profiles (at most 4); everything else needs a plan.
   const profiles = useQuery(api.profiles.featured, { limit: 4 });
   const favs = useQuery(api.favorites.myIds, {});
   const favSet = new Set(favs ?? []);
+  // Members whose tier covers a sample see its full photo; everyone else the blurred preview.
+  const originals = useAuthorizedPhotos((profiles ?? []).map((p) => p._id));
   if (profiles === undefined) {
     return (
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
@@ -33,14 +36,17 @@ export function FeaturedProfiles() {
   return (
     <>
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-        {profiles.map((p, i) => <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} priority={i < 2} />)}
+        {profiles.map((p, i) => (
+          <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} priority={i < 2} originalUrl={originals[p._id]?.[0]} />
+        ))}
       </div>
+      <p className="mt-4 text-center text-xs text-muted">Faces are blurred in free previews. Members see full photos of every profile their membership includes.</p>
       <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
         <Button asChild size="lg">
-          <Link href="/plans">Unlock all profiles <ArrowRight /></Link>
+          <Link href="/plans">See memberships <ArrowRight /></Link>
         </Button>
         <Button asChild variant="secondary" size="lg">
-          <Link href="/discover">Go to discovery</Link>
+          <Link href="/profiles">Go to discovery</Link>
         </Button>
       </div>
     </>

@@ -1,0 +1,28 @@
+import { Crown, Gem, Sparkles } from "lucide-react";
+import { TIER_LABEL, type MembershipTier } from "@/convex/lib/tiers";
+import { cn } from "@/lib/utils";
+
+const STYLE: Record<MembershipTier, { className: string; Icon: typeof Gem }> = {
+  VIP: { className: "bg-ivory/90 text-midnight", Icon: Sparkles },
+  VVIP: { className: "bg-gold/90 text-midnight", Icon: Gem },
+  SUPER_VVIP: { className: "bg-gradient-to-r from-gold to-[#f3d9a4] text-midnight shadow-[0_0_12px_rgba(232,183,106,0.45)]", Icon: Crown },
+};
+
+/** Membership category of a profile, or the tier of a plan / membership. */
+export function TierBadge({ tier, className, size = "sm" }: { tier: MembershipTier | null | undefined; className?: string; size?: "sm" | "md" }) {
+  if (!tier) return null;
+  const { className: tone, Icon } = STYLE[tier];
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full font-semibold uppercase tracking-wider",
+        size === "sm" ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-xs",
+        tone,
+        className,
+      )}
+    >
+      <Icon className={size === "sm" ? "size-3" : "size-3.5"} aria-hidden />
+      {TIER_LABEL[tier]}
+    </span>
+  );
+}

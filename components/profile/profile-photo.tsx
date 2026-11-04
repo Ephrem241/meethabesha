@@ -16,6 +16,7 @@ export function ProfilePhoto({
   priority,
   className,
   monogramClassName,
+  unoptimized,
 }: {
   src?: string | null;
   name: string;
@@ -23,6 +24,11 @@ export function ProfilePhoto({
   priority?: boolean;
   className?: string;
   monogramClassName?: string;
+  /**
+   * Load the image directly instead of through /_next/image. Required for
+   * signed originals: the optimizer would cache them under a public URL.
+   */
+  unoptimized?: boolean;
 }) {
   if (src) {
     return (
@@ -33,6 +39,8 @@ export function ProfilePhoto({
           fill
           sizes={sizes}
           priority={priority}
+          unoptimized={unoptimized}
+          referrerPolicy="no-referrer"
           draggable={false}
           className="pointer-events-none object-cover"
         />

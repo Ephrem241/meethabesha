@@ -1,13 +1,14 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { DEFAULT_TIER, SAMPLE_LIMIT, tierOf } from "./lib/access";
+import { SAMPLE_LIMIT } from "./lib/access";
 import { logAudit } from "./lib/audit";
 import { ageFromDob, isValidIsoDate, MIN_AGE } from "./lib/dates";
+import { expiringTokenDeadline, originalImageUrl } from "./lib/imageTokens";
 import { hasPermission, requirePermission } from "./lib/permissions";
-import { buildSearchText } from "./lib/profiles";
+import { buildSearchText, categoryOf } from "./lib/profiles";
 import { validateUploadedImages } from "./lib/storage";
-import { consentStatus, publicationStatus, verificationStatus } from "./lib/validators";
+import { consentStatus, membershipTier, publicationStatus, verificationStatus } from "./lib/validators";
 
 const MAX_PHOTOS = 12;
 const PHONE_RE = /^\+?[0-9 ()-]{7,20}$/;
@@ -22,8 +23,8 @@ const profileFields = {
   interests: v.array(v.string()),
   languages: v.array(v.string()),
   datingIntentions: v.array(v.string()),
-  // Plan code whose members can see the profile. Defaults to VIP.
-  tier: v.optional(v.string()),
+  // Membership category. Members with this tier or higher can see the profile.
+  category: membershipTier,
 };
 
 const contactFields = {
@@ -38,6 +39,10 @@ const consentFields = {
   consentDate: v.optional(v.string()),
   consentNotes: v.optional(v.string()),
   photoConsent: v.boolean(),
+  // Staff attest that the subject's age (18+) was checked against a document.
+  // Omitted on update = unchanged.
+  ageVerified: v.optional(v.boolean()),
+  ageVerificationMethod: v.optional(v.string()),
 };
 
 function cleanList(list: string[], max = 20) {
@@ -124,12 +129,27 @@ function validateConsent(args: {
   };
 }
 
-/** The tier must be the code of an existing plan. */
-async function validateTier(ctx: QueryCtx, tier: string | undefined) {
-  const code = tier?.trim().toLowerCase() || DEFAULT_TIER;
-  const plan = await ctx.db.query("plans").withIndex("by_code", (q) => q.eq("code", code)).unique();
-  if (!plan && code !== DEFAULT_TIER) throw new ConvexError("Choose a valid tier (one of the plans).");
-  return code;
+/** Age-verification fields to store, given the staff attestation (undefined = keep existing). */
+function ageVerificationPatch(
+  args: { ageVerified?: boolean; ageVerificationMethod?: string },
+  existing: Doc<"privateContacts"> | null,
+  adminId: Id<"users">,
+  now: number,
+) {
+  if (args.ageVerified === undefined) return {};
+  if (!args.ageVerified) return { ageVerifiedAt: undefined, ageVerifiedBy: undefined, ageVerificationMethod: undefined };
+  const method = opt(args.ageVerificationMethod, 80) ?? "ID document";
+  if (existing?.ageVerifiedAt && existing.ageVerificationMethod === method) return {};
+  return { ageVerifiedAt: now, ageVerifiedBy: adminId, ageVerificationMethod: method };
+}
+
+/** Fields that take a profile offline. A hidden profile can never stay a free sample. */
+const HIDE = { publicationStatus: "hidden" as const, featured: false };
+
+/** Signed staff URL (admins: original; any staff: blurred copy). Null without a time bucket. */
+async function staffPhotoUrl(viewerId: Id<"users">, profileId: Id<"profiles">, storageId: Id<"_storage">, bucket: number | undefined) {
+  if (bucket === undefined) return null;
+  return await originalImageUrl("s", viewerId, profileId, storageId, expiringTokenDeadline());
 }
 
 async function getContact(ctx: QueryCtx, profileId: Id<"profiles">) {
@@ -152,6 +172,7 @@ export function publishBlockers(p: Doc<"profiles">, c: Doc<"privateContacts"> | 
   if (!c || c.consentStatus !== "granted" || !c.consentSource || !c.consentDate)
     reasons.push("Documented consent (status granted, source and date) is required.");
   if (p.photos.length > 0 && !c?.photoConsent) reasons.push("Photo publication consent is required for profiles with photos.");
+  if (!c?.ageVerifiedAt) reasons.push("The subject's age (18+) must be verified from an ID document.");
   if (p.verificationStatus === "rejected") reasons.push("Verification was rejected.");
   return reasons;
 }
@@ -162,6 +183,8 @@ export const list = query({
   args: {
     status: v.optional(publicationStatus),
     search: v.optional(v.string()),
+    // Client time bucket for signed thumbnail URLs (see lib/imageTokens.ts).
+    bucket: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const viewer = await requirePermission(ctx, "profiles.read");
@@ -181,7 +204,9 @@ export const list = query({
     return await Promise.all(
       rows.map(async (p) => {
         const c = canSeeConsent ? await getContact(ctx, p._id) : null;
-        const main = p.photos[0] ? await ctx.storage.getUrl(p.photos[0].storageId) : null;
+        // Thumbnails show the blurred preview (originals only on the detail page).
+        const thumb = p.photos.find((ph) => ph.blurredStorageId)?.blurredStorageId;
+        const main = thumb ? await staffPhotoUrl(viewer._id, p._id, thumb, args.bucket) : null;
         return {
           _id: p._id,
           displayName: p.displayName,
@@ -190,11 +215,12 @@ export const list = query({
           publicationStatus: p.publicationStatus,
           verificationStatus: p.verificationStatus,
           featured: p.featured,
-          tier: tierOf(p),
+          category: categoryOf(p),
           photoCount: p.photos.length,
           unblurredPhotos: p.photos.filter((ph) => !ph.blurredStorageId).length,
           mainPhotoUrl: main,
           consentStatus: c?.consentStatus ?? null,
+          ageVerified: c ? !!c.ageVerifiedAt : null,
           isDemo: p.isDemo ?? false,
           updatedAt: p.updatedAt,
         };
@@ -204,18 +230,25 @@ export const list = query({
 });
 
 export const get = query({
-  args: { id: v.id("profiles") },
+  args: {
+    id: v.id("profiles"),
+    // Client time bucket for signed photo URLs (see lib/imageTokens.ts).
+    bucket: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     const viewer = await requirePermission(ctx, "profiles.read");
     const p = await ctx.db.get(args.id);
     if (!p) return null;
     const c = await getContact(ctx, p._id);
+    // Originals only for admins who manage profiles; moderators see blurred copies.
+    const canOriginals = hasPermission(viewer, "profiles.write");
     const photos = await Promise.all(
       p.photos.map(async (ph) => ({
         storageId: ph.storageId,
-        url: await ctx.storage.getUrl(ph.storageId),
-        // What customers see; null means the photo is hidden from customers until blurred.
-        blurredUrl: ph.blurredStorageId ? await ctx.storage.getUrl(ph.blurredStorageId) : null,
+        url: canOriginals ? await staffPhotoUrl(viewer._id, p._id, ph.storageId, args.bucket) : null,
+        // What non-members see; null means the photo is hidden from them until blurred.
+        blurredUrl: ph.blurredStorageId ? await staffPhotoUrl(viewer._id, p._id, ph.blurredStorageId, args.bucket) : null,
+        hasBlurred: !!ph.blurredStorageId,
       })),
     );
     const canContacts = hasPermission(viewer, "contacts.read");
@@ -243,7 +276,7 @@ export const get = query({
         publicationStatus: p.publicationStatus,
         publishedAt: p.publishedAt ?? null,
         featured: p.featured,
-        tier: tierOf(p),
+        category: categoryOf(p),
         isDemo: p.isDemo ?? false,
         createdAt: p.createdAt,
         updatedAt: p.updatedAt,
@@ -259,6 +292,9 @@ export const get = query({
             consentDate: c.consentDate ?? "",
             consentNotes: c.consentNotes ?? "",
             photoConsent: c.photoConsent,
+            ageVerified: !!c.ageVerifiedAt,
+            ageVerifiedAt: c.ageVerifiedAt ?? null,
+            ageVerificationMethod: c.ageVerificationMethod ?? "",
             consentReviewedAt: c.consentReviewedAt ?? null,
             hasPhone: !!c.phone,
             hasWhatsapp: !!c.whatsapp,
@@ -268,6 +304,7 @@ export const get = query({
       stats: { unlockCount, openReports },
       permissions: {
         canEdit: hasPermission(viewer, "profiles.write"),
+        canViewOriginals: canOriginals,
         canVerify: hasPermission(viewer, "profiles.verify"),
         canDelete: hasPermission(viewer, "profiles.delete"),
         canContacts,
@@ -331,7 +368,7 @@ export const create = mutation({
     const admin = await requirePermission(ctx, "profiles.write");
     if (!hasPermission(admin, "contacts.write")) throw new ConvexError("Permission denied.");
     const profile = validateProfile(args);
-    const tier = await validateTier(ctx, args.tier);
+    const category = args.category;
     const contact = validateContact(args);
     const consent = validateConsent(args);
     if (args.photos.length > MAX_PHOTOS) throw new ConvexError(`At most ${MAX_PHOTOS} photos.`);
@@ -339,7 +376,7 @@ export const create = mutation({
     const now = Date.now();
     const id = await ctx.db.insert("profiles", {
       ...profile,
-      tier,
+      category,
       photos,
       verificationStatus: "unverified",
       publicationStatus: "draft",
@@ -354,6 +391,7 @@ export const create = mutation({
       profileId: id,
       ...contact,
       ...consent,
+      ...ageVerificationPatch(args, null, admin._id, now),
       consentReviewedBy: admin._id,
       consentReviewedAt: now,
       updatedAt: now,
@@ -363,7 +401,7 @@ export const create = mutation({
       action: "profile.created",
       targetType: "profile",
       targetId: id,
-      metadata: { displayName: profile.displayName, tier, photos: args.photos.length, consentStatus: consent.consentStatus },
+      metadata: { displayName: profile.displayName, category, photos: args.photos.length, consentStatus: consent.consentStatus, ageVerified: !!args.ageVerified },
     });
 
     // Go live straight away when nothing blocks publishing (adult, documented
@@ -390,13 +428,26 @@ export const update = mutation({
     const admin = await requirePermission(ctx, "profiles.write");
     const existing = await loadProfile(ctx, id);
     const profile = validateProfile(args);
-    const tier = await validateTier(ctx, args.tier);
     const changed: string[] = (Object.keys(profile) as (keyof typeof profile)[]).filter(
       (k) => JSON.stringify(profile[k] ?? null) !== JSON.stringify(existing[k] ?? null),
     );
-    if (tier !== tierOf(existing)) changed.push("tier");
-    await ctx.db.patch(id, { ...profile, tier, searchText: buildSearchText(profile), updatedBy: admin._id, updatedAt: Date.now() });
-    await logAudit(ctx, { adminId: admin._id, action: "profile.updated", targetType: "profile", targetId: id, metadata: { fields: changed } });
+    const previousCategory = categoryOf(existing);
+    if (args.category !== previousCategory) changed.push("category");
+    await ctx.db.patch(id, {
+      ...profile,
+      category: args.category,
+      tier: undefined, // legacy field, superseded by `category`
+      searchText: buildSearchText(profile),
+      updatedBy: admin._id,
+      updatedAt: Date.now(),
+    });
+    await logAudit(ctx, {
+      adminId: admin._id,
+      action: "profile.updated",
+      targetType: "profile",
+      targetId: id,
+      metadata: { fields: changed, ...(args.category !== previousCategory ? { categoryFrom: previousCategory, categoryTo: args.category } : {}) },
+    });
   },
 });
 
@@ -436,22 +487,29 @@ export const updateConsent = mutation({
     const consent = validateConsent(args);
     const c = await getContact(ctx, id);
     const now = Date.now();
-    const patch = { ...consent, consentReviewedBy: admin._id, consentReviewedAt: now, updatedAt: now };
+    const age = ageVerificationPatch(args, c, admin._id, now);
+    const patch = { ...consent, ...age, consentReviewedBy: admin._id, consentReviewedAt: now, updatedAt: now };
     if (c) await ctx.db.patch(c._id, patch);
     else await ctx.db.insert("privateContacts", { profileId: id, ...patch });
-    // Revoked consent (or withdrawn photo consent) takes a published profile offline.
+    // Revoked consent (or withdrawn photo consent) takes a published profile offline
+    // immediately; image URLs already handed out stop working on their next request.
     const mustHide =
       p.publicationStatus === "published" &&
       (consent.consentStatus !== "granted" || (p.photos.length > 0 && !consent.photoConsent));
     if (mustHide) {
-      await ctx.db.patch(id, { publicationStatus: "hidden", updatedAt: now, updatedBy: admin._id });
+      await ctx.db.patch(id, { ...HIDE, updatedAt: now, updatedBy: admin._id });
     }
     await logAudit(ctx, {
       adminId: admin._id,
       action: consent.consentStatus === "revoked" ? "profile.consent_revoked" : "profile.consent_updated",
       targetType: "profile",
       targetId: id,
-      metadata: { consentStatus: consent.consentStatus, photoConsent: consent.photoConsent, autoHidden: mustHide },
+      metadata: {
+        consentStatus: consent.consentStatus,
+        photoConsent: consent.photoConsent,
+        autoHidden: mustHide,
+        ...(args.ageVerified !== undefined ? { ageVerified: args.ageVerified } : {}),
+      },
     });
   },
 });
@@ -467,8 +525,8 @@ export const setVerification = mutation({
       verificationNotes: opt(args.notes, 1000),
       verifiedAt: args.status === "verified" ? now : undefined,
       verifiedBy: args.status === "verified" ? admin._id : undefined,
-      // A rejected profile cannot stay public.
-      ...(args.status === "rejected" && p.publicationStatus === "published" ? { publicationStatus: "hidden" as const } : {}),
+      // A rejected profile cannot stay public (or remain a free sample).
+      ...(args.status === "rejected" && p.publicationStatus === "published" ? HIDE : {}),
       updatedAt: now,
       updatedBy: admin._id,
     });
@@ -486,10 +544,21 @@ export const setPublication = mutation({
       if (blockers.length) throw new ConvexError(`Cannot publish: ${blockers.join(" ")}`);
     }
     const now = Date.now();
+    // Re-publishing keeps the sample flag only while there is room under the cap.
+    let featured = false;
+    if (args.status === "published" && p.featured) {
+      const others = (
+        await ctx.db
+          .query("profiles")
+          .withIndex("by_publication_featured", (q) => q.eq("publicationStatus", "published").eq("featured", true))
+          .take(SAMPLE_LIMIT + 1)
+      ).filter((o) => o._id !== p._id);
+      featured = others.length < SAMPLE_LIMIT;
+    }
     await ctx.db.patch(args.id, {
       publicationStatus: args.status,
       publishedAt: args.status === "published" ? (p.publishedAt ?? now) : p.publishedAt,
-      featured: args.status === "published" ? p.featured : false,
+      featured,
       updatedAt: now,
       updatedBy: admin._id,
     });
@@ -528,7 +597,7 @@ export const addPhotos = mutation({
     await ctx.db.patch(args.id, {
       photos: [...p.photos, ...added],
       // New photos on a published profile require photo consent to remain public.
-      ...(p.publicationStatus === "published" && !c?.photoConsent ? { publicationStatus: "hidden" as const } : {}),
+      ...(p.publicationStatus === "published" && !c?.photoConsent ? HIDE : {}),
       updatedAt: now,
       updatedBy: admin._id,
     });
@@ -560,30 +629,33 @@ export const setBlurredPhoto = mutation({
   },
 });
 
-/** Every photo's original (staff-only) URL, optionally only those with no blurred copy. */
-async function photoOriginals(ctx: QueryCtx, onlyUnblurred: boolean) {
-  await requirePermission(ctx, "profiles.write");
+/**
+ * Every photo's original as a short-lived signed staff URL (admins only),
+ * optionally only those with no blurred copy. Used by the re-blur tools.
+ */
+async function photoOriginals(ctx: QueryCtx, onlyUnblurred: boolean, bucket: number | undefined) {
+  const admin = await requirePermission(ctx, "profiles.write");
   const out: { profileId: Id<"profiles">; displayName: string; storageId: Id<"_storage">; url: string }[] = [];
   for (const p of await ctx.db.query("profiles").collect()) {
     for (const ph of p.photos) {
       if (onlyUnblurred && ph.blurredStorageId) continue;
-      const url = await ctx.storage.getUrl(ph.storageId);
+      const url = await staffPhotoUrl(admin._id, p._id, ph.storageId, bucket);
       if (url) out.push({ profileId: p._id, displayName: p.displayName, storageId: ph.storageId, url });
     }
   }
   return out;
 }
 
-/** Photos that have no blurred copy yet, so customers can't see them. */
+/** Photos that have no blurred copy yet, so non-members can't see them. */
 export const photosNeedingBlur = query({
-  args: {},
-  handler: (ctx) => photoOriginals(ctx, true),
+  args: { bucket: v.optional(v.number()) },
+  handler: (ctx, args) => photoOriginals(ctx, true, args.bucket),
 });
 
 /** All photos, for regenerating every blurred copy after the blur method changes. */
 export const allPhotos = query({
-  args: {},
-  handler: (ctx) => photoOriginals(ctx, false),
+  args: { bucket: v.optional(v.number()) },
+  handler: (ctx, args) => photoOriginals(ctx, false, args.bucket),
 });
 
 export const removePhoto = mutation({

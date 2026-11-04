@@ -25,7 +25,7 @@ describe("public browsing", () => {
     const profile = featured[0];
     expect(JSON.stringify(profile)).not.toMatch(/\+251/); // no phone numbers in public data
     const status = await t.query(api.unlocks.statusForProfile, { profileId: profile._id });
-    expect(status).toEqual({ signedIn: false, contactAvailable: true });
+    expect(status).toEqual({ signedIn: false, contactAvailable: true, category: profile.category });
     await expect(t.mutation(api.unlocks.unlock, { profileId: profile._id })).rejects.toThrow(/sign in/i);
   });
 });

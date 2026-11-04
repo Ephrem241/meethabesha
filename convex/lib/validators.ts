@@ -8,6 +8,12 @@ export const role = v.union(
 );
 export type Role = Infer<typeof role>;
 
+/**
+ * Membership tiers, lowest to highest. A membership opens its own category of
+ * profiles and every category below it (see `lib/tiers.ts`).
+ */
+export const membershipTier = v.union(v.literal("VIP"), v.literal("VVIP"), v.literal("SUPER_VVIP"));
+
 export const userStatus = v.union(
   v.literal("active"),
   v.literal("suspended"),

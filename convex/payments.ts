@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { activeAccounts } from "./paymentAccounts";
+import { planTierOf } from "./lib/access";
 import { logAudit } from "./lib/audit";
 import { activateSubscriptionForPayment } from "./lib/billing";
 import { emailConfigured, sendEmail } from "./lib/email";
@@ -81,6 +82,8 @@ export const start = mutation({
     );
     if (reusable) return { reference: reusable.reference };
 
+    const tier = planTierOf(plan);
+    if (!tier) throw new ConvexError("This plan is not available.");
     await enforceRateLimit(ctx, `checkout:${user._id}`, { max: 10, windowMs: 60 * 60 * 1000 });
     const active = await getActiveSubscription(ctx, user._id);
     const reference = await newReference(ctx);
@@ -89,11 +92,13 @@ export const start = mutation({
       userId: user._id,
       planId: plan._id,
       planCode: plan.code,
+      // Terms (including the membership tier) are fixed when checkout starts.
       planSnapshot: {
         name: plan.name,
         contactAllowance: plan.contactAllowance,
         billingInterval: plan.billingInterval,
         advancedFilters: plan.perks.advancedFilters,
+        tier,
       },
       provider: "manual",
       reference,
@@ -183,6 +188,7 @@ export const getMyPayment = query({
       currency: p.currency,
       planCode: p.planCode,
       planName: p.planSnapshot.name,
+      tier: p.planSnapshot.tier ?? null,
       credits: p.planSnapshot.contactAllowance,
       provider: p.provider,
       proofSubmitted: p.proofSubmittedAt !== undefined,

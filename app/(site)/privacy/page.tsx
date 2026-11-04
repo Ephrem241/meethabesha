@@ -20,7 +20,7 @@ export default function PrivacyPage() {
         <li>To send transactional emails such as password resets and payment confirmations.</li>
       </ul>
       <h2>Who can see what</h2>
-      <p>Public profile information is visible to visitors. Contact details are visible only to members who unlock them and to authorized staff. Our staff access is role-based and recorded in audit logs.</p>
+      <p>Public profile information and face-blurred photo previews are visible to visitors. Full photos are served only to members whose active membership includes the profile, through short-lived private links that stop working when the membership ends or the profile is removed. Contact details are visible only to members who unlock them (while their membership includes the profile) and to authorized staff. Our staff access is role-based and recorded in audit logs.</p>
       <h2>Your choices</h2>
       <ul>
         <li>Members can edit their details and close their account from Settings.</li>

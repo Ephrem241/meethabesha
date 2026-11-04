@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import { PlansClient } from "./plans-client";
 
 export const metadata: Metadata = {
-  title: "Subscription plans",
-  description: "Choose VIP, VVIP or Super VVIP. Monthly plans with contact unlocks, priced in Ethiopian Birr.",
+  title: "Membership plans",
+  description: "VIP, VVIP and Super VVIP memberships. Each opens its own profiles and every level below, with a set number of contact unlocks. Priced in Ethiopian Birr.",
   alternates: { canonical: "/plans" },
 };
 

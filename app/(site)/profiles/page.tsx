@@ -8,7 +8,7 @@ import { type DiscoverInitialData, INITIAL_PAGE_SIZE } from "./shared";
 export const metadata: Metadata = {
   title: "Discover profiles",
   description: "Browse verified profiles by city, age and interests.",
-  alternates: { canonical: "/discover" },
+  alternates: { canonical: "/profiles" },
 };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };

@@ -100,7 +100,7 @@ export default function NewProfilePage() {
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-3xl space-y-5">
-      <PageHeader eyebrow="Profiles" title="New profile" description="Create profiles only with the documented permission of the person represented. A profile goes live as soon as it's created, provided consent is recorded below and the person is 18 or older." />
+      <PageHeader eyebrow="Profiles" title="New profile" description="Create profiles only with the documented permission of the person represented. A profile goes live as soon as it's created, provided consent is recorded below and the person's age (18+) has been verified from a document." />
       <Card>
         <h2 className="mb-4 font-display text-xl">Basic information</h2>
         <ProfileBasicsFields value={basics} onChange={setBasics} />

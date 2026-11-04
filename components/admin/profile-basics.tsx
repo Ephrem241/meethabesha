@@ -1,8 +1,7 @@
 "use client";
 
-import { useQuery } from "convex/react";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
-import { api } from "@/convex/_generated/api";
+import { canAccessCategory, MEMBERSHIP_TIERS, TIER_LABEL, type MembershipTier } from "@/convex/lib/tiers";
 import { TagInput } from "./tag-input";
 
 export type ProfileBasics = {
@@ -15,11 +14,16 @@ export type ProfileBasics = {
   interests: string[];
   languages: string[];
   datingIntentions: string[];
-  /** Plan code whose members can see the profile. */
-  tier: string;
+  /** Membership category: members of this tier or higher can see the profile. */
+  category: MembershipTier;
 };
 
-export const EMPTY_BASICS: ProfileBasics = { displayName: "", dateOfBirth: "", gender: "", city: "", approximateLocation: "", bio: "", interests: [], languages: [], datingIntentions: [], tier: "vip" };
+export const EMPTY_BASICS: ProfileBasics = { displayName: "", dateOfBirth: "", gender: "", city: "", approximateLocation: "", bio: "", interests: [], languages: [], datingIntentions: [], category: "VIP" };
+
+/** Which memberships include a profile of this category. */
+function whoSees(category: MembershipTier) {
+  return MEMBERSHIP_TIERS.filter((m) => canAccessCategory(m, category)).map((m) => TIER_LABEL[m]).join(", ");
+}
 
 export function ageOf(dob: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null;
@@ -42,15 +46,12 @@ export function validateBasics(v: ProfileBasics): string | null {
 export function ProfileBasicsFields({ value, onChange }: { value: ProfileBasics; onChange: (v: ProfileBasics) => void }) {
   const set = <K extends keyof ProfileBasics>(k: K, v: ProfileBasics[K]) => onChange({ ...value, [k]: v });
   const age = ageOf(value.dateOfBirth);
-  const plans = useQuery(api.plans.listActive, {});
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="Display name" htmlFor="pb-name"><Input id="pb-name" required maxLength={60} value={value.displayName} onChange={(e) => set("displayName", e.target.value)} /></Field>
-      <Field label="Tier" htmlFor="pb-tier" hint="Only members of this plan can see the profile (Super VVIP sees all). Free samples are visible to everyone.">
-        <Select id="pb-tier" value={value.tier} onChange={(e) => set("tier", e.target.value)}>
-          {/* Keep the current value selectable even if its plan is inactive or still loading. */}
-          {!plans?.some((p) => p.code === value.tier) && <option value={value.tier}>{value.tier.toUpperCase()}</option>}
-          {plans?.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
+      <Field label="Membership category" htmlFor="pb-category" hint={`Visible in full to ${whoSees(value.category)} members. Free samples are previewed (blurred) by everyone.`}>
+        <Select id="pb-category" value={value.category} onChange={(e) => set("category", e.target.value as MembershipTier)}>
+          {MEMBERSHIP_TIERS.map((t) => <option key={t} value={t}>{TIER_LABEL[t]}</option>)}
         </Select>
       </Field>
       <Field label="Date of birth" htmlFor="pb-dob" hint={age !== null ? `Age ${age}${age < 18 ? " — must be 18+" : ""}` : "Private. Only the age is shown publicly."} error={age !== null && age < 18 ? "Must be 18 or older" : undefined}>

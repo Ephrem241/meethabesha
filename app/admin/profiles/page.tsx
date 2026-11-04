@@ -7,11 +7,13 @@ import { useState } from "react";
 import { BlurBackfillBanner, ReblurAllPhotos } from "@/components/admin/blur-backfill";
 import { FilterBar, Table, TableSkeleton, Td } from "@/components/admin/table";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
+import { TierBadge } from "@/components/profile/tier-badge";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Badge, PageHeader } from "@/components/ui/misc";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { api } from "@/convex/_generated/api";
+import { useImageBucket } from "@/hooks/use-image-bucket";
 import { useViewer } from "@/hooks/use-viewer";
 import { formatDate } from "@/lib/utils";
 
@@ -20,7 +22,8 @@ type Status = "draft" | "published" | "hidden" | "archived";
 export default function AdminProfilesPage() {
   const [status, setStatus] = useState<Status | "">("");
   const [search, setSearch] = useState("");
-  const rows = useQuery(api.adminProfiles.list, { status: status || undefined, search: search || undefined });
+  const bucket = useImageBucket();
+  const rows = useQuery(api.adminProfiles.list, { status: status || undefined, search: search || undefined, bucket });
   const { viewer } = useViewer();
   const canWrite = viewer?.permissions.includes("profiles.write");
   return (
@@ -52,12 +55,13 @@ export default function AdminProfilesPage() {
             <tr key={p._id} className="transition hover:bg-ivory/[0.03]">
               <Td>
                 <Link href={`/admin/profiles/${p._id}`} className="flex items-center gap-3">
-                  <ProfilePhoto src={p.mainPhotoUrl} name={p.displayName} sizes="40px" className="size-10 shrink-0 rounded-xl" monogramClassName="text-sm" />
+                  <ProfilePhoto src={p.mainPhotoUrl} unoptimized name={p.displayName} sizes="40px" className="size-10 shrink-0 rounded-xl" monogramClassName="text-sm" />
                   <span>
                     <span className="font-medium hover:text-gold">{p.displayName}</span>
                     {p.isDemo && <Badge tone="warning" className="ml-2">Demo</Badge>}
                     {p.featured && <Badge tone="gold" className="ml-2">Free sample</Badge>}
-                    <span className="block text-xs text-muted">{p.age} · {p.city} · {p.tier.toUpperCase()}</span>
+                    {p.ageVerified === false && <Badge tone="error" className="ml-2">Age not verified</Badge>}
+                    <span className="mt-0.5 flex items-center gap-2 text-xs text-muted">{p.age} · {p.city} <TierBadge tier={p.category} /></span>
                   </span>
                 </Link>
               </Td>

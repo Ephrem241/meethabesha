@@ -45,7 +45,8 @@ export function RegisterForm() {
   const onSubmit = handleSubmit(async (v) => {
     setError(null);
     try {
-      await signIn("password", { name: v.name, email: v.email.toLowerCase(), password: v.password, flow: "signUp" });
+      // `adult` is re-checked on the server; accounts can't be created without it.
+      await signIn("password", { name: v.name, email: v.email.toLowerCase(), password: v.password, flow: "signUp", adult: String(v.adult) });
       router.replace(next);
     } catch (err) {
       setError(errorMessage(err));

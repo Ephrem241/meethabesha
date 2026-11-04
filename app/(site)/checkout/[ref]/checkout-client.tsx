@@ -13,6 +13,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { Card } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { describeAccess } from "@/convex/lib/tiers";
 import { errorMessage } from "@/lib/errors";
 import { ACCEPTED_IMAGES, MAX_IMAGE_BYTES, uploadImages } from "@/lib/upload";
 import { formatDateTime, formatMoney } from "@/lib/utils";
@@ -34,10 +35,10 @@ export function ManualCheckout() {
       <Shell
         icon={<motion.div initial={{ scale: 0.5 }} animate={{ scale: 1 }} transition={{ type: "spring" }}><CheckCircle2 className="size-14 text-success" /></motion.div>}
         title={`Welcome to ${payment.planName}`}
-        body={`Your payment of ${formatMoney(payment.amount, payment.currency)} was confirmed. ${payment.credits} contact credits are ready to use.`}
+        body={`Your payment of ${formatMoney(payment.amount, payment.currency)} was confirmed. Your membership opens ${describeAccess(payment.tier)} profiles, and ${payment.credits} contact unlocks are ready to use.`}
       >
-        <Button asChild size="lg"><Link href="/discover"><Compass /> Start discovering</Link></Button>
-        <Button asChild size="lg" variant="secondary"><Link href="/account/subscription">View subscription</Link></Button>
+        <Button asChild size="lg"><Link href="/profiles"><Compass /> Start discovering</Link></Button>
+        <Button asChild size="lg" variant="secondary"><Link href="/dashboard/subscription">View membership</Link></Button>
       </Shell>
     );
   }

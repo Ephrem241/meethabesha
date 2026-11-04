@@ -21,11 +21,56 @@ describe("manual payments and subscriptions", () => {
     expect(r.status).toBe("success");
     const mine = await customer.as.query(api.subscriptions.mine, {});
     expect(mine.current?.planName).toBe("VVIP");
+    expect(mine.current?.tier).toBe("VVIP");
+    expect(mine.current?.accessibleCategories).toEqual(["VIP", "VVIP"]);
     expect(mine.current?.totalCredits).toBe(10);
     expect(mine.current?.remainingCredits).toBe(10);
     const pay = await customer.as.query(api.payments.getMyPayment, { reference: r.reference });
     expect(pay?.status).toBe("success");
+    expect(pay?.tier).toBe("VVIP");
     expect(pay?.paidTo?.label).toBe("Test Bank");
+  });
+
+  test("the membership tier is fixed when checkout starts", async () => {
+    const t = setup();
+    const plans = await seedPlans(t);
+    const customer = await createUser(t, { email: "c@test.local" });
+    const { reference } = await customer.as.mutation(api.payments.start, { planId: plans.vip });
+    // The plan is re-tiered after checkout started (e.g. a data fix); the sale stands as sold.
+    await t.run((ctx) => ctx.db.patch(plans.vip, { tier: "SUPER_VVIP" }));
+    await submitTestProof(t, customer.as, reference);
+    await (await reviewer(t)).mutation(api.payments.approve, { paymentId: (await getPayment(t, reference))._id });
+    expect((await customer.as.query(api.subscriptions.mine, {})).current?.tier).toBe("VIP");
+  });
+
+  test("each membership tier is sold by exactly one plan", async () => {
+    const t = setup();
+    const plans = await seedPlans(t);
+    const sa = await createUser(t, { email: "sa@test.local", role: "super_admin" });
+    const vip = (await sa.as.query(api.plans.listAll, {})).find((p) => p._id === plans.vip)!;
+    const input = {
+      name: "Gold", code: "gold", description: "", price: 500, currency: "ETB", billingInterval: "month" as const, tier: "VVIP" as const,
+      contactAllowance: 50, features: [], advancedFilters: false, prioritySupport: false, isPopular: false, isActive: true, displayOrder: 4,
+    };
+    await expect(sa.as.mutation(api.plans.create, input)).rejects.toThrow(/already sells/);
+    await expect(sa.as.mutation(api.plans.update, { ...input, id: vip._id, code: "vip", name: "VIP" })).rejects.toThrow(/already sells/);
+    expect((await t.query(api.plans.listActive, {})).map((p) => p.tier)).toEqual(["VIP", "VVIP", "SUPER_VVIP"]);
+  });
+
+  test("a rejected (failed) payment grants no membership and no profile access", async () => {
+    const t = setup();
+    const plans = await seedPlans(t);
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const customer = await createUser(t, { email: "c@test.local" });
+    const profileId = await insertProfile(t, admin.id, { category: "VIP" });
+    const r = await subscribe(t, customer.as, plans.superVvip, "failed");
+    expect(r.status).toBe("failed");
+    expect((await customer.as.query(api.subscriptions.mine, {})).current).toBeNull();
+    expect(await customer.as.query(api.profiles.get, { id: profileId })).toBeNull();
+    await expect(customer.as.mutation(api.unlocks.unlock, { profileId })).rejects.toThrow(/membership is required/);
+    const [pay] = await customer.as.query(api.payments.myPayments, {});
+    expect(pay.status).toBe("failed");
+    expect(pay.failureReason).toBe("proof_rejected");
   });
 
   test("starting a payment and submitting proof do not activate anything", async () => {
@@ -189,7 +234,7 @@ describe("manual payments and subscriptions", () => {
     const { reference } = await customer.as.mutation(api.payments.start, { planId: plans.vip });
     const plan = (await sa.as.query(api.plans.listAll, {})).find((p) => p._id === plans.vip)!;
     await sa.as.mutation(api.plans.update, {
-      id: plans.vip, name: plan.name, code: plan.code, description: "", price: 150, currency: "ETB", billingInterval: "month",
+      id: plans.vip, name: plan.name, code: plan.code, description: "", price: 150, currency: "ETB", billingInterval: "month", tier: "VIP",
       contactAllowance: 5, features: [], advancedFilters: false, prioritySupport: false, isPopular: false, isActive: true, displayOrder: 1,
     });
     await submitTestProof(t, customer.as, reference);
@@ -207,10 +252,13 @@ describe("manual payments and subscriptions", () => {
     const profileId = await insertProfile(t, admin.id);
     await subscribe(t, customer.as, plans.vip);
     await customer.as.mutation(api.unlocks.unlock, { profileId });
+    const firstEnd = (await customer.as.query(api.subscriptions.mine, {})).current!.currentPeriodEnd;
     await subscribe(t, customer.as, plans.vip);
     const mine = await customer.as.query(api.subscriptions.mine, {});
     expect(mine.current?.remainingCredits).toBe(3);
     expect(mine.history.filter((h) => h.status === "replaced")).toHaveLength(1);
+    // Renewing early extends from the old end date: no paid days are lost.
+    expect(mine.current!.currentPeriodEnd).toBeGreaterThan(firstEnd + 27 * 24 * 60 * 60 * 1000);
     // Reopening the profile unlocked in the previous period is still free.
     const again = await customer.as.mutation(api.unlocks.unlock, { profileId });
     expect(again.alreadyUnlocked).toBe(true);

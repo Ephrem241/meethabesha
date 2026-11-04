@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import {
   billingInterval,
   consentStatus,
+  membershipTier,
   paymentStatus,
   publicationStatus,
   reportReason,
@@ -40,6 +41,8 @@ export default defineSchema({
     status: v.optional(userStatus), // undefined === "active"
     closedAt: v.optional(v.number()),
     suspendedReason: v.optional(v.string()),
+    // Set server-side at sign-up when the person confirms they are 18 or older.
+    adultConfirmedAt: v.optional(v.number()),
   })
     .index("email", ["email"])
     .index("phone", ["phone"])
@@ -58,9 +61,11 @@ export default defineSchema({
     datingIntentions: v.array(v.string()),
     photos: v.array(
       v.object({
-        storageId: v.id("_storage"), // original — staff only
-        // Copy with faces blurred. The ONLY version customers are ever served;
-        // photos without one are not shown publicly.
+        // Private original. Served only through short-lived signed URLs to members
+        // whose membership covers the profile's category (and to admins).
+        storageId: v.id("_storage"),
+        // Public preview with the face blurred. Photos without one are not shown
+        // to anyone who isn't authorized for the original.
         blurredStorageId: v.optional(v.id("_storage")),
         caption: v.optional(v.string()),
       }),
@@ -73,7 +78,11 @@ export default defineSchema({
     publishedAt: v.optional(v.number()),
     // Free sample: shown to everyone, including visitors without a plan (max 4).
     featured: v.boolean(),
-    // Plan code whose members can see this profile ("vip", "vvip", ...). Unset === "vip".
+    // Admin-assigned membership category. Members see this profile when their
+    // membership tier is the same or higher (see lib/tiers.ts).
+    category: v.optional(membershipTier),
+    // Legacy free-form plan code ("vip", "vvip", "super-vvip"). Read only as a
+    // fallback for rows saved before `category` existed; cleared on save.
     tier: v.optional(v.string()),
     // Lower-cased concatenation used by the search index.
     searchText: v.string(),
@@ -104,6 +113,10 @@ export default defineSchema({
     consentReviewedBy: v.optional(v.id("users")),
     consentReviewedAt: v.optional(v.number()),
     photoConsent: v.boolean(),
+    // Staff attestation that the subject's age (18+) was checked against a document.
+    ageVerifiedAt: v.optional(v.number()),
+    ageVerifiedBy: v.optional(v.id("users")),
+    ageVerificationMethod: v.optional(v.string()),
     updatedAt: v.number(),
   }).index("by_profile", ["profileId"]),
 
@@ -114,12 +127,14 @@ export default defineSchema({
     price: v.number(), // major units (ETB)
     currency: v.string(),
     billingInterval,
+    // The membership tier this plan sells. Exactly one plan per tier.
+    tier: v.optional(membershipTier),
     contactAllowance: v.number(),
     features: v.array(v.string()),
     perks: v.object({
       advancedFilters: v.boolean(),
       prioritySupport: v.boolean(),
-      // Members see profiles of every tier, not only their plan's own.
+      // Deprecated: tiers are cumulative now. Kept so older documents validate.
       allTiers: v.optional(v.boolean()),
     }),
     isPopular: v.boolean(),
@@ -136,6 +151,8 @@ export default defineSchema({
     planId: v.id("plans"),
     planCode: v.string(),
     planName: v.string(),
+    // Membership tier snapshotted at activation.
+    tier: v.optional(membershipTier),
     status: subscriptionStatus,
     startDate: v.number(),
     currentPeriodStart: v.number(),
@@ -163,6 +180,7 @@ export default defineSchema({
       contactAllowance: v.number(),
       billingInterval,
       advancedFilters: v.boolean(),
+      tier: v.optional(membershipTier),
     }),
     subscriptionId: v.optional(v.id("subscriptions")),
     provider: v.string(), // "manual" (legacy rows: "chapa" / "test")
@@ -239,6 +257,9 @@ export default defineSchema({
     subscriptionId: v.id("subscriptions"),
     creditsUsed: v.number(),
     unlockedAt: v.number(),
+    // Audit snapshot: the member's tier and the profile's category at unlock time.
+    membershipTierAtUnlock: v.optional(membershipTier),
+    categoryAtUnlock: v.optional(membershipTier),
   })
     // Uniqueness of (userId, profileId) is enforced inside the unlock mutation,
     // which runs as a serializable transaction.

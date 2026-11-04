@@ -14,8 +14,13 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
           throw new ConvexError("Please enter a valid email address.");
         }
         const name = typeof params.name === "string" ? params.name.trim().slice(0, 80) : undefined;
-        const profile: { email: string; name?: string } = { email };
+        const profile: { email: string; name?: string; adultConfirmedAt?: number } = { email };
         if (name) profile.name = name;
+        // `profile` runs for every flow; only account creation needs the 18+ confirmation.
+        if (params.flow === "signUp") {
+          if (params.adult !== "true") throw new ConvexError("You must be 18 or older to create an account.");
+          profile.adultConfirmedAt = Date.now();
+        }
         return profile as { email: string };
       },
       validatePasswordRequirements(password) {

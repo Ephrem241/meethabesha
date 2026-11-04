@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/", label: "Home", icon: Home, match: (p: string) => p === "/" },
-  { href: "/discover", label: "Discover", icon: Compass, match: (p: string) => p.startsWith("/discover") || p.startsWith("/profiles") },
-  { href: "/account/favorites", label: "Saved", icon: Heart, match: (p: string) => p.startsWith("/account/favorites") },
+  { href: "/profiles", label: "Discover", icon: Compass, match: (p: string) => p.startsWith("/profiles") },
+  { href: "/dashboard/favorites", label: "Saved", icon: Heart, match: (p: string) => p.startsWith("/dashboard/favorites") },
   { href: "/plans", label: "Plans", icon: Gem, match: (p: string) => p.startsWith("/plans") || p.startsWith("/checkout") },
-  { href: "/account", label: "Account", icon: User, match: (p: string) => p === "/account" || (p.startsWith("/account/") && !p.startsWith("/account/favorites")) },
+  { href: "/dashboard", label: "Account", icon: User, match: (p: string) => p === "/dashboard" || (p.startsWith("/dashboard/") && !p.startsWith("/dashboard/favorites")) },
 ];
 
 /** Customer bottom navigation for phones. */

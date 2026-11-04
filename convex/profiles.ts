@@ -2,17 +2,28 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { query } from "./_generated/server";
-import { canViewProfile, DEFAULT_TIER, getAccess, getSampleProfiles, hasMembership, SAMPLE_LIMIT, tierMatches } from "./lib/access";
+import {
+  allowedCategories,
+  canAccessPremium,
+  canViewProfile,
+  categoryFilter,
+  getAccess,
+  getSampleProfiles,
+  hasMembership,
+  SAMPLE_LIMIT,
+} from "./lib/access";
 import { ageFromDob, dobCutoffForAge, MIN_AGE } from "./lib/dates";
 import { getViewer } from "./lib/permissions";
 import { isPubliclyVisible, toPublicProfile } from "./lib/profiles";
 import { getActiveSubscription } from "./lib/subscriptions";
+import { MEMBERSHIP_TIERS } from "./lib/tiers";
 
 /**
  * Public (customer-facing) profile queries. These never touch
  * `privateContacts` and always project through `toPublicProfile`.
  * What a viewer may see is decided in `lib/access.ts`: visitors without a
- * plan get the free samples only; members get their plan's tier.
+ * plan get the free samples only; members get their tier's category and
+ * every category below it.
  */
 
 const discoverArgs = {
@@ -87,16 +98,14 @@ export const discover = query({
         .order("desc");
     }
 
+    const allowed = allowedCategories(access);
     const filtered = base.filter((q) => {
       const conds = [q.lte(q.field("dateOfBirth"), latestDob)];
       if (earliestDob) conds.push(q.gt(q.field("dateOfBirth"), earliestDob));
       if (!search && gender) conds.push(q.eq(q.field("gender"), gender));
       if (!search && args.verifiedOnly) conds.push(q.eq(q.field("verificationStatus"), "verified"));
-      if (!access.all && access.tier !== null) {
-        const tier = q.eq(q.field("tier"), access.tier);
-        // Profiles saved before tiers existed have no tier and count as the default one.
-        conds.push(access.tier === DEFAULT_TIER ? q.or(tier, q.eq(q.field("tier"), undefined)) : tier);
-      }
+      // Cumulative category access: own tier and every lower one.
+      if (allowed.length < MEMBERSHIP_TIERS.length) conds.push(categoryFilter(q, allowed));
       return q.and(...conds);
     });
 
@@ -111,7 +120,8 @@ export const discover = query({
       : new Set<string>();
 
     const visible = result.page.filter((p: Doc<"profiles">) => {
-      if (!isPubliclyVisible(p) || blocked.has(p._id)) return false;
+      // Authoritative re-check of the category rule (the DB filter is an optimisation).
+      if (!isPubliclyVisible(p) || blocked.has(p._id) || !canAccessPremium(access, p)) return false;
       if (args.interests?.length && !intersects(p.interests, args.interests)) return false;
       if (args.datingIntentions?.length && !intersects(p.datingIntentions, args.datingIntentions)) return false;
       if (args.languages?.length && !intersects(p.languages, args.languages)) return false;
@@ -143,7 +153,7 @@ export const get = query({
     const p = await ctx.db.get(id);
     if (!isPubliclyVisible(p)) return null;
     const viewer = await getViewer(ctx);
-    if (!(await canViewProfile(ctx, viewer, await getAccess(ctx, viewer), p))) return null;
+    if (!(await canViewProfile(ctx, await getAccess(ctx, viewer), p))) return null;
     return await toPublicProfile(ctx, p);
   },
 });
@@ -159,7 +169,7 @@ export const filterOptions = query({
             .query("profiles")
             .withIndex("by_publication", (q) => q.eq("publicationStatus", "published"))
             .take(1000)
-        ).filter((p) => tierMatches(access, p))
+        ).filter((p) => canAccessPremium(access, p))
       : await getSampleProfiles(ctx);
     const cities = new Set<string>();
     const genders = new Set<string>();

@@ -1,11 +1,14 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import { planTierOf } from "./lib/access";
 import { logAudit } from "./lib/audit";
 import { requirePermission } from "./lib/permissions";
-import { billingInterval } from "./lib/validators";
+import { accessibleCategories, TIER_LABEL, tierRank, type MembershipTier } from "./lib/tiers";
+import { billingInterval, membershipTier } from "./lib/validators";
 
 function publicPlan(p: Doc<"plans">) {
+  const tier = planTierOf(p);
   return {
     _id: p._id,
     name: p.name,
@@ -16,12 +19,24 @@ function publicPlan(p: Doc<"plans">) {
     billingInterval: p.billingInterval,
     contactAllowance: p.contactAllowance,
     features: p.features,
-    perks: p.perks,
+    perks: { advancedFilters: p.perks.advancedFilters, prioritySupport: p.perks.prioritySupport },
+    // Membership tier this plan sells, and the profile categories it opens (cumulative).
+    tier,
+    tierLabel: tier ? TIER_LABEL[tier] : null,
+    accessibleCategories: accessibleCategories(tier),
     isPopular: p.isPopular,
     displayOrder: p.displayOrder,
   };
 }
 export type PublicPlan = ReturnType<typeof publicPlan>;
+
+/** Lowest tier first; plans without a tier last. */
+function byTier(a: Doc<"plans">, b: Doc<"plans">) {
+  const ta = planTierOf(a);
+  const tb = planTierOf(b);
+  const d = (ta ? tierRank(ta) : 99) - (tb ? tierRank(tb) : 99);
+  return d !== 0 ? d : a.displayOrder - b.displayOrder;
+}
 
 /** Active plans, as shown on /plans. Prices come only from the database. */
 export const listActive = query({
@@ -31,7 +46,7 @@ export const listActive = query({
       .query("plans")
       .withIndex("by_active_order", (q) => q.eq("isActive", true))
       .collect();
-    return rows.map(publicPlan);
+    return rows.sort(byTier).map(publicPlan);
   },
 });
 
@@ -39,7 +54,7 @@ export const listAll = query({
   args: {},
   handler: async (ctx) => {
     await requirePermission(ctx, "dashboard.read");
-    const rows = await ctx.db.query("plans").withIndex("by_order").collect();
+    const rows = (await ctx.db.query("plans").withIndex("by_order").collect()).sort(byTier);
     return await Promise.all(
       rows.map(async (p) => ({
         ...publicPlan(p),
@@ -60,12 +75,12 @@ const planInput = {
   price: v.number(),
   currency: v.string(),
   billingInterval,
+  // The membership tier this plan sells. Exactly one plan per tier.
+  tier: membershipTier,
   contactAllowance: v.number(),
   features: v.array(v.string()),
   advancedFilters: v.boolean(),
   prioritySupport: v.boolean(),
-  // Members see profiles of every tier. Optional so older callers keep working.
-  allTiers: v.optional(v.boolean()),
   isPopular: v.boolean(),
   isActive: v.boolean(),
   displayOrder: v.number(),
@@ -93,9 +108,12 @@ function validatePlan(a: {
   };
 }
 
-async function ensureUniqueCode(ctx: MutationCtx, code: string, exceptId?: string) {
+/** Plan codes are unique, and each membership tier is sold by exactly one plan. */
+async function ensureUnique(ctx: MutationCtx, code: string, tier: MembershipTier, exceptId?: string) {
   const existing = await ctx.db.query("plans").withIndex("by_code", (q) => q.eq("code", code)).unique();
   if (existing && existing._id !== exceptId) throw new ConvexError("A plan with this code already exists.");
+  const sameTier = (await ctx.db.query("plans").collect()).find((p) => p._id !== exceptId && planTierOf(p) === tier);
+  if (sameTier) throw new ConvexError(`${sameTier.name} already sells the ${TIER_LABEL[tier]} tier. Edit that plan instead.`);
 }
 
 export const create = mutation({
@@ -103,27 +121,28 @@ export const create = mutation({
   handler: async (ctx, a) => {
     const admin = await requirePermission(ctx, "plans.manage");
     const clean = validatePlan(a);
-    await ensureUniqueCode(ctx, clean.code);
+    await ensureUnique(ctx, clean.code, a.tier);
     const id = await ctx.db.insert("plans", {
       ...clean,
       price: a.price,
       currency: a.currency,
       billingInterval: a.billingInterval,
+      tier: a.tier,
       contactAllowance: a.contactAllowance,
-      perks: { advancedFilters: a.advancedFilters, prioritySupport: a.prioritySupport, allTiers: a.allTiers ?? false },
+      perks: { advancedFilters: a.advancedFilters, prioritySupport: a.prioritySupport },
       isPopular: a.isPopular,
       isActive: a.isActive,
       displayOrder: a.displayOrder,
       updatedAt: Date.now(),
     });
-    await logAudit(ctx, { adminId: admin._id, action: "plan.created", targetType: "plan", targetId: id, metadata: { code: clean.code, price: a.price, contactAllowance: a.contactAllowance } });
+    await logAudit(ctx, { adminId: admin._id, action: "plan.created", targetType: "plan", targetId: id, metadata: { code: clean.code, tier: a.tier, price: a.price, contactAllowance: a.contactAllowance } });
     return id;
   },
 });
 
 /**
- * Updates a plan. Price/allowance changes apply to future purchases only;
- * existing subscriptions keep the credits they were sold.
+ * Updates a plan. Price, duration and allowance changes apply to future
+ * purchases only; existing subscriptions keep the terms they were sold.
  */
 export const update = mutation({
   args: { id: v.id("plans"), ...planInput },
@@ -132,14 +151,15 @@ export const update = mutation({
     const existing = await ctx.db.get(id);
     if (!existing) throw new ConvexError("Plan not found.");
     const clean = validatePlan(a);
-    await ensureUniqueCode(ctx, clean.code, id);
+    await ensureUnique(ctx, clean.code, a.tier, id);
     await ctx.db.patch(id, {
       ...clean,
       price: a.price,
       currency: a.currency,
       billingInterval: a.billingInterval,
+      tier: a.tier,
       contactAllowance: a.contactAllowance,
-      perks: { advancedFilters: a.advancedFilters, prioritySupport: a.prioritySupport, allTiers: a.allTiers ?? existing.perks.allTiers ?? false },
+      perks: { advancedFilters: a.advancedFilters, prioritySupport: a.prioritySupport },
       isPopular: a.isPopular,
       isActive: a.isActive,
       displayOrder: a.displayOrder,
@@ -152,7 +172,9 @@ export const update = mutation({
       targetId: id,
       metadata: {
         priceFrom: existing.price, priceTo: a.price,
+        intervalFrom: existing.billingInterval, intervalTo: a.billingInterval,
         allowanceFrom: existing.contactAllowance, allowanceTo: a.contactAllowance,
+        tierFrom: planTierOf(existing), tierTo: a.tier,
         activeFrom: existing.isActive, activeTo: a.isActive,
       },
     });
@@ -170,7 +192,7 @@ export const setActive = mutation({
   },
 });
 
-/** Inserts the three starting plans if no plans exist. Prices are editable afterwards. */
+/** Inserts the three membership plans if no plans exist. Prices are editable afterwards. */
 export const seedDefaults = internalMutation({
   args: {},
   handler: async (ctx) => {
@@ -178,39 +200,23 @@ export const seedDefaults = internalMutation({
     if (any) return "Plans already exist; nothing seeded.";
     const now = Date.now();
     const defaults = [
-      { name: "VIP", code: "vip", price: 99, contactAllowance: 3, displayOrder: 1, isPopular: false,
+      { name: "VIP", code: "vip", tier: "VIP" as const, price: 99, contactAllowance: 3, displayOrder: 1, isPopular: false,
         description: "A simple start for meeting someone new.",
-        features: ["3 unique contact unlocks", "Monthly subscription", "Standard discovery"],
-        perks: { advancedFilters: false, prioritySupport: false, allTiers: false } },
-      { name: "VVIP", code: "vvip", price: 199, contactAllowance: 10, displayOrder: 2, isPopular: true,
-        description: "More connections and smarter filters.",
-        features: ["10 unique contact unlocks", "Monthly subscription", "Advanced discovery filters", "Priority support"],
-        perks: { advancedFilters: true, prioritySupport: true, allTiers: false } },
-      { name: "Super VVIP", code: "super-vvip", price: 349, contactAllowance: 30, displayOrder: 3, isPopular: false,
-        description: "Everything we offer, with room to explore.",
-        features: ["30 unique contact unlocks", "Monthly subscription", "All discovery features", "Premium support"],
-        perks: { advancedFilters: true, prioritySupport: true, allTiers: true } },
+        features: ["Browse every VIP profile", "3 unique contact unlocks", "Full, unblurred photos"],
+        perks: { advancedFilters: false, prioritySupport: false } },
+      { name: "VVIP", code: "vvip", tier: "VVIP" as const, price: 199, contactAllowance: 10, displayOrder: 2, isPopular: true,
+        description: "More profiles, more connections and smarter filters.",
+        features: ["Browse VIP and VVIP profiles", "10 unique contact unlocks", "Advanced discovery filters", "Priority support"],
+        perks: { advancedFilters: true, prioritySupport: true } },
+      { name: "Super VVIP", code: "super-vvip", tier: "SUPER_VVIP" as const, price: 349, contactAllowance: 30, displayOrder: 3, isPopular: false,
+        description: "Every profile we have, with room to explore.",
+        features: ["Browse every profile, Super VVIP included", "30 unique contact unlocks", "Advanced discovery filters", "Premium support"],
+        perks: { advancedFilters: true, prioritySupport: true } },
     ];
     for (const d of defaults) {
       await ctx.db.insert("plans", { ...d, currency: "ETB", billingInterval: "month", isActive: true, updatedAt: now });
     }
     await logAudit(ctx, { action: "plan.seeded", targetType: "plan", metadata: { count: defaults.length } });
-    return "Seeded 3 plans.";
-  },
-});
-
-/**
- * Turns the "sees every profile tier" perk on or off, for plans seeded before
- * the perk existed:
- * npx convex run --prod plans:setAllTiers '{"code":"super-vvip","allTiers":true}'
- */
-export const setAllTiers = internalMutation({
-  args: { code: v.string(), allTiers: v.boolean() },
-  handler: async (ctx, args) => {
-    const plan = await ctx.db.query("plans").withIndex("by_code", (q) => q.eq("code", args.code)).unique();
-    if (!plan) throw new ConvexError(`No plan with code ${args.code}.`);
-    await ctx.db.patch(plan._id, { perks: { ...plan.perks, allTiers: args.allTiers }, updatedAt: Date.now() });
-    await logAudit(ctx, { action: "plan.updated", targetType: "plan", targetId: plan._id, metadata: { allTiers: args.allTiers } });
-    return `${plan.name}: allTiers = ${args.allTiers}`;
+    return `Seeded ${defaults.length} plans.`;
   },
 });

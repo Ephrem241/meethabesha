@@ -2,8 +2,10 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { logAudit } from "./lib/audit";
+import { subscriptionTier } from "./lib/access";
 import { getViewer, permissionsFor, requireUser, roleOf } from "./lib/permissions";
 import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
+import { accessibleCategories } from "./lib/tiers";
 import { role } from "./lib/validators";
 
 /** The signed-in user with their role, permissions and a subscription summary. */
@@ -18,7 +20,7 @@ export const viewer = query({
     const r = roleOf(user);
     const sub = status === "active" ? await getActiveSubscription(ctx, user._id) : null;
     const credits = sub ? await getCreditsForSubscription(ctx, sub._id) : null;
-    const plan = sub ? await ctx.db.get(sub.planId) : null;
+    const tier = sub ? await subscriptionTier(ctx, sub) : null;
     return {
       _id: user._id,
       name: user.name ?? null,
@@ -36,9 +38,11 @@ export const viewer = query({
             currentPeriodEnd: sub.currentPeriodEnd,
             remainingCredits: credits?.remainingCredits ?? 0,
             totalCredits: credits?.totalCredits ?? 0,
+            usedCredits: credits?.usedCredits ?? 0,
             advancedFilters: sub.advancedFilters,
-            // Sees profiles of every tier (otherwise only the plan's own).
-            allTiers: !!plan?.perks.allTiers,
+            // Membership tier and the profile categories it opens (cumulative).
+            tier,
+            accessibleCategories: accessibleCategories(tier),
           }
         : null,
     };

@@ -12,9 +12,9 @@ import { siteConfig } from "@/lib/site";
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const STEPS = [
-  { icon: Compass, title: "Preview for free", body: "Look through a few hand-picked sample profiles — no account needed." },
-  { icon: Gem, title: "Choose a plan", body: "VIP, VVIP or Super VVIP. Each plan opens its own set of profiles and includes contact unlocks every month." },
-  { icon: Lock, title: "Unlock a contact", body: "Found someone worth knowing? Use one credit to reveal the contact details they chose to share." },
+  { icon: Compass, title: "Preview for free", body: "Look through four hand-picked sample profiles, faces blurred — no account needed." },
+  { icon: Gem, title: "Choose a membership", body: "VIP opens VIP profiles, VVIP adds VVIP, and Super VVIP opens them all — with full photos and a set number of contact unlocks." },
+  { icon: Lock, title: "Unlock a contact", body: "Found someone worth knowing? Use one unlock to reveal the contact details they chose to share." },
   { icon: MessageCircle, title: "Connect directly", body: "Call or message on WhatsApp straight away. Reopening an unlocked profile is always free." },
 ];
 
@@ -22,7 +22,7 @@ const WHY = [
   { icon: UserCheck, title: "Curated, not crowded", body: "Every profile is created and reviewed by our team. No bots, no fake accounts, no spam." },
   { icon: BadgeCheck, title: "Clear verification", body: "A verified badge means our moderators checked the person's identity and details." },
   { icon: HeartHandshake, title: "Respect built in", body: "People choose what to share and can ask for changes or removal at any time." },
-  { icon: Gem, title: "Simple pricing", body: "Transparent monthly plans in Birr. You always see your remaining credits and renewal date." },
+  { icon: Gem, title: "Simple pricing", body: "Transparent memberships in Birr. You always see your remaining unlocks and expiry date." },
 ];
 
 export default function HomePage() {
@@ -53,7 +53,7 @@ export default function HomePage() {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg">
-                <Link href="/discover">Explore profiles <ArrowRight /></Link>
+                <Link href="/profiles">Explore profiles <ArrowRight /></Link>
               </Button>
               <Button asChild size="lg" variant="secondary">
                 <Link href="/plans">View plans</Link>

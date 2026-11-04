@@ -5,14 +5,20 @@
 import { convexTest } from "convex-test";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import type { MembershipTier } from "./lib/tiers";
 import schema from "./schema";
 import { modules } from "./test.setup";
 
+export const TEST_SITE_URL = "https://test-deployment.convex.site";
+
 export function setup() {
   process.env.SITE_URL = "http://localhost:3000";
+  process.env.CONVEX_SITE_URL = TEST_SITE_URL;
+  process.env.IMAGE_SIGNING_SECRET = "test-image-signing-secret-0123456789";
   return convexTest(schema, modules);
 }
 export type T = ReturnType<typeof setup>;
+export type As = ReturnType<T["withIdentity"]>;
 
 export async function createUser(
   t: T,
@@ -24,13 +30,14 @@ export async function createUser(
   return { id, as: t.withIdentity({ subject: `${id}|test-session`, issuer: "test" }) };
 }
 
+/** The three membership plans: VIP (3 unlocks), VVIP (10), Super VVIP (30). */
 export async function seedPlans(t: T) {
   await t.run(async (ctx) => {
     const now = Date.now();
     const base = { currency: "ETB", billingInterval: "month" as const, isActive: true, isPopular: false, features: [], updatedAt: now };
-    await ctx.db.insert("plans", { ...base, name: "VIP", code: "vip", price: 99, contactAllowance: 3, displayOrder: 1, perks: { advancedFilters: false, prioritySupport: false } });
-    await ctx.db.insert("plans", { ...base, name: "VVIP", code: "vvip", price: 199, contactAllowance: 10, displayOrder: 2, perks: { advancedFilters: true, prioritySupport: true } });
-    await ctx.db.insert("plans", { ...base, name: "Super VVIP", code: "super-vvip", price: 349, contactAllowance: 30, displayOrder: 3, perks: { advancedFilters: true, prioritySupport: true, allTiers: true } });
+    await ctx.db.insert("plans", { ...base, name: "VIP", code: "vip", tier: "VIP", price: 99, contactAllowance: 3, displayOrder: 1, perks: { advancedFilters: false, prioritySupport: false } });
+    await ctx.db.insert("plans", { ...base, name: "VVIP", code: "vvip", tier: "VVIP", price: 199, contactAllowance: 10, displayOrder: 2, isPopular: true, perks: { advancedFilters: true, prioritySupport: true } });
+    await ctx.db.insert("plans", { ...base, name: "Super VVIP", code: "super-vvip", tier: "SUPER_VVIP", price: 349, contactAllowance: 30, displayOrder: 3, perks: { advancedFilters: true, prioritySupport: true } });
     await ctx.db.insert("paymentAccounts", { label: "Test Bank", accountName: "Meethabesha", accountNumber: "1000123456789", isActive: true, displayOrder: 1, updatedAt: now });
   });
   const plans = await t.query(api.plans.listActive, {});
@@ -50,7 +57,9 @@ export async function insertProfile(
     city?: string;
     /** Free sample, visible to everyone. */
     featured?: boolean;
-    /** Plan code whose members can see it; unset counts as "vip". */
+    /** Membership category; unset (with no legacy tier) counts as VIP. */
+    category?: MembershipTier;
+    /** Legacy plan-code tier, for profiles saved before categories existed. */
     tier?: string;
   } = {},
 ) {
@@ -69,6 +78,7 @@ export async function insertProfile(
       publicationStatus: opts.status ?? "published",
       publishedAt: now,
       featured: opts.featured ?? false,
+      category: opts.category,
       tier: opts.tier,
       searchText: `${(opts.name ?? "Test Profile").toLowerCase()} test bio`,
       createdBy,
@@ -84,18 +94,68 @@ export async function insertProfile(
       consentSource: consent === "granted" ? "Signed consent form" : undefined,
       consentDate: consent === "granted" ? "2026-01-01" : undefined,
       photoConsent: true,
+      ageVerifiedAt: now,
+      ageVerificationMethod: "ID document",
       updatedAt: now,
     });
     return id;
   });
 }
 
-type As = ReturnType<T["withIdentity"]>;
-
 /** Stores a tiny, unique file in test storage, as an upload would. */
 export async function storeTestImage(t: T, type = "image/png") {
   const unique = new TextEncoder().encode(crypto.randomUUID()); // test storage URLs are content-addressed
   return await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), unique], { type })));
+}
+
+/** Gives a profile photos directly: each entry is an original plus (optionally) its blurred copy. */
+export async function setPhotos(t: T, profileId: Id<"profiles">, photos: { storageId: Id<"_storage">; blurredStorageId?: Id<"_storage"> }[]) {
+  await t.run((ctx) => ctx.db.patch(profileId, { photos }));
+}
+
+/** Adds one original + blurred photo pair to a profile and returns both storage ids. */
+export async function addPhotoPair(t: T, profileId: Id<"profiles">) {
+  const [original, blurred] = [await storeTestImage(t), await storeTestImage(t)];
+  await t.run(async (ctx) => {
+    const p = (await ctx.db.get(profileId))!;
+    await ctx.db.patch(profileId, { photos: [...p.photos, { storageId: original, blurredStorageId: blurred }] });
+  });
+  return { original, blurred };
+}
+
+/** The raw storage URL of a file — the kind of URL that must never reach customers. */
+export async function rawStorageUrl(t: T, id: Id<"_storage">) {
+  return await t.run((ctx) => ctx.storage.getUrl(id));
+}
+
+/** Reads (without verifying) what a signed `/img` URL grants: kind, profile, file, user, expiry. */
+export function decodeImageUrl(url: string) {
+  const token = new URL(url).searchParams.get("t") ?? "";
+  const payload = token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
+  const [, kind, profileId, storageId, userId, exp] = atob(payload + "===".slice((payload.length + 3) % 4)).split(":");
+  return { kind, profileId, storageId: storageId as Id<"_storage">, userId, expiresAt: exp ? Number(exp) : null };
+}
+
+/** The storage ids that a list of signed URLs point at. */
+export function storageIdsOf(urls: (string | null)[]) {
+  return urls.map((u) => (u ? decodeImageUrl(u).storageId : null));
+}
+
+/** Requests a signed `/img` URL through the HTTP router, as a browser would. */
+export async function fetchImage(t: T, url: string) {
+  if (!url.startsWith(TEST_SITE_URL)) throw new Error(`Not an /img URL: ${url}`);
+  return await t.fetch(url.slice(TEST_SITE_URL.length), { method: "GET" });
+}
+
+/** The ConvexError code a promise rejects with, or null if it resolves. */
+export async function errorCode(p: Promise<unknown>) {
+  try {
+    await p;
+    return null;
+  } catch (e) {
+    const data = (e as { data?: { code?: string } }).data;
+    return data?.code ?? (e as Error).message ?? String(e);
+  }
 }
 
 export async function getPayment(t: T, reference: string) {
@@ -130,4 +190,13 @@ export async function subscribe(t: T, as: As, planId: Id<"plans">, outcome: "suc
   else await admin.mutation(api.payments.reject, { paymentId, reason: "Receipt does not match" });
   const { status } = await getPayment(t, reference);
   return { reference, paymentId, status };
+}
+
+/** Moves every subscription of `userId` past its end date (as if time had passed). */
+export async function expireSubscriptions(t: T, userId: Id<"users">) {
+  await t.run(async (ctx) => {
+    for (const s of await ctx.db.query("subscriptions").withIndex("by_user", (q) => q.eq("userId", userId)).collect()) {
+      await ctx.db.patch(s._id, { currentPeriodEnd: Date.now() - 1000 });
+    }
+  });
 }

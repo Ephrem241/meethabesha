@@ -12,6 +12,8 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input, Label, Select } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
+import { describeAccess } from "@/convex/lib/tiers";
+import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 import { useViewer } from "@/hooks/use-viewer";
 import { cn } from "@/lib/utils";
 import { type DiscoverInitialData, type FilterOptions, INITIAL_PAGE_SIZE } from "./shared";
@@ -63,7 +65,7 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
     if (mode === "swipe") sp.set("mode", "swipe");
     // Shallow URL update (no server re-render): results come from the live query, so a
     // router.replace here would refetch the server page on every debounced keystroke.
-    const url = `/discover${sp.size ? `?${sp}` : ""}`;
+    const url = `/profiles${sp.size ? `?${sp}` : ""}`;
     if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, "", url);
   }, [debouncedSearch, filters.city, mode]);
 
@@ -97,6 +99,8 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
   const results = useInitial ? initial.profiles : live.results;
   const status = useInitial ? (initial.isDone ? "Exhausted" : "CanLoadMore") : live.status;
   const { loadMore } = live;
+  // Full photos for the profiles the member's tier covers (the server decides which).
+  const originals = useAuthorizedPhotos(results.map((p) => p._id));
 
   // Some pages can be sparse after server-side filtering; keep filling the first screen.
   useEffect(() => {
@@ -130,10 +134,8 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
             {viewer?.isStaff
               ? "Staff view: every published profile."
               : viewer?.subscription
-                ? viewer.subscription.allTiers
-                  ? `Every profile is included in your ${viewer.subscription.planName} plan.`
-                  : `Profiles included in your ${viewer.subscription.planName} plan.`
-                : "Verified, consent-first profiles. Contact details unlock with a plan."}
+                ? `Your ${viewer.subscription.planName} membership opens ${describeAccess(viewer.subscription.tier)} profiles.`
+                : "Verified, consent-first profiles. Full photos and contact details open with a membership."}
           </p>
         </div>
         <div className="inline-flex self-start rounded-full bg-plum p-1 ring-1 ring-line sm:self-auto" role="tablist" aria-label="View mode">
@@ -158,7 +160,8 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
             <div>
               <p className="font-medium">You&apos;re viewing free sample profiles</p>
               <p className="mt-0.5 text-sm text-muted">
-                Choose a plan to see {totalCount ? `all ${totalCount} profiles` : "every profile"} in your tier — VIP, VVIP or Super VVIP.
+                Faces are blurred in previews. Become a member to see full photos and browse{" "}
+                {totalCount ? `up to ${totalCount} profiles` : "every profile"}: VIP opens VIP profiles, VVIP adds VVIP, and Super VVIP opens them all.
               </p>
             </div>
           </div>
@@ -214,7 +217,7 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
             <EmptyState
               icon={<Lock />}
               title="Sample profiles are on their way"
-              description="Choose a plan to browse every profile in your tier."
+              description="Choose a membership to browse every profile it includes."
               action={<Button asChild><Link href="/plans">View plans</Link></Button>}
             />
           ) : results.length === 0 && status === "Exhausted" ? (
@@ -227,7 +230,9 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
           ) : mode === "grid" ? (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
-                {results.map((p, i) => <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} priority={i < 4} />)}
+                {results.map((p, i) => (
+                  <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} priority={i < 4} originalUrl={originals[p._id]?.[0]} />
+                ))}
                 {status === "LoadingMore" && Array.from({ length: 3 }).map((_, i) => <ProfileCardSkeleton key={`s${i}`} />)}
               </div>
               <div ref={sentinel} className="h-10" />
@@ -242,7 +247,7 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
               )}
             </>
           ) : (
-            <SwipeDeck profiles={results} favoriteIds={favSet} onNeedMore={() => loadMore(12)} canLoadMore={status === "CanLoadMore"} />
+            <SwipeDeck profiles={results} originals={originals} favoriteIds={favSet} onNeedMore={() => loadMore(12)} canLoadMore={status === "CanLoadMore"} />
           )}
         </section>
       </div>

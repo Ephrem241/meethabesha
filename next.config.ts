@@ -9,6 +9,15 @@ const nextConfig: NextConfig = {
       { protocol: "http", hostname: "127.0.0.1", port: "3210" },
     ],
   },
+  // Old route names keep working (bookmarks, emails, search results).
+  async redirects() {
+    return [
+      { source: "/discover", destination: "/profiles", permanent: true },
+      { source: "/account/unlocked", destination: "/dashboard/unlocked-contacts", permanent: true },
+      { source: "/account", destination: "/dashboard", permanent: true },
+      { source: "/account/:path*", destination: "/dashboard/:path*", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

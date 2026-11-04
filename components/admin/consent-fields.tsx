@@ -9,15 +9,46 @@ export type ConsentValue = {
   consentDate: string;
   consentNotes: string;
   photoConsent: boolean;
+  /** Staff attest the subject's age (18+) was checked against a document. */
+  ageVerified: boolean;
+  ageVerificationMethod: string;
 };
 
-export const EMPTY_CONSENT: ConsentValue = { consentStatus: "pending", consentSource: "", consentDate: "", consentNotes: "", photoConsent: false };
+export const EMPTY_CONSENT: ConsentValue = {
+  consentStatus: "pending",
+  consentSource: "",
+  consentDate: "",
+  consentNotes: "",
+  photoConsent: false,
+  ageVerified: false,
+  ageVerificationMethod: "",
+};
 
 export function ConsentFields({ value, onChange }: { value: ConsentValue; onChange: (v: ConsentValue) => void }) {
   const set = <K extends keyof ConsentValue>(k: K, v: ConsentValue[K]) => onChange({ ...value, [k]: v });
   const needsDocs = value.consentStatus === "granted";
   return (
     <div className="grid gap-4 sm:grid-cols-2">
+      <div className="rounded-xl bg-midnight/40 p-4 ring-1 ring-line sm:col-span-2">
+        <Switch
+          id="c-age"
+          checked={value.ageVerified}
+          onCheckedChange={(v) => onChange({ ...value, ageVerified: v, ageVerificationMethod: v ? value.ageVerificationMethod || "National ID" : "" })}
+          label="Age verified (18+)"
+          description="I checked an identity document and the person is 18 or older. Required before the profile can be published."
+        />
+        {value.ageVerified && (
+          <Field label="How was age verified?" htmlFor="c-age-method" className="mt-3">
+            <Select id="c-age-method" value={value.ageVerificationMethod || "National ID"} onChange={(e) => set("ageVerificationMethod", e.target.value)}>
+              <option>National ID</option>
+              <option>Passport</option>
+              <option>Driving licence</option>
+              <option>Kebele ID</option>
+              <option>Other document</option>
+            </Select>
+          </Field>
+        )}
+      </div>
       <Field label="Contact-sharing consent" htmlFor="c-status">
         <Select id="c-status" value={value.consentStatus} onChange={(e) => set("consentStatus", e.target.value as ConsentValue["consentStatus"])}>
           <option value="not_requested">Not requested</option>
@@ -34,7 +65,7 @@ export function ConsentFields({ value, onChange }: { value: ConsentValue; onChan
       </Field>
       <Field label="Notes (internal)" htmlFor="c-notes" className="sm:col-span-2"><Textarea id="c-notes" maxLength={1000} className="min-h-20" value={value.consentNotes} onChange={(e) => set("consentNotes", e.target.value)} /></Field>
       <div className="rounded-xl bg-midnight/40 p-4 ring-1 ring-line sm:col-span-2">
-        <Switch id="c-photo" checked={value.photoConsent} onCheckedChange={(v) => set("photoConsent", v)} label="Photo publication consent" description="The person has agreed to publish the uploaded photographs." />
+        <Switch id="c-photo" checked={value.photoConsent} onCheckedChange={(v) => set("photoConsent", v)} label="Photo publication consent" description="The person has agreed to publish the uploaded photographs (face-blurred previews to everyone, full photos to members)." />
       </div>
     </div>
   );

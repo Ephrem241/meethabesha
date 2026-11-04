@@ -10,7 +10,28 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { fetchAndBlur } from "@/lib/face-blur";
+import { useImageBucket } from "@/hooks/use-image-bucket";
 import { uploadBlob } from "@/lib/upload";
+
+const BUCKET_MS = 5 * 60 * 1000;
+
+/**
+ * Original-photo URLs are short-lived signed links (about 10 minutes). Long
+ * blur runs ask the server for fresh ones every few minutes.
+ */
+function freshUrls(load: (bucket: number) => Promise<{ storageId: Id<"_storage">; url: string }[]>) {
+  let loadedAt = 0;
+  let urls = new Map<string, string>();
+  return async (storageId: Id<"_storage">) => {
+    if (Date.now() - loadedAt > 4 * 60 * 1000) {
+      urls = new Map((await load(Math.floor(Date.now() / BUCKET_MS))).map((p) => [p.storageId, p.url]));
+      loadedAt = Date.now();
+    }
+    const url = urls.get(storageId);
+    if (!url) throw new Error("The original photo is no longer available.");
+    return url;
+  };
+}
 
 /**
  * Regenerates every photo's blurred copy with the current head-only blur.
@@ -30,13 +51,15 @@ export function ReblurAllPhotos() {
     setNeedsManual(null);
     setProgress({ done: 0, total: 0 });
     try {
-      const list = await convex.query(api.adminProfiles.allPhotos, {});
+      const load = (bucket: number) => convex.query(api.adminProfiles.allPhotos, { bucket });
+      const list = await load(Math.floor(Date.now() / BUCKET_MS));
+      const urlFor = freshUrls(load);
       const manual = new Map<Id<"profiles">, { profileId: Id<"profiles">; displayName: string; count: number }>();
       let failed = 0;
       setProgress({ done: 0, total: list.length });
       for (const [i, ph] of list.entries()) {
         try {
-          const r = await fetchAndBlur(ph.url);
+          const r = await fetchAndBlur(await urlFor(ph.storageId));
           const blurredStorageId = await uploadBlob(r.blob, () => getUploadUrl(), "blurred photo");
           await setBlurredPhoto({ id: ph.profileId, storageId: ph.storageId, blurredStorageId });
           if (r.needsManual) {
@@ -100,7 +123,9 @@ export function ReblurAllPhotos() {
  * shown to customers. This banner blurs them all in the admin's browser.
  */
 export function BlurBackfillBanner() {
-  const pending = useQuery(api.adminProfiles.photosNeedingBlur, {});
+  const convex = useConvex();
+  const bucket = useImageBucket();
+  const pending = useQuery(api.adminProfiles.photosNeedingBlur, { bucket });
   const getUploadUrl = useMutation(api.adminProfiles.generateUploadUrl);
   const setBlurredPhoto = useMutation(api.adminProfiles.setBlurredPhoto);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -109,11 +134,12 @@ export function BlurBackfillBanner() {
 
   const start = async () => {
     const list = [...pending];
+    const urlFor = freshUrls((b) => convex.query(api.adminProfiles.allPhotos, { bucket: b }));
     let failed = 0;
     setProgress({ done: 0, total: list.length });
     for (const [i, ph] of list.entries()) {
       try {
-        const r = await fetchAndBlur(ph.url);
+        const r = await fetchAndBlur(await urlFor(ph.storageId));
         const blurredStorageId = await uploadBlob(r.blob, () => getUploadUrl(), "blurred photo");
         await setBlurredPhoto({ id: ph.profileId, storageId: ph.storageId, blurredStorageId });
       } catch (err) {
@@ -124,7 +150,7 @@ export function BlurBackfillBanner() {
     }
     setProgress(null);
     if (failed) toast.error(`${failed} photo${failed === 1 ? "" : "s"} could not be blurred. Please try again.`);
-    else toast.success(`Blurred ${list.length} photo${list.length === 1 ? "" : "s"}. They are now visible to customers.`);
+    else toast.success(`Blurred ${list.length} photo${list.length === 1 ? "" : "s"}. Their previews are now public.`);
   };
 
   return (

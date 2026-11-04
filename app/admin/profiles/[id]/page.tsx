@@ -12,6 +12,7 @@ import { blurLabel, fetchAndBlur, type BlurResult, type ManualHead } from "@/lib
 import { preparePhoto, releasePhoto, uploadPreparedPhotos, type PreparedPhoto } from "@/lib/profile-photos";
 import { ACCEPTED_IMAGES, uploadBlob } from "@/lib/upload";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
+import { TierBadge } from "@/components/profile/tier-badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
@@ -19,6 +20,7 @@ import { Badge, Card, Skeleton, Switch } from "@/components/ui/misc";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { useImageBucket } from "@/hooks/use-image-bucket";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, formatDateTime, humanize } from "@/lib/utils";
 
@@ -45,7 +47,9 @@ function useRun() {
 
 export default function AdminProfileDetail() {
   const { id } = useParams<{ id: Id<"profiles"> }>();
-  const data = useQuery(api.adminProfiles.get, { id });
+  // Photo URLs are short-lived signed links; the bucket refreshes them before they expire.
+  const bucket = useImageBucket();
+  const data = useQuery(api.adminProfiles.get, { id, bucket });
   const history = useQuery(api.adminProfiles.history, { id });
   const router = useRouter();
   const { busy, run } = useRun();
@@ -75,7 +79,16 @@ export default function AdminProfileDetail() {
   useEffect(() => {
     if (!data) return;
     setVer({ status: data.profile.verificationStatus, notes: data.profile.verificationNotes });
-    if (data.consent) setConsent({ consentStatus: data.consent.consentStatus, consentSource: data.consent.consentSource, consentDate: data.consent.consentDate, consentNotes: data.consent.consentNotes, photoConsent: data.consent.photoConsent });
+    if (data.consent)
+      setConsent({
+        consentStatus: data.consent.consentStatus,
+        consentSource: data.consent.consentSource,
+        consentDate: data.consent.consentDate,
+        consentNotes: data.consent.consentNotes,
+        photoConsent: data.consent.photoConsent,
+        ageVerified: data.consent.ageVerified,
+        ageVerificationMethod: data.consent.ageVerificationMethod,
+      });
     if (data.contact) setContact(data.contact);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data?.profile.updatedAt, data?.consent?.consentReviewedAt]);
@@ -136,7 +149,8 @@ export default function AdminProfileDetail() {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-3xl sm:text-4xl">{p.displayName}</h1>
             {p.isDemo && <Badge tone="warning">Demo data</Badge>}
-            <Badge tone="gold" title="Members of this plan can see the profile">{p.tier.toUpperCase()} tier</Badge>
+            <span title="Members of this tier or higher see this profile in full"><TierBadge tier={p.category} size="md" /></span>
+            {data.consent && !data.consent.ageVerified && <Badge tone="error">Age not verified</Badge>}
           </div>
           <p className="mt-1 text-sm text-muted">{p.age} · {p.city} · created {formatDate(p.createdAt)} · {data.stats.unlockCount} unlocks · {data.stats.openReports} open reports</p>
           <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={p.publicationStatus} /><StatusBadge status={p.verificationStatus} />{data.consent && <StatusBadge status={data.consent.consentStatus} />}</div>
@@ -168,7 +182,7 @@ export default function AdminProfileDetail() {
           )}
           {p.publicationStatus === "published" && (
             <div className="mt-4 rounded-xl bg-midnight/40 p-4 ring-1 ring-line">
-              <Switch checked={p.featured} disabled={busy === "feature"} onCheckedChange={(v) => run("feature", () => setFeatured({ id, featured: v }), v ? "Now a free sample" : "No longer a free sample")} label="Free sample on homepage" description="Up to 4 profiles. Anyone can view them without a plan; all other profiles are for members of their tier." />
+              <Switch checked={p.featured} disabled={busy === "feature"} onCheckedChange={(v) => run("feature", () => setFeatured({ id, featured: v }), v ? "Now a free sample" : "No longer a free sample")} label="Free sample on homepage" description="Exactly 4 profiles at most. Anyone can preview them (faces blurred) without a membership; full photos and unlocking still need a membership that covers the profile's category." />
             </div>
           )}
         </Card>
@@ -188,21 +202,24 @@ export default function AdminProfileDetail() {
             </label>
           )}
         </div>
-        <p className="mt-1 text-sm text-muted">Customers only ever see the blurred version: the head is blurred from the hair to the chin, the body stays visible. Use the eye icon to compare with the original, and “Place” to choose the blur spot yourself.</p>
+        <p className="mt-1 text-sm text-muted">
+          Visitors and members outside this profile&apos;s category see the blurred preview: the head is blurred from the hair to the chin, the body stays visible.
+          Members whose membership covers the category see the originals through short-lived private links. Check every preview before publishing — use the eye icon to compare, and “Place” to choose the blur spot yourself.
+        </p>
         {photos.length === 0 ? <p className="mt-3 text-sm text-muted">No photos yet. A monogram is shown publicly instead.</p> : (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {photos.map((ph, i) => (
               <div key={ph.storageId} className="relative overflow-hidden rounded-xl ring-1 ring-line">
-                <ProfilePhoto src={showOriginal === ph.storageId || !ph.blurredUrl ? ph.url : ph.blurredUrl} name={p.displayName} sizes="200px" className="aspect-[3/4] w-full" />
+                <ProfilePhoto src={showOriginal === ph.storageId || !ph.blurredUrl ? ph.url : ph.blurredUrl} unoptimized name={p.displayName} sizes="200px" className="aspect-[3/4] w-full" />
                 {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-gold px-2 py-0.5 text-[10px] font-semibold text-midnight">Main</span>}
-                {ph.blurredUrl && (
+                {ph.blurredUrl && can.canViewOriginals && (
                   <button onClick={() => setShowOriginal(showOriginal === ph.storageId ? null : ph.storageId)} className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-black/60" aria-label={showOriginal === ph.storageId ? "Show customer view" : "Show original"} title={showOriginal === ph.storageId ? "Show customer view" : "Show original"}>
                     {showOriginal === ph.storageId ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                   </button>
                 )}
-                {!ph.blurredUrl ? (
+                {!ph.hasBlurred ? (
                   <div className="absolute inset-x-0 top-1/3 mx-2 rounded-lg bg-black/75 p-2 text-center text-[11px] text-warning">
-                    Hidden from customers — not blurred yet
+                    No public preview yet — not blurred
                     {can.canEdit && <button onClick={() => reblur(ph.storageId, ph.url, {})} disabled={!!busy} className="mt-1 block w-full rounded-md bg-rose px-2 py-1 text-ivory disabled:opacity-50">{busy === `blur:${ph.storageId}` ? "Blurring…" : "Blur heads"}</button>}
                   </div>
                 ) : can.canEdit && (

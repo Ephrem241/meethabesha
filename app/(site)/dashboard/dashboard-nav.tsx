@@ -6,14 +6,14 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
-  { href: "/account", label: "Overview", icon: User },
-  { href: "/account/subscription", label: "Subscription", icon: Gem },
-  { href: "/account/unlocked", label: "Unlocked", icon: Unlock },
-  { href: "/account/favorites", label: "Favorites", icon: Heart },
-  { href: "/account/settings", label: "Settings", icon: Settings },
+  { href: "/dashboard", label: "Overview", icon: User },
+  { href: "/dashboard/subscription", label: "Subscription", icon: Gem },
+  { href: "/dashboard/unlocked-contacts", label: "Unlocked contacts", icon: Unlock },
+  { href: "/dashboard/favorites", label: "Favorites", icon: Heart },
+  { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 
-export function AccountNav() {
+export function DashboardNav() {
   const pathname = usePathname();
   return (
     <nav aria-label="Account" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:gap-1 lg:px-0">
