@@ -106,7 +106,7 @@ describe("profile tiers", () => {
       consentStatus: "granted" as const, consentSource: "Signed form", consentDate: "2026-01-10", photoConsent: true, photos: [],
     };
     await expect(admin.as.mutation(api.adminProfiles.create, { ...base, tier: "gold" })).rejects.toThrow(/valid tier/);
-    const id = await admin.as.mutation(api.adminProfiles.create, { ...base, tier: "vvip" });
+    const { id } = await admin.as.mutation(api.adminProfiles.create, { ...base, tier: "vvip" });
     expect((await admin.as.query(api.adminProfiles.get, { id }))?.profile.tier).toBe("vvip");
     const { displayName, dateOfBirth, city, bio } = base;
     await admin.as.mutation(api.adminProfiles.update, {

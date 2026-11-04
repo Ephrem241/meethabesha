@@ -1,14 +1,15 @@
 "use client";
 
 import { useMutation } from "convex/react";
-import { ArrowDown, ArrowUp, Eye, EyeOff, ImagePlus, Loader2, ScanFace, Star, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Crosshair, Eye, EyeOff, ImagePlus, Loader2, ScanFace, Star, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConsentFields, EMPTY_CONSENT, type ConsentValue } from "@/components/admin/consent-fields";
+import { HeadPicker } from "@/components/admin/head-picker";
 import { EMPTY_BASICS, ProfileBasicsFields, validateBasics, type ProfileBasics } from "@/components/admin/profile-basics";
-import { blurLabel } from "@/lib/face-blur";
-import { blurWholePhoto, preparePhoto, releasePhoto, uploadPreparedPhotos, type PreparedPhoto } from "@/lib/profile-photos";
+import { blurLabel, type ManualHead } from "@/lib/face-blur";
+import { blurAtHeads, blurWholePhoto, preparePhoto, releasePhoto, uploadPreparedPhotos, type PreparedPhoto } from "@/lib/profile-photos";
 import { ACCEPTED_IMAGES } from "@/lib/upload";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
@@ -52,6 +53,23 @@ export default function NewProfilePage() {
     setPhotos((ps) => ps.map((p, j) => (j === i ? next : p)));
   };
 
+  /** Index of the photo whose blur is being placed by hand. */
+  const [picking, setPicking] = useState<number | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const placeHeads = async (heads: ManualHead[]) => {
+    if (picking === null) return;
+    setPlacing(true);
+    try {
+      const next = await blurAtHeads(photos[picking], heads);
+      setPhotos((ps) => ps.map((p, j) => (j === picking ? next : p)));
+      setPicking(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not blur this photo.");
+    } finally {
+      setPlacing(false);
+    }
+  };
+
   const move = (i: number, d: -1 | 1) =>
     setPhotos((ps) => {
       const next = [...ps];
@@ -70,8 +88,9 @@ export default function NewProfilePage() {
     setBusy(true);
     try {
       const uploaded = await uploadPreparedPhotos(photos, () => getUploadUrl());
-      const id = await create({ ...basics, ...contact, ...consent, photos: uploaded });
-      toast.success("Profile created as a draft");
+      const { id, published, blockers } = await create({ ...basics, ...contact, ...consent, photos: uploaded });
+      if (published) toast.success("Profile published");
+      else toast.warning(`Saved as a draft: ${blockers.join(" ")}`, { duration: 10000 });
       router.push(`/admin/profiles/${id}`);
     } catch (err) {
       toast.error(err instanceof Error && !("data" in err) ? err.message : errorMessage(err));
@@ -81,14 +100,14 @@ export default function NewProfilePage() {
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-3xl space-y-5">
-      <PageHeader eyebrow="Profiles" title="New profile" description="Create profiles only with the documented permission of the person represented. New profiles start as drafts." />
+      <PageHeader eyebrow="Profiles" title="New profile" description="Create profiles only with the documented permission of the person represented. A profile goes live as soon as it's created, provided consent is recorded below and the person is 18 or older." />
       <Card>
         <h2 className="mb-4 font-display text-xl">Basic information</h2>
         <ProfileBasicsFields value={basics} onChange={setBasics} />
       </Card>
       <Card>
         <h2 className="font-display text-xl">Photographs</h2>
-        <p className="mt-1 text-sm text-muted">The first photo is the main photo. JPEG, PNG, WebP or AVIF up to 8 MB each. Faces are blurred automatically — previews show what customers will see.</p>
+        <p className="mt-1 text-sm text-muted">The first photo is the main photo. JPEG, PNG, WebP or AVIF up to 8 MB each. Heads are blurred automatically from the hair to the chin; the neck and body stay visible. Previews show what customers will see — use “Place blur” to fix any photo.</p>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {photos.map((p, i) => (
             <div key={p.originalUrl} className="relative overflow-hidden rounded-xl ring-1 ring-line">
@@ -99,9 +118,12 @@ export default function NewProfilePage() {
                 {showOriginal === p.originalUrl ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
               </button>
               <div className="absolute inset-x-0 bottom-10 flex flex-wrap items-center justify-between gap-1 bg-black/60 px-2 py-1 text-[11px]">
-                <span className={p.blurred.mode === "faces" ? "text-success" : "text-warning"}>{blurLabel(p.blurred)}</span>
-                {p.blurred.mode === "faces" && (
-                  <button type="button" onClick={() => blurWhole(i)} className="inline-flex items-center gap-1 text-ivory/90 underline-offset-2 hover:underline" title="Use this if a face was missed">
+                <span className={`w-full ${p.blurred.mode === "heads" ? "text-success" : "text-warning"}`}>{blurLabel(p.blurred)}</span>
+                <button type="button" onClick={() => setPicking(i)} className={`inline-flex items-center gap-1 underline-offset-2 hover:underline ${p.blurred.needsManual ? "font-semibold text-warning" : "text-ivory/90"}`} title="Tap the head to choose exactly where to blur">
+                  <Crosshair className="size-3" /> Place blur
+                </button>
+                {p.blurred.mode === "heads" && (
+                  <button type="button" onClick={() => blurWhole(i)} className="inline-flex items-center gap-1 text-ivory/90 underline-offset-2 hover:underline" title="Blur the entire photo">
                     <ScanFace className="size-3" /> Blur all
                   </button>
                 )}
@@ -116,7 +138,7 @@ export default function NewProfilePage() {
           ))}
           {processing > 0 && (
             <div className="grid aspect-[3/4] place-items-center rounded-xl ring-1 ring-line">
-              <span className="flex flex-col items-center gap-2 text-center text-xs text-muted"><Loader2 className="size-5 animate-spin text-gold" /> Blurring faces… ({processing})</span>
+              <span className="flex flex-col items-center gap-2 text-center text-xs text-muted"><Loader2 className="size-5 animate-spin text-gold" /> Blurring heads… ({processing})</span>
             </div>
           )}
           {photos.length + processing < 12 && (
@@ -152,8 +174,14 @@ export default function NewProfilePage() {
       </Card>
       <div className="flex justify-end gap-2 pb-10">
         <Button type="button" variant="ghost" onClick={() => router.back()}>Cancel</Button>
-        <Button type="submit" loading={busy} disabled={processing > 0}>Create draft profile</Button>
+        <Button type="submit" loading={busy} disabled={processing > 0}>Create and publish</Button>
       </div>
+      <HeadPicker
+        src={picking !== null ? (photos[picking]?.originalUrl ?? null) : null}
+        onOpenChange={(o) => !o && setPicking(null)}
+        onApply={placeHeads}
+        busy={placing}
+      />
     </form>
   );
 }

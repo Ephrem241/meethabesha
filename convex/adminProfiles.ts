@@ -350,7 +350,7 @@ export const create = mutation({
       createdAt: now,
       updatedAt: now,
     });
-    await ctx.db.insert("privateContacts", {
+    const contactId = await ctx.db.insert("privateContacts", {
       profileId: id,
       ...contact,
       ...consent,
@@ -365,7 +365,22 @@ export const create = mutation({
       targetId: id,
       metadata: { displayName: profile.displayName, tier, photos: args.photos.length, consentStatus: consent.consentStatus },
     });
-    return id;
+
+    // Go live straight away when nothing blocks publishing (adult, documented
+    // consent, photo consent). Identity verification is optional and can be
+    // added later; otherwise the profile stays a draft and the reasons are returned.
+    const blockers = publishBlockers((await ctx.db.get(id))!, await ctx.db.get(contactId));
+    if (blockers.length === 0) {
+      await ctx.db.patch(id, { publicationStatus: "published", publishedAt: now });
+      await logAudit(ctx, {
+        adminId: admin._id,
+        action: "profile.publication_changed",
+        targetType: "profile",
+        targetId: id,
+        metadata: { from: "draft", to: "published", via: "create" },
+      });
+    }
+    return { id, published: blockers.length === 0, blockers };
   },
 });
 
@@ -545,21 +560,30 @@ export const setBlurredPhoto = mutation({
   },
 });
 
+/** Every photo's original (staff-only) URL, optionally only those with no blurred copy. */
+async function photoOriginals(ctx: QueryCtx, onlyUnblurred: boolean) {
+  await requirePermission(ctx, "profiles.write");
+  const out: { profileId: Id<"profiles">; displayName: string; storageId: Id<"_storage">; url: string }[] = [];
+  for (const p of await ctx.db.query("profiles").collect()) {
+    for (const ph of p.photos) {
+      if (onlyUnblurred && ph.blurredStorageId) continue;
+      const url = await ctx.storage.getUrl(ph.storageId);
+      if (url) out.push({ profileId: p._id, displayName: p.displayName, storageId: ph.storageId, url });
+    }
+  }
+  return out;
+}
+
 /** Photos that have no blurred copy yet, so customers can't see them. */
 export const photosNeedingBlur = query({
   args: {},
-  handler: async (ctx) => {
-    await requirePermission(ctx, "profiles.write");
-    const out: { profileId: Id<"profiles">; displayName: string; storageId: Id<"_storage">; url: string }[] = [];
-    for (const p of await ctx.db.query("profiles").collect()) {
-      for (const ph of p.photos) {
-        if (ph.blurredStorageId) continue;
-        const url = await ctx.storage.getUrl(ph.storageId);
-        if (url) out.push({ profileId: p._id, displayName: p.displayName, storageId: ph.storageId, url });
-      }
-    }
-    return out;
-  },
+  handler: (ctx) => photoOriginals(ctx, true),
+});
+
+/** All photos, for regenerating every blurred copy after the blur method changes. */
+export const allPhotos = query({
+  args: {},
+  handler: (ctx) => photoOriginals(ctx, false),
 });
 
 export const removePhoto = mutation({

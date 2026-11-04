@@ -1,8 +1,8 @@
 import type { Id } from "@/convex/_generated/dataModel";
-import { blurFaces, type BlurResult } from "./face-blur";
+import { blurFaces, type BlurResult, type ManualHead } from "./face-blur";
 import { checkImage, uploadBlob } from "./upload";
 
-/** A photo picked in the admin, with its face-blurred copy generated locally. */
+/** A photo picked in the admin, with its head-blurred copy generated locally. */
 export type PreparedPhoto = {
   file: File;
   originalUrl: string;
@@ -18,8 +18,17 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
 
 /** Replaces the blurred copy with a whole-photo blur (for when detection missed a face). */
 export async function blurWholePhoto(p: PreparedPhoto): Promise<PreparedPhoto> {
+  return reblurPrepared(p, { whole: true });
+}
+
+/** Replaces the blurred copy with one blurred only where the admin placed the heads. */
+export async function blurAtHeads(p: PreparedPhoto, heads: ManualHead[]): Promise<PreparedPhoto> {
+  return reblurPrepared(p, { heads });
+}
+
+async function reblurPrepared(p: PreparedPhoto, opts: { whole?: boolean; heads?: ManualHead[] }): Promise<PreparedPhoto> {
+  const blurred = await blurFaces(p.file, opts);
   URL.revokeObjectURL(p.blurredUrl);
-  const blurred = await blurFaces(p.file, { whole: true });
   return { ...p, blurred, blurredUrl: URL.createObjectURL(blurred.blob) };
 }
 

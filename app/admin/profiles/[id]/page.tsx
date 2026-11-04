@@ -1,13 +1,14 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
-import { AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, Eye, EyeOff, ImagePlus, Pencil, ScanFace, Star, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Crosshair, ExternalLink, Eye, EyeOff, ImagePlus, Pencil, ScanFace, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConsentFields, type ConsentValue } from "@/components/admin/consent-fields";
-import { blurLabel, fetchAndBlur } from "@/lib/face-blur";
+import { HeadPicker } from "@/components/admin/head-picker";
+import { blurLabel, fetchAndBlur, type BlurResult, type ManualHead } from "@/lib/face-blur";
 import { preparePhoto, releasePhoto, uploadPreparedPhotos, type PreparedPhoto } from "@/lib/profile-photos";
 import { ACCEPTED_IMAGES, uploadBlob } from "@/lib/upload";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
@@ -60,6 +61,8 @@ export default function AdminProfileDetail() {
   const setBlurredPhoto = useMutation(api.adminProfiles.setBlurredPhoto);
   const remove = useMutation(api.adminProfiles.remove);
   const [showOriginal, setShowOriginal] = useState<Id<"_storage"> | null>(null);
+  /** The photo whose blur is being placed by hand. */
+  const [picking, setPicking] = useState<{ storageId: Id<"_storage">; url: string } | null>(null);
 
   const [ver, setVer] = useState<{ status: VerStatus; notes: string }>({ status: "unverified", notes: "" });
   const [consent, setConsent] = useState<ConsentValue | null>(null);
@@ -97,22 +100,27 @@ export default function AdminProfileDetail() {
       try {
         for (const f of files) prepared.push(await preparePhoto(f));
         await addPhotos({ id, photos: await uploadPreparedPhotos(prepared, () => getUploadUrl()) });
-        const whole = prepared.filter((x) => x.blurred.mode === "whole").length;
-        if (whole) toast.warning(`${whole} photo${whole === 1 ? "" : "s"}: no face found, so the whole photo was blurred.`);
+        const manual = prepared.filter((x) => x.blurred.needsManual).length;
+        if (manual) toast.warning(`${manual} photo${manual === 1 ? "" : "s"}: no head found, so the whole photo was blurred. Use “Place” to blur just the head.`);
       } finally {
         prepared.forEach(releasePhoto);
       }
-    }, "Photos added with faces blurred");
+    }, "Photos added with heads blurred");
 
-  /** Regenerates the customer-facing copy of an existing photo. */
-  const reblur = (storageId: Id<"_storage">, url: string | null, whole: boolean) =>
+  /** Regenerates the customer-facing copy of an existing photo (detected, whole, or at hand-placed heads). */
+  const reblur = (storageId: Id<"_storage">, url: string | null, opts: { whole?: boolean; heads?: ManualHead[] }) =>
     run(`blur:${storageId}`, async () => {
       if (!url) throw new Error("The original photo is missing.");
-      const r = await fetchAndBlur(url, { whole });
+      const r: BlurResult = await fetchAndBlur(url, opts);
       const blurredStorageId = await uploadBlob(r.blob, () => getUploadUrl(), "blurred photo");
       await setBlurredPhoto({ id, storageId, blurredStorageId });
-      toast.success(blurLabel(r));
+      if (r.needsManual) toast.warning(`${blurLabel(r)}. Use “Place” to blur just the head.`);
+      else toast.success(blurLabel(r));
     });
+
+  const placeHeads = async (heads: ManualHead[]) => {
+    if (picking && (await reblur(picking.storageId, picking.url, { heads }))) setPicking(null);
+  };
 
   const pubActions: { status: PubStatus; label: string; variant: "primary" | "secondary" | "danger" }[] = [];
   if (p.publicationStatus !== "published") pubActions.push({ status: "published", label: "Publish", variant: "primary" });
@@ -180,7 +188,7 @@ export default function AdminProfileDetail() {
             </label>
           )}
         </div>
-        <p className="mt-1 text-sm text-muted">Customers only ever see the face-blurred version. Use the eye icon to compare with the original.</p>
+        <p className="mt-1 text-sm text-muted">Customers only ever see the blurred version: the head is blurred from the hair to the chin, the body stays visible. Use the eye icon to compare with the original, and “Place” to choose the blur spot yourself.</p>
         {photos.length === 0 ? <p className="mt-3 text-sm text-muted">No photos yet. A monogram is shown publicly instead.</p> : (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {photos.map((ph, i) => (
@@ -195,12 +203,13 @@ export default function AdminProfileDetail() {
                 {!ph.blurredUrl ? (
                   <div className="absolute inset-x-0 top-1/3 mx-2 rounded-lg bg-black/75 p-2 text-center text-[11px] text-warning">
                     Hidden from customers — not blurred yet
-                    {can.canEdit && <button onClick={() => reblur(ph.storageId, ph.url, false)} disabled={!!busy} className="mt-1 block w-full rounded-md bg-rose px-2 py-1 text-ivory disabled:opacity-50">{busy === `blur:${ph.storageId}` ? "Blurring…" : "Blur faces"}</button>}
+                    {can.canEdit && <button onClick={() => reblur(ph.storageId, ph.url, {})} disabled={!!busy} className="mt-1 block w-full rounded-md bg-rose px-2 py-1 text-ivory disabled:opacity-50">{busy === `blur:${ph.storageId}` ? "Blurring…" : "Blur heads"}</button>}
                   </div>
                 ) : can.canEdit && (
-                  <div className="absolute inset-x-0 bottom-10 flex justify-between gap-1 bg-black/60 px-2 py-1 text-[11px]">
-                    <button onClick={() => reblur(ph.storageId, ph.url, false)} disabled={!!busy} className="inline-flex items-center gap-1 hover:underline disabled:opacity-50" title="Detect faces again"><ScanFace className="size-3" /> Re-blur</button>
-                    <button onClick={() => reblur(ph.storageId, ph.url, true)} disabled={!!busy} className="hover:underline disabled:opacity-50" title="Use if a face was missed">{busy === `blur:${ph.storageId}` ? "Blurring…" : "Blur all"}</button>
+                  <div className="absolute inset-x-0 bottom-10 flex flex-wrap justify-between gap-x-2 gap-y-0.5 bg-black/60 px-2 py-1 text-[11px]">
+                    <button onClick={() => reblur(ph.storageId, ph.url, {})} disabled={!!busy} className="inline-flex items-center gap-1 hover:underline disabled:opacity-50" title="Detect heads again"><ScanFace className="size-3" /> Re-blur</button>
+                    <button onClick={() => ph.url && setPicking({ storageId: ph.storageId, url: ph.url })} disabled={!!busy || !ph.url} className="inline-flex items-center gap-1 hover:underline disabled:opacity-50" title="Tap the head to choose exactly where to blur"><Crosshair className="size-3" /> Place</button>
+                    <button onClick={() => reblur(ph.storageId, ph.url, { whole: true })} disabled={!!busy} className="hover:underline disabled:opacity-50" title="Blur the entire photo">{busy === `blur:${ph.storageId}` ? "Blurring…" : "Blur all"}</button>
                   </div>
                 )}
                 {can.canEdit && (
@@ -296,6 +305,12 @@ export default function AdminProfileDetail() {
           if (!confirmPub) return;
           if (await run("pub", () => setPublication({ id, status: confirmPub }), "Status updated")) setConfirmPub(null);
         }}
+      />
+      <HeadPicker
+        src={picking?.url ?? null}
+        onOpenChange={(o) => !o && setPicking(null)}
+        onApply={placeHeads}
+        busy={!!picking && busy === `blur:${picking.storageId}`}
       />
       <ConfirmDialog open={!!removeTarget} onOpenChange={(o) => !o && setRemoveTarget(null)} title="Delete this photo?" description="It will be removed from storage permanently." tone="danger" confirmLabel="Delete photo" loading={busy === "rmphoto"}
         onConfirm={async () => { if (removeTarget && (await run("rmphoto", () => removePhoto({ id, storageId: removeTarget }), "Photo deleted"))) setRemoveTarget(null); }} />
