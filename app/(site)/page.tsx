@@ -12,8 +12,8 @@ import { siteConfig } from "@/lib/site";
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const STEPS = [
-  { icon: Compass, title: "Explore freely", body: "Browse verified profiles in a grid or swipe through them — no account needed to look around." },
-  { icon: Gem, title: "Choose a plan", body: "Pick the subscription that fits. Each plan includes a set number of contact unlocks per month." },
+  { icon: Compass, title: "Preview for free", body: "Look through a few hand-picked sample profiles — no account needed." },
+  { icon: Gem, title: "Choose a plan", body: "VIP, VVIP or Super VVIP. Each plan opens its own set of profiles and includes contact unlocks every month." },
   { icon: Lock, title: "Unlock a contact", body: "Found someone worth knowing? Use one credit to reveal the contact details they chose to share." },
   { icon: MessageCircle, title: "Connect directly", body: "Call or message on WhatsApp straight away. Reopening an unlocked profile is always free." },
 ];
@@ -83,7 +83,7 @@ export default function HomePage() {
 
       {/* Featured */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24">
-        <SectionTitle eyebrow="Featured" title="Recently verified profiles" description="Hand-picked by our team. Tap a profile to learn more." />
+        <SectionTitle eyebrow="Free preview" title="Sample profiles" description="Hand-picked by our team and free to view. Choose a plan to see everyone." />
         <div className="mt-10"><SectionErrorBoundary what="profiles"><FeaturedProfiles /></SectionErrorBoundary></div>
       </section>
 

@@ -30,10 +30,12 @@ export async function seedPlans(t: T) {
     const base = { currency: "ETB", billingInterval: "month" as const, isActive: true, isPopular: false, features: [], updatedAt: now };
     await ctx.db.insert("plans", { ...base, name: "VIP", code: "vip", price: 99, contactAllowance: 3, displayOrder: 1, perks: { advancedFilters: false, prioritySupport: false } });
     await ctx.db.insert("plans", { ...base, name: "VVIP", code: "vvip", price: 199, contactAllowance: 10, displayOrder: 2, perks: { advancedFilters: true, prioritySupport: true } });
-    await ctx.db.insert("paymentAccounts", { label: "Test Bank", accountName: "Habesha Hookup", accountNumber: "1000123456789", isActive: true, displayOrder: 1, updatedAt: now });
+    await ctx.db.insert("plans", { ...base, name: "Super VVIP", code: "super-vvip", price: 349, contactAllowance: 30, displayOrder: 3, perks: { advancedFilters: true, prioritySupport: true, allTiers: true } });
+    await ctx.db.insert("paymentAccounts", { label: "Test Bank", accountName: "Meethabesha", accountNumber: "1000123456789", isActive: true, displayOrder: 1, updatedAt: now });
   });
   const plans = await t.query(api.plans.listActive, {});
-  return { vip: plans.find((p) => p.code === "vip")!._id, vvip: plans.find((p) => p.code === "vvip")!._id };
+  const id = (code: string) => plans.find((p) => p.code === code)!._id;
+  return { vip: id("vip"), vvip: id("vvip"), superVvip: id("super-vvip") };
 }
 
 export async function insertProfile(
@@ -46,6 +48,10 @@ export async function insertProfile(
     consent?: "granted" | "pending" | "revoked" | "not_requested";
     phone?: string;
     city?: string;
+    /** Free sample, visible to everyone. */
+    featured?: boolean;
+    /** Plan code whose members can see it; unset counts as "vip". */
+    tier?: string;
   } = {},
 ) {
   return await t.run(async (ctx) => {
@@ -62,7 +68,8 @@ export async function insertProfile(
       verificationStatus: "verified",
       publicationStatus: opts.status ?? "published",
       publishedAt: now,
-      featured: false,
+      featured: opts.featured ?? false,
+      tier: opts.tier,
       searchText: `${(opts.name ?? "Test Profile").toLowerCase()} test bio`,
       createdBy,
       createdAt: now,

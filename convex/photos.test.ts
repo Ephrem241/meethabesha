@@ -17,7 +17,7 @@ describe("face-blurred profile photos", () => {
   test("customers only receive blurred copies; unblurred photos are left out", async () => {
     const t = setup();
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
-    const profileId = await insertProfile(t, admin.id);
+    const profileId = await insertProfile(t, admin.id, { featured: true });
     const [orig1, blur1, orig2] = [await storeTestImage(t), await storeTestImage(t), await storeTestImage(t)];
     await setPhotos(t, profileId, [{ storageId: orig1, blurredStorageId: blur1 }, { storageId: orig2 }]);
 
@@ -50,7 +50,7 @@ describe("face-blurred profile photos", () => {
     const t = setup();
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const moderator = await createUser(t, { email: "mod@test.local", role: "moderator" });
-    const profileId = await insertProfile(t, admin.id);
+    const profileId = await insertProfile(t, admin.id, { featured: true });
     const [orig1, blur1, orig2] = [await storeTestImage(t), await storeTestImage(t), await storeTestImage(t)];
     await admin.as.mutation(api.adminProfiles.addPhotos, { id: profileId, photos: [{ storageId: orig1, blurredStorageId: blur1 }, { storageId: orig2 }] });
 
@@ -84,7 +84,7 @@ describe("face-blurred profile photos", () => {
   test("reordering keeps each photo with its blurred copy", async () => {
     const t = setup();
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
-    const profileId = await insertProfile(t, admin.id);
+    const profileId = await insertProfile(t, admin.id, { featured: true });
     const ids = await Promise.all([1, 2, 3, 4].map(() => storeTestImage(t)));
     const [o1, b1, o2, b2] = ids;
     await setPhotos(t, profileId, [{ storageId: o1, blurredStorageId: b1 }, { storageId: o2, blurredStorageId: b2 }]);
@@ -110,8 +110,8 @@ describe("face-blurred profile photos", () => {
   test("seed:attachDemoPhotos only touches demo profiles", async () => {
     const t = setup();
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
-    const realId = await insertProfile(t, admin.id, { name: "Real" });
-    const demoId = await insertProfile(t, admin.id, { name: "Demo" });
+    const realId = await insertProfile(t, admin.id, { name: "Real", featured: true });
+    const demoId = await insertProfile(t, admin.id, { name: "Demo", featured: true });
     await t.run((ctx) => ctx.db.patch(demoId, { isDemo: true }));
     const [o, b] = [await storeTestImage(t), await storeTestImage(t)];
     await expect(t.mutation(internal.seed.attachDemoPhotos, { displayName: "Real", photos: [{ storageId: o, blurredStorageId: b }] })).rejects.toThrow();

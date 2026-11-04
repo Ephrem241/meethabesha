@@ -2,6 +2,7 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { query } from "./_generated/server";
+import { canViewProfile, DEFAULT_TIER, getAccess, getSampleProfiles, hasMembership, SAMPLE_LIMIT, tierMatches } from "./lib/access";
 import { ageFromDob, dobCutoffForAge, MIN_AGE } from "./lib/dates";
 import { getViewer } from "./lib/permissions";
 import { isPubliclyVisible, toPublicProfile } from "./lib/profiles";
@@ -10,6 +11,8 @@ import { getActiveSubscription } from "./lib/subscriptions";
 /**
  * Public (customer-facing) profile queries. These never touch
  * `privateContacts` and always project through `toPublicProfile`.
+ * What a viewer may see is decided in `lib/access.ts`: visitors without a
+ * plan get the free samples only; members get their plan's tier.
  */
 
 const discoverArgs = {
@@ -45,6 +48,12 @@ export const discover = query({
           message: "Advanced filters are available on plans that include them.",
         });
       }
+    }
+    const access = await getAccess(ctx, viewer);
+    if (!hasMembership(access)) {
+      // No plan: the free samples only, as a single page. Filters don't apply.
+      const samples = await getSampleProfiles(ctx);
+      return { page: await Promise.all(samples.map((p) => toPublicProfile(ctx, p))), isDone: true, continueCursor: "" };
     }
 
     const minAge = Math.max(MIN_AGE, Math.floor(args.minAge ?? MIN_AGE));
@@ -83,6 +92,11 @@ export const discover = query({
       if (earliestDob) conds.push(q.gt(q.field("dateOfBirth"), earliestDob));
       if (!search && gender) conds.push(q.eq(q.field("gender"), gender));
       if (!search && args.verifiedOnly) conds.push(q.eq(q.field("verificationStatus"), "verified"));
+      if (!access.all && access.tier !== null) {
+        const tier = q.eq(q.field("tier"), access.tier);
+        // Profiles saved before tiers existed have no tier and count as the default one.
+        conds.push(access.tier === DEFAULT_TIER ? q.or(tier, q.eq(q.field("tier"), undefined)) : tier);
+      }
       return q.and(...conds);
     });
 
@@ -111,26 +125,13 @@ export const discover = query({
   },
 });
 
+/** The free sample profiles shown on the homepage. Visible to everyone. */
 export const featured = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    const limit = Math.min(Math.max(args.limit ?? 8, 1), 24);
-    let rows = await ctx.db
-      .query("profiles")
-      .withIndex("by_publication_featured", (q) => q.eq("publicationStatus", "published").eq("featured", true))
-      .order("desc")
-      .take(limit * 2);
-    if (rows.length < limit) {
-      const more = await ctx.db
-        .query("profiles")
-        .withIndex("by_publication", (q) => q.eq("publicationStatus", "published"))
-        .order("desc")
-        .take(limit * 2);
-      const seen = new Set(rows.map((r) => r._id));
-      rows = rows.concat(more.filter((m) => !seen.has(m._id)));
-    }
-    const visible = rows.filter(isPubliclyVisible).slice(0, limit);
-    return await Promise.all(visible.map((p) => toPublicProfile(ctx, p)));
+    const limit = Math.min(Math.max(args.limit ?? SAMPLE_LIMIT, 1), SAMPLE_LIMIT);
+    const samples = (await getSampleProfiles(ctx)).slice(0, limit);
+    return await Promise.all(samples.map((p) => toPublicProfile(ctx, p)));
   },
 });
 
@@ -141,18 +142,25 @@ export const get = query({
     if (!id) return null;
     const p = await ctx.db.get(id);
     if (!isPubliclyVisible(p)) return null;
+    const viewer = await getViewer(ctx);
+    if (!(await canViewProfile(ctx, viewer, await getAccess(ctx, viewer), p))) return null;
     return await toPublicProfile(ctx, p);
   },
 });
 
-/** Values for discovery filter controls, derived from published profiles. */
+/** Values for discovery filter controls, derived from the published profiles the viewer can browse. */
 export const filterOptions = query({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("profiles")
-      .withIndex("by_publication", (q) => q.eq("publicationStatus", "published"))
-      .take(1000);
+    const access = await getAccess(ctx, await getViewer(ctx));
+    const rows = hasMembership(access)
+      ? (
+          await ctx.db
+            .query("profiles")
+            .withIndex("by_publication", (q) => q.eq("publicationStatus", "published"))
+            .take(1000)
+        ).filter((p) => tierMatches(access, p))
+      : await getSampleProfiles(ctx);
     const cities = new Set<string>();
     const genders = new Set<string>();
     const interests = new Map<string, number>();
@@ -176,20 +184,15 @@ export const filterOptions = query({
   },
 });
 
-/** Published profile ids for the sitemap. */
+/** Profile ids for the sitemap: only the free samples are publicly viewable. */
 export const sitemapEntries = query({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("profiles")
-      .withIndex("by_publication", (q) => q.eq("publicationStatus", "published"))
-      .order("desc")
-      .take(5000);
-    return rows.filter(isPubliclyVisible).map((p) => ({ id: p._id, updatedAt: p.updatedAt }));
+    return (await getSampleProfiles(ctx)).map((p) => ({ id: p._id, updatedAt: p.updatedAt }));
   },
 });
 
-/** Count of published profiles, for honest homepage copy. */
+/** Count of published profiles, for honest copy ("choose a plan to see all N profiles"). */
 export const publishedCount = query({
   args: {},
   handler: async (ctx) => {

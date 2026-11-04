@@ -18,6 +18,7 @@ export const viewer = query({
     const r = roleOf(user);
     const sub = status === "active" ? await getActiveSubscription(ctx, user._id) : null;
     const credits = sub ? await getCreditsForSubscription(ctx, sub._id) : null;
+    const plan = sub ? await ctx.db.get(sub.planId) : null;
     return {
       _id: user._id,
       name: user.name ?? null,
@@ -36,6 +37,8 @@ export const viewer = query({
             remainingCredits: credits?.remainingCredits ?? 0,
             totalCredits: credits?.totalCredits ?? 0,
             advancedFilters: sub.advancedFilters,
+            // Sees profiles of every tier (otherwise only the plan's own).
+            allTiers: !!plan?.perks.allTiers,
           }
         : null,
     };

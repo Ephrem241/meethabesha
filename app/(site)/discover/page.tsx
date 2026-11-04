@@ -19,8 +19,8 @@ export default async function DiscoverPage({ searchParams }: Props) {
   const sp = await searchParams;
   const search = first(sp.q);
   const city = first(sp.city);
-  // Anonymous, public-only fetch of the first page + filter options, so profile cards and links are in the HTML.
-  // The client swaps in its live (viewer-aware) subscription as soon as it connects.
+  // Anonymous, public-only fetch (i.e. the free sample profiles), so profile cards and links are in the HTML.
+  // The client swaps in its live (viewer-aware) subscription as soon as it connects; members get their plan's profiles.
   const [page, options] = await Promise.all([
     tryFetchQuery(api.profiles.discover, { paginationOpts: { numItems: INITIAL_PAGE_SIZE, cursor: null }, search, city }),
     tryFetchQuery(api.profiles.filterOptions, {}),

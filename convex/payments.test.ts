@@ -165,7 +165,7 @@ describe("manual payments and subscriptions", () => {
     await seedPlans(t);
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const sa = await createUser(t, { email: "sa@test.local", role: "super_admin" });
-    const input = { label: "Telebirr", accountName: "Habesha Hookup", accountNumber: "0911000000", isActive: true, displayOrder: 2 };
+    const input = { label: "Telebirr", accountName: "Meethabesha", accountNumber: "0911000000", isActive: true, displayOrder: 2 };
     await expect(admin.as.mutation(api.paymentAccounts.upsert, input)).rejects.toThrow();
     await sa.as.mutation(api.paymentAccounts.upsert, input);
     expect((await t.query(api.paymentAccounts.listActive, {})).map((a) => a.label)).toEqual(["Test Bank", "Telebirr"]);
@@ -178,7 +178,7 @@ describe("manual payments and subscriptions", () => {
     const customer = await createUser(t, { email: "c@test.local" });
     await sa.as.mutation(api.plans.setActive, { id: plans.vip, isActive: false });
     await expect(customer.as.mutation(api.payments.start, { planId: plans.vip })).rejects.toThrow(/not available/);
-    expect((await t.query(api.plans.listActive, {})).map((p) => p.code)).toEqual(["vvip"]);
+    expect((await t.query(api.plans.listActive, {})).map((p) => p.code)).toEqual(["vvip", "super-vvip"]);
   });
 
   test("price changes do not affect a payment already started", async () => {

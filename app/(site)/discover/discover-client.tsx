@@ -45,8 +45,12 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
   const [filters, setFilters] = useState<Filters>({ ...EMPTY, city: params.get("city") ?? "" });
   const [sheetOpen, setSheetOpen] = useState(false);
   const debouncedSearch = useDebounced(search);
-  const { viewer } = useViewer();
+  const { viewer, isLoading: viewerLoading, isAuthenticated } = useViewer();
   const canAdvanced = !!viewer?.subscription?.advancedFilters;
+  // Without a plan, discovery only shows the free samples; search and filters are for members.
+  const locked = !viewerLoading && !viewer?.isStaff && !viewer?.subscription;
+  const showControls = !viewerLoading && !locked;
+  const totalCount = useQuery(api.profiles.publishedCount, locked ? {} : "skip");
   const liveOptions = useQuery(api.profiles.filterOptions, {});
   const options = liveOptions ?? initial?.options;
   const favs = useQuery(api.favorites.myIds, {});
@@ -80,9 +84,11 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
   };
   const live = usePaginatedQuery(api.profiles.discover, args, { initialNumItems: INITIAL_PAGE_SIZE });
   // Until the live query's first page arrives, show the server-rendered page — but only while the
-  // query is still the one the server ran (URL search + city, no other filters).
+  // query is still the one the server ran (URL search + city, no other filters). The server page is
+  // anonymous (free samples), so signed-in members wait for their own results instead.
   const matchesInitial =
     !!initial &&
+    !isAuthenticated &&
     debouncedSearch === initial.search &&
     filters.city === initial.city &&
     !filters.gender && !filters.minAge && !filters.maxAge && !filters.verifiedOnly &&
@@ -120,7 +126,15 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl">Discover</h1>
-          <p className="mt-1 text-sm text-muted">Verified, consent-first profiles. Contact details unlock with a plan.</p>
+          <p className="mt-1 text-sm text-muted">
+            {viewer?.isStaff
+              ? "Staff view: every published profile."
+              : viewer?.subscription
+                ? viewer.subscription.allTiers
+                  ? `Every profile is included in your ${viewer.subscription.planName} plan.`
+                  : `Profiles included in your ${viewer.subscription.planName} plan.`
+                : "Verified, consent-first profiles. Contact details unlock with a plan."}
+          </p>
         </div>
         <div className="inline-flex self-start rounded-full bg-plum p-1 ring-1 ring-line sm:self-auto" role="tablist" aria-label="View mode">
           {([["grid", LayoutGrid, "Grid"], ["swipe", Layers, "Swipe"]] as const).map(([m, Icon, label]) => (
@@ -137,6 +151,22 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
         </div>
       </div>
 
+      {locked && (
+        <div className="mt-6 flex flex-col gap-4 rounded-[1.4rem] bg-gradient-to-br from-plum-2 via-plum to-midnight-2 p-5 ring-1 ring-line sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><Lock className="size-5" /></span>
+            <div>
+              <p className="font-medium">You&apos;re viewing free sample profiles</p>
+              <p className="mt-0.5 text-sm text-muted">
+                Choose a plan to see {totalCount ? `all ${totalCount} profiles` : "every profile"} in your tier — VIP, VVIP or Super VVIP.
+              </p>
+            </div>
+          </div>
+          <Button asChild className="shrink-0"><Link href="/plans">View plans</Link></Button>
+        </div>
+      )}
+
+      {showControls && (
       <div className="mt-6 flex gap-2">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -150,9 +180,10 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
           {activeCount > 0 && <span className="grid size-5 place-items-center rounded-full bg-rose text-[11px]">{activeCount}</span>}
         </Button>
       </div>
+      )}
 
       {/* Quick city chips */}
-      {options && options.cities.length > 1 && (
+      {showControls && options && options.cities.length > 1 && (
         <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           {["", ...options.cities].map((c) => (
             <button
@@ -166,10 +197,12 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
         </div>
       )}
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[260px_1fr]">
-        <aside className="hidden lg:block">
-          <div className="surface sticky top-24 p-5">{filterPanel}</div>
-        </aside>
+      <div className={cn("mt-6 grid gap-8", showControls && "lg:grid-cols-[260px_1fr]")}>
+        {showControls && (
+          <aside className="hidden lg:block">
+            <div className="surface sticky top-24 p-5">{filterPanel}</div>
+          </aside>
+        )}
         <section aria-live="polite">
           {status === "LoadingFirstPage" ? (
             mode === "grid" ? (
@@ -177,6 +210,13 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
             ) : (
               <div className="mx-auto aspect-[3/4.2] max-w-sm animate-pulse rounded-[1.75rem] bg-ivory/[0.06]" />
             )
+          ) : results.length === 0 && status === "Exhausted" && locked ? (
+            <EmptyState
+              icon={<Lock />}
+              title="Sample profiles are on their way"
+              description="Choose a plan to browse every profile in your tier."
+              action={<Button asChild><Link href="/plans">View plans</Link></Button>}
+            />
           ) : results.length === 0 && status === "Exhausted" ? (
             <EmptyState
               icon={<Search />}
@@ -191,7 +231,15 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
                 {status === "LoadingMore" && Array.from({ length: 3 }).map((_, i) => <ProfileCardSkeleton key={`s${i}`} />)}
               </div>
               <div ref={sentinel} className="h-10" />
-              {status === "Exhausted" && results.length > 0 && <p className="py-6 text-center text-sm text-muted">You&apos;ve reached the end.</p>}
+              {status === "Exhausted" && results.length > 0 && (
+                locked ? (
+                  <p className="py-6 text-center text-sm text-muted">
+                    That&apos;s all the free samples. <Link href="/plans" className="text-gold hover:underline">Choose a plan</Link> to see more.
+                  </p>
+                ) : (
+                  <p className="py-6 text-center text-sm text-muted">You&apos;ve reached the end.</p>
+                )
+              )}
             </>
           ) : (
             <SwipeDeck profiles={results} favoriteIds={favSet} onNeedMore={() => loadMore(12)} canLoadMore={status === "CanLoadMore"} />

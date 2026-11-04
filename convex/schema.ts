@@ -71,7 +71,10 @@ export default defineSchema({
     verifiedBy: v.optional(v.id("users")),
     publicationStatus,
     publishedAt: v.optional(v.number()),
+    // Free sample: shown to everyone, including visitors without a plan (max 4).
     featured: v.boolean(),
+    // Plan code whose members can see this profile ("vip", "vvip", ...). Unset === "vip".
+    tier: v.optional(v.string()),
     // Lower-cased concatenation used by the search index.
     searchText: v.string(),
     isDemo: v.optional(v.boolean()),
@@ -116,6 +119,8 @@ export default defineSchema({
     perks: v.object({
       advancedFilters: v.boolean(),
       prioritySupport: v.boolean(),
+      // Members see profiles of every tier, not only their plan's own.
+      allTiers: v.optional(v.boolean()),
     }),
     isPopular: v.boolean(),
     isActive: v.boolean(),

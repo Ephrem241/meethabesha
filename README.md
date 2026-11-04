@@ -1,4 +1,4 @@
-# Habesha Hookup
+# Meethabesha
 
 A mobile-first, subscription-based profile discovery app for the Ethiopian market. Admins publish consent-verified
 profiles; customers browse for free and subscribe to unlock contact details.

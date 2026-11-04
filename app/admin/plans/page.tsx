@@ -20,9 +20,9 @@ type Plan = FunctionReturnType<typeof api.plans.listAll>[number];
 type Form = {
   id?: Id<"plans">; name: string; code: string; description: string; price: string; currency: string;
   billingInterval: "week" | "month" | "quarter" | "year"; contactAllowance: string; features: string[];
-  advancedFilters: boolean; prioritySupport: boolean; isPopular: boolean; isActive: boolean; displayOrder: string;
+  advancedFilters: boolean; prioritySupport: boolean; allTiers: boolean; isPopular: boolean; isActive: boolean; displayOrder: string;
 };
-const blank: Form = { name: "", code: "", description: "", price: "", currency: "ETB", billingInterval: "month", contactAllowance: "", features: [], advancedFilters: false, prioritySupport: false, isPopular: false, isActive: true, displayOrder: "1" };
+const blank: Form = { name: "", code: "", description: "", price: "", currency: "ETB", billingInterval: "month", contactAllowance: "", features: [], advancedFilters: false, prioritySupport: false, allTiers: false, isPopular: false, isActive: true, displayOrder: "1" };
 
 export default function AdminPlansPage() {
   const plans = useQuery(api.plans.listAll, {});
@@ -34,7 +34,7 @@ export default function AdminPlansPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const edit = (p: Plan) => setForm({ id: p._id, name: p.name, code: p.code, description: p.description, price: String(p.price), currency: p.currency, billingInterval: p.billingInterval, contactAllowance: String(p.contactAllowance), features: p.features, advancedFilters: p.perks.advancedFilters, prioritySupport: p.perks.prioritySupport, isPopular: p.isPopular, isActive: p.isActive, displayOrder: String(p.displayOrder) });
+  const edit = (p: Plan) => setForm({ id: p._id, name: p.name, code: p.code, description: p.description, price: String(p.price), currency: p.currency, billingInterval: p.billingInterval, contactAllowance: String(p.contactAllowance), features: p.features, advancedFilters: p.perks.advancedFilters, prioritySupport: p.perks.prioritySupport, allTiers: !!p.perks.allTiers, isPopular: p.isPopular, isActive: p.isActive, displayOrder: String(p.displayOrder) });
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +44,7 @@ export default function AdminPlansPage() {
     const displayOrder = Number(form.displayOrder);
     if (!(price > 0)) return toast.error("Enter a valid price.");
     if (!Number.isInteger(contactAllowance) || contactAllowance < 1) return toast.error("Contact allowance must be a whole number of at least 1.");
-    const payload = { name: form.name, code: form.code, description: form.description, price, currency: form.currency.toUpperCase(), billingInterval: form.billingInterval, contactAllowance, features: form.features, advancedFilters: form.advancedFilters, prioritySupport: form.prioritySupport, isPopular: form.isPopular, isActive: form.isActive, displayOrder: Number.isInteger(displayOrder) ? displayOrder : 1 };
+    const payload = { name: form.name, code: form.code, description: form.description, price, currency: form.currency.toUpperCase(), billingInterval: form.billingInterval, contactAllowance, features: form.features, advancedFilters: form.advancedFilters, prioritySupport: form.prioritySupport, allTiers: form.allTiers, isPopular: form.isPopular, isActive: form.isActive, displayOrder: Number.isInteger(displayOrder) ? displayOrder : 1 };
     setBusy(true);
     try {
       if (form.id) await update({ id: form.id, ...payload });
@@ -77,7 +77,7 @@ export default function AdminPlansPage() {
               </div>
               <div className="mt-4 font-display text-3xl">{formatMoney(p.price, p.currency)}<span className="text-sm text-muted"> / {intervalLabel(p.billingInterval)}</span></div>
               <p className="mt-1 text-sm">{p.contactAllowance} contact unlocks</p>
-              <p className="mt-1 text-xs text-muted">{p.perks.advancedFilters ? "Advanced filters" : "Standard filters"} · {p.perks.prioritySupport ? "Priority support" : "Standard support"}</p>
+              <p className="mt-1 text-xs text-muted">{p.perks.advancedFilters ? "Advanced filters" : "Standard filters"} · {p.perks.prioritySupport ? "Priority support" : "Standard support"} · {p.perks.allTiers ? "Sees every profile tier" : `Sees ${p.code.toUpperCase()} profiles`}</p>
               <p className="mt-3 text-sm text-muted">{p.activeSubscribers} active subscriber{p.activeSubscribers === 1 ? "" : "s"}</p>
               {canManage && (
                 <div className="mt-4 border-t border-line pt-4">
@@ -109,6 +109,7 @@ export default function AdminPlansPage() {
               <div className="space-y-3 rounded-xl bg-midnight/40 p-4 ring-1 ring-line sm:col-span-2">
                 <Switch checked={form.advancedFilters} onCheckedChange={(v) => setForm({ ...form, advancedFilters: v })} label="Advanced discovery filters" />
                 <Switch checked={form.prioritySupport} onCheckedChange={(v) => setForm({ ...form, prioritySupport: v })} label="Priority support" />
+                <Switch checked={form.allTiers} onCheckedChange={(v) => setForm({ ...form, allTiers: v })} label="Sees every profile tier" description="Off: members only see profiles whose tier is this plan's code." />
                 <Switch checked={form.isPopular} onCheckedChange={(v) => setForm({ ...form, isPopular: v })} label="Mark as most popular" />
                 <Switch checked={form.isActive} onCheckedChange={(v) => setForm({ ...form, isActive: v })} label="Available for purchase" />
               </div>

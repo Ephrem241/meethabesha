@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { api } from "./_generated/api";
-import { createUser, insertProfile, seedPlans, setup } from "./testHelpers.test-utils";
+import { createUser, insertProfile, seedPlans, setup, subscribe } from "./testHelpers.test-utils";
 
 const profileInput = {
   displayName: "Liya",
@@ -93,15 +93,20 @@ describe("role-based access control", () => {
 describe("profile management rules", () => {
   test("admin create -> publish flow makes the profile discoverable", async () => {
     const t = setup();
+    const plans = await seedPlans(t);
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
-    const id = await admin.as.mutation(api.adminProfiles.create, profileInput);
+    const member = await createUser(t, { email: "vip@test.local" });
+    await subscribe(t, member.as, plans.vip);
+    const id = await admin.as.mutation(api.adminProfiles.create, profileInput); // default tier: VIP
     // Drafts are not public.
-    expect(await t.query(api.profiles.get, { id })).toBeNull();
+    expect(await member.as.query(api.profiles.get, { id })).toBeNull();
     await admin.as.mutation(api.adminProfiles.setPublication, { id, status: "published" });
-    const pub = await t.query(api.profiles.get, { id });
+    const pub = await member.as.query(api.profiles.get, { id });
     expect(pub?.displayName).toBe("Liya");
-    const page = await t.query(api.profiles.discover, { paginationOpts: { numItems: 10, cursor: null } });
+    const page = await member.as.query(api.profiles.discover, { paginationOpts: { numItems: 10, cursor: null } });
     expect(page.page.map((p) => p._id)).toContain(id);
+    // Not a free sample, so visitors without a plan can't see it.
+    expect(await t.query(api.profiles.get, { id })).toBeNull();
     const history = await admin.as.query(api.adminProfiles.history, { id });
     expect(history.map((h) => h.action)).toEqual(expect.arrayContaining(["profile.created", "profile.publication_changed"]));
   });
@@ -145,7 +150,8 @@ describe("private contact protection", () => {
   test("public queries never include contact or consent fields", async () => {
     const t = setup();
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
-    const id = await insertProfile(t, admin.id, { phone: "+251987654321" });
+    // A free sample, so the anonymous queries below actually return it.
+    const id = await insertProfile(t, admin.id, { phone: "+251987654321", featured: true });
     const results = [
       await t.query(api.profiles.get, { id }),
       await t.query(api.profiles.featured, {}),

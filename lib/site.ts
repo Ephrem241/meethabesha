@@ -2,7 +2,7 @@
 export const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL || "https://wry-stingray-595.convex.cloud";
 
 export const siteConfig = {
-  name: process.env.NEXT_PUBLIC_SITE_NAME ?? "Habesha Hookup",
+  name: process.env.NEXT_PUBLIC_SITE_NAME ?? "Meethabesha",
   tagline: "Meet Someone Worth Knowing",
   description:
     "Discover interesting people, explore verified profiles, and connect directly — privately and respectfully.",

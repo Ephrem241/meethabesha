@@ -14,6 +14,7 @@ import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
 import type * as favorites from "../favorites.js";
 import type * as http from "../http.js";
+import type * as lib_access from "../lib/access.js";
 import type * as lib_audit from "../lib/audit.js";
 import type * as lib_billing from "../lib/billing.js";
 import type * as lib_dates from "../lib/dates.js";
@@ -50,6 +51,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   favorites: typeof favorites;
   http: typeof http;
+  "lib/access": typeof lib_access;
   "lib/audit": typeof lib_audit;
   "lib/billing": typeof lib_billing;
   "lib/dates": typeof lib_dates;
