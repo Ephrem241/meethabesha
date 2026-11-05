@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
 import { MEMBERSHIP_TIERS, TIER_LABEL, tierRank, type MembershipTier } from "@/convex/lib/tiers";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 
 export type MembershipSummary = {
   planName: string;
@@ -22,20 +22,30 @@ export type MembershipSummary = {
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/** Background tint of the membership pass, by tier. */
+const PASS: Record<MembershipTier, string> = {
+  VIP: "from-plum-2 via-plum to-midnight-2",
+  VVIP: "from-[#3a2a1c] via-plum to-midnight-2",
+  SUPER_VVIP: "from-[#3d1a32] via-[#2a1a2e] to-midnight-2",
+};
+
 /** Current membership: level, categories, allowance, expiry, plus renew / upgrade options. */
 export function MembershipCard({ membership }: { membership: MembershipSummary | null }) {
   const plans = useQuery(api.plans.listActive, {});
 
   if (!membership) {
     return (
-      <Card className="relative overflow-hidden">
+      <Card className="hairline-gold relative overflow-hidden">
         <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-rose/20 blur-3xl" />
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="font-display text-2xl">No active membership</h2>
-            <p className="mt-1 text-sm text-muted">Become a member to see full photos and unlock the contact details of people you&apos;d like to meet.</p>
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-4">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold ring-1 ring-gold/30"><Gem className="size-5" /></span>
+            <div>
+              <h2 className="font-display text-2xl">No active membership</h2>
+              <p className="mt-1 text-sm leading-relaxed text-muted">Become a member to see full photos and unlock the contact details of people you&apos;d like to meet.</p>
+            </div>
           </div>
-          <Button asChild><Link href="/plans"><Gem /> View memberships</Link></Button>
+          <Button asChild className="shrink-0"><Link href="/plans"><Gem /> View memberships</Link></Button>
         </div>
       </Card>
     );
@@ -49,29 +59,31 @@ export function MembershipCard({ membership }: { membership: MembershipSummary |
   const upgrades = (plans ?? []).filter((p) => p.tier && m.tier && tierRank(p.tier) > tierRank(m.tier));
 
   return (
-    <Card className="relative overflow-hidden">
+    <Card className="hairline-gold relative overflow-hidden">
+      <div className={cn("pointer-events-none absolute inset-0 bg-gradient-to-br", PASS[m.tier ?? "VIP"])} aria-hidden />
       <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-rose/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-20 left-10 size-48 rounded-full bg-gold/10 blur-3xl" />
       <div className="relative">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs uppercase tracking-widest text-gold">Current membership</p>
-            <div className="mt-1 flex items-center gap-2">
-              <h2 className="font-display text-3xl">{m.planName}</h2>
+            <p className="eyebrow">Current membership</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2.5">
+              <h2 className="font-display text-3xl sm:text-4xl">{m.planName}</h2>
               <TierBadge tier={m.tier} size="md" />
             </div>
-            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+            <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
               <CalendarClock className="size-4" /> Expires {formatDate(m.currentPeriodEnd)} · {daysLeft} day{daysLeft === 1 ? "" : "s"} left
             </p>
           </div>
-          <div className="text-left sm:text-right">
-            <div className="font-display text-4xl">{m.remainingCredits}<span className="text-lg text-muted"> / {m.totalCredits}</span></div>
-            <p className="text-sm text-muted">contact unlocks left</p>
+          <div className="rounded-2xl bg-midnight/50 px-5 py-3 text-left ring-1 ring-gold/20 sm:text-right">
+            <div className="font-display text-4xl"><span className="text-gradient-gold">{m.remainingCredits}</span><span className="text-lg text-muted"> / {m.totalCredits}</span></div>
+            <p className="text-xs text-muted">contact unlocks left</p>
           </div>
         </div>
 
-        <div className="mt-5">
-          <div className="h-2.5 overflow-hidden rounded-full bg-ivory/8" role="progressbar" aria-valuenow={m.usedCredits} aria-valuemin={0} aria-valuemax={m.totalCredits} aria-label="Contact unlocks used">
-            <div className="h-full rounded-full bg-gradient-to-r from-rose to-gold" style={{ width: `${pct}%` }} />
+        <div className="mt-6">
+          <div className="h-2 overflow-hidden rounded-full bg-ivory/8" role="progressbar" aria-valuenow={m.usedCredits} aria-valuemin={0} aria-valuemax={m.totalCredits} aria-label="Contact unlocks used">
+            <div className="h-full rounded-full bg-gradient-to-r from-rose via-gold to-gold-soft" style={{ width: `${pct}%` }} />
           </div>
           <div className="mt-2 flex justify-between text-xs text-muted">
             <span>{m.usedCredits} used</span>
@@ -80,8 +92,8 @@ export function MembershipCard({ membership }: { membership: MembershipSummary |
           </div>
         </div>
 
-        <div className="mt-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Profile categories</p>
+        <div className="mt-6">
+          <p className="eyebrow">Profile categories</p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {MEMBERSHIP_TIERS.map((c) => (
               <li
@@ -94,7 +106,7 @@ export function MembershipCard({ membership }: { membership: MembershipSummary |
           </ul>
         </div>
 
-        <div className="mt-6 flex flex-wrap gap-2">
+        <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-5">
           {same && (
             <Button asChild size="sm" variant="secondary">
               <Link href={`/checkout?plan=${encodeURIComponent(same.code)}`}><RefreshCcw /> Renew {same.name}</Link>

@@ -3,7 +3,9 @@
 import { Gem, Heart, Settings, Unlock, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
+import { TierBadge } from "@/components/profile/tier-badge";
+import { useViewer } from "@/hooks/use-viewer";
+import { cn, initials } from "@/lib/utils";
 
 const LINKS = [
   { href: "/dashboard", label: "Overview", icon: User },
@@ -15,24 +17,52 @@ const LINKS = [
 
 export function DashboardNav() {
   const pathname = usePathname();
+  const { viewer } = useViewer();
+  const name = viewer?.name ?? viewer?.email ?? "";
   return (
-    <nav aria-label="Account" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:gap-1 lg:px-0">
-      {LINKS.map(({ href, label, icon: Icon }) => {
-        const active = pathname === href;
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex shrink-0 items-center gap-2.5 rounded-full px-4 py-2 text-sm ring-1 transition lg:rounded-xl lg:ring-0",
-              active ? "bg-ivory/10 text-ivory ring-ivory/20" : "text-muted ring-line hover:text-ivory lg:hover:bg-ivory/5",
+    <div className="lg:sticky lg:top-28 lg:self-start">
+      {/* Member card (desktop sidebar only). */}
+      {viewer && (
+        <div className="surface relative mb-4 hidden overflow-hidden p-5 lg:block">
+          <div className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full bg-rose/20 blur-2xl" aria-hidden />
+          <span className="relative grid size-12 place-items-center rounded-full bg-gradient-to-br from-rose to-plum-2 text-base font-semibold ring-2 ring-gold/40">
+            {initials(name) || <User className="size-5" />}
+          </span>
+          <p className="relative mt-3 truncate font-display text-lg">{viewer.name ?? "Member"}</p>
+          {viewer.email && <p className="relative truncate text-xs text-muted">{viewer.email}</p>}
+          <div className="relative mt-3">
+            {viewer.subscription ? (
+              <TierBadge tier={viewer.subscription.tier} size="md" />
+            ) : (
+              <span className="rounded-full bg-ivory/[0.05] px-2.5 py-1 text-xs text-muted ring-1 ring-line">No active membership</span>
             )}
-          >
-            <Icon className="size-4" /> {label}
-          </Link>
-        );
-      })}
-    </nav>
+          </div>
+        </div>
+      )}
+      <nav
+        aria-label="Account"
+        className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:surface lg:mx-0 lg:flex-col lg:gap-0.5 lg:p-2"
+      >
+        {LINKS.map(({ href, label, icon: Icon }) => {
+          const active = pathname === href;
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative flex shrink-0 items-center gap-2.5 rounded-full px-4 py-2 text-sm ring-1 transition lg:rounded-xl lg:px-3.5 lg:py-2.5 lg:ring-0",
+                active
+                  ? "bg-gold/10 text-ivory ring-gold/40 lg:bg-ivory/[0.07]"
+                  : "text-muted ring-line hover:text-ivory lg:hover:bg-ivory/[0.04]",
+              )}
+            >
+              {active && <span className="absolute inset-y-2 left-0 hidden w-0.5 rounded-full bg-gradient-to-b from-gold-soft to-gold lg:block" aria-hidden />}
+              <Icon className={cn("size-4", active && "text-gold")} /> {label}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }
