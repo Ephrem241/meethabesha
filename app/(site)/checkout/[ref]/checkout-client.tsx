@@ -17,6 +17,7 @@ import { describeAccess } from "@/convex/lib/tiers";
 import { errorMessage } from "@/lib/errors";
 import { ACCEPTED_IMAGES, MAX_IMAGE_BYTES, uploadImages } from "@/lib/upload";
 import { formatDateTime, formatMoney } from "@/lib/utils";
+import { CheckoutSteps } from "../checkout-steps";
 
 /**
  * Manual payment page: show our accounts, collect the receipt and transaction
@@ -33,6 +34,7 @@ export function ManualCheckout() {
   if (payment.status === "success") {
     return (
       <Shell
+        step={3}
         icon={<motion.div initial={{ scale: 0.5 }} animate={{ scale: 1 }} transition={{ type: "spring" }}><CheckCircle2 className="size-14 text-success" /></motion.div>}
         title={`Welcome to ${payment.planName}`}
         body={`Your payment of ${formatMoney(payment.amount, payment.currency)} was confirmed. Your membership opens ${describeAccess(payment.tier)} profiles, and ${payment.credits} contact unlocks are ready to use.`}
@@ -46,11 +48,12 @@ export function ManualCheckout() {
   if (payment.status === "pending" && payment.proofSubmitted) {
     return (
       <Shell
+        step={2}
         icon={<Clock className="size-12 text-warning" />}
         title="Waiting for confirmation"
         body="We received your receipt. Our team will check it and activate your plan. This page updates by itself, so you can leave and come back any time."
       >
-        <div className="w-full space-y-2 rounded-xl bg-midnight/40 p-4 text-left text-sm ring-1 ring-line">
+        <div className="w-full space-y-2 rounded-2xl bg-midnight/50 p-4 text-left text-sm ring-1 ring-line">
           <Row k="Plan" v={payment.planName} />
           <Row k="Amount" v={formatMoney(payment.amount, payment.currency)} />
           <Row k="Payment code" v={payment.reference} mono />
@@ -130,8 +133,9 @@ function PayAndUpload({ payment }: { payment: Payment }) {
 
   return (
     <div className="mx-auto max-w-xl space-y-5 px-4 py-10 sm:py-14">
+      <CheckoutSteps current={1} className="mb-8" />
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">{payment.planName} plan</p>
+        <p className="eyebrow">{payment.planName} plan</p>
         <h1 className="mt-2 font-display text-3xl sm:text-4xl">Complete your payment</h1>
       </div>
 
@@ -145,12 +149,12 @@ function PayAndUpload({ payment }: { payment: Payment }) {
 
         <div className="mt-5 space-y-3">
           {accounts === undefined ? (
-            <div className="h-24 animate-pulse rounded-xl bg-ivory/[0.06]" />
+            <div className="shimmer h-24 rounded-2xl" />
           ) : accounts.length === 0 ? (
             <p className="text-sm text-error">No payment accounts are available right now. Please try again later.</p>
           ) : (
             accounts.map((a) => (
-              <div key={a._id} className="rounded-xl bg-midnight/40 p-4 ring-1 ring-line">
+              <div key={a._id} className="rounded-2xl bg-midnight/50 p-4 ring-1 ring-gold/15">
                 <div className="flex items-center gap-2 font-medium"><Landmark className="size-4 text-gold" /> {a.label}</div>
                 <div className="mt-1 text-sm text-muted">{a.accountName}</div>
                 <div className="mt-2 flex items-center justify-between gap-3">
@@ -180,8 +184,8 @@ function PayAndUpload({ payment }: { payment: Payment }) {
             <Input id="pp-name" maxLength={80} value={payerName} onChange={(e) => setPayerName(e.target.value)} />
           </Field>
           <div>
-            <span className="mb-1.5 block text-sm font-medium text-ivory/90">Receipt screenshot</span>
-            <label htmlFor="pp-file" className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-ivory/20 p-5 text-center text-sm text-muted transition hover:border-gold/60">
+            <span className="mb-1.5 block text-[13px] font-medium tracking-wide text-ivory/85">Receipt screenshot</span>
+            <label htmlFor="pp-file" className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed border-ivory/20 bg-midnight/40 p-6 text-center text-sm text-muted transition hover:border-gold/60 hover:bg-gold/[0.04]">
               {preview ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={preview} alt="Receipt preview" className="max-h-64 rounded-lg object-contain" />
@@ -202,7 +206,7 @@ function PayAndUpload({ payment }: { payment: Payment }) {
 function StepTitle({ n, title }: { n: number; title: string }) {
   return (
     <h2 className="flex items-center gap-3 font-display text-xl">
-      <span className="grid size-7 place-items-center rounded-full bg-rose/15 text-sm text-rose ring-1 ring-rose/30">{n}</span>
+      <span className="grid size-8 place-items-center rounded-full bg-gold/15 font-sans text-sm font-semibold text-gold ring-1 ring-gold/35">{n}</span>
       {title}
     </h2>
   );
@@ -231,7 +235,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 
 function CopyBox({ label, value, copyValue, mono }: { label: string; value: string; copyValue?: string; mono?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl bg-midnight/40 p-3.5 ring-1 ring-line">
+    <div className="flex items-center justify-between gap-2 rounded-2xl bg-midnight/50 p-3.5 ring-1 ring-line">
       <div>
         <div className="text-xs text-muted">{label}</div>
         <div className={mono ? "mt-0.5 font-mono text-lg tracking-wide" : "mt-0.5 font-display text-2xl"}>{value}</div>
@@ -250,14 +254,16 @@ function Row({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
   );
 }
 
-function Shell({ icon, title, body, children }: { icon: React.ReactNode; title: string; body?: string; children?: React.ReactNode }) {
+function Shell({ icon, title, body, children, step }: { icon: React.ReactNode; title: string; body?: string; children?: React.ReactNode; step?: number }) {
   return (
-    <div className="mx-auto max-w-lg px-4 py-16">
-      <Card className="flex flex-col items-center p-8 text-center">
-        {icon}
-        <h1 className="mt-5 font-display text-3xl">{title}</h1>
-        {body && <p className="mt-3 text-muted">{body}</p>}
-        {children && <div className="mt-8 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">{children}</div>}
+    <div className="mx-auto max-w-lg px-4 py-12 sm:py-16">
+      {step !== undefined && <CheckoutSteps current={step} className="mb-8" />}
+      <Card className="hairline-gold relative flex flex-col items-center overflow-hidden p-8 text-center sm:p-10">
+        <div className="pointer-events-none absolute -top-20 left-1/2 size-56 -translate-x-1/2 rounded-full bg-rose/15 blur-3xl" aria-hidden />
+        <div className="relative">{icon}</div>
+        <h1 className="relative mt-5 font-display text-3xl">{title}</h1>
+        {body && <p className="relative mt-3 leading-relaxed text-muted">{body}</p>}
+        {children && <div className="relative mt-8 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">{children}</div>}
       </Card>
     </div>
   );

@@ -1,17 +1,19 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { Info, Landmark, Lock, RefreshCcw, ShieldCheck } from "lucide-react";
+import { Check, Info, Landmark, Lock, RefreshCcw, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { PlanCard } from "@/components/profile/plan-card";
+import { TierBadge } from "@/components/profile/tier-badge";
 import { Button } from "@/components/ui/button";
-import { PageHeader, Skeleton } from "@/components/ui/misc";
+import { Skeleton } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
-import { describeAccess } from "@/convex/lib/tiers";
+import { describeAccess, MEMBERSHIP_TIERS, TIER_LABEL } from "@/convex/lib/tiers";
 import { useViewer } from "@/hooks/use-viewer";
 import { planActionLabel } from "@/lib/membership";
-import { formatDate } from "@/lib/utils";
+import type { PublicPlan } from "@/lib/types";
+import { cn, formatDate, formatMoney, intervalLabel } from "@/lib/utils";
 
 export function PlansClient() {
   const plans = useQuery(api.plans.listActive, {});
@@ -31,13 +33,23 @@ export function PlansClient() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-14">
-      <PageHeader
-        eyebrow="Membership"
-        title="Choose your membership"
-        description="Each membership opens its own profiles and every level below it. Unlocks are counted per unique profile — reopening someone you've unlocked is always free."
-        className="text-center sm:block [&>div]:mx-auto"
-      />
+    <div className="relative overflow-hidden">
+    <div className="pointer-events-none absolute inset-x-0 top-0 h-[28rem] bg-[radial-gradient(ellipse_55%_80%_at_50%_0%,rgba(200,45,105,0.2),transparent_70%)]" aria-hidden />
+    <div className="pointer-events-none absolute -left-40 top-[30rem] size-96 rounded-full bg-gold/[0.06] blur-3xl" aria-hidden />
+    <div className="relative mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-14">
+      <div className="mx-auto mb-10 max-w-2xl text-center sm:mb-14">
+        <p className="eyebrow flex items-center justify-center gap-3">
+          <span className="h-px w-8 bg-gradient-to-l from-gold to-transparent" aria-hidden />
+          Membership
+          <span className="h-px w-8 bg-gradient-to-r from-gold to-transparent" aria-hidden />
+        </p>
+        <h1 className="mt-3 font-display text-4xl leading-tight sm:text-[3.2rem]">
+          Choose your <span className="text-gradient-gold italic">membership</span>
+        </h1>
+        <p className="mt-4 leading-relaxed text-muted">
+          Each membership opens its own profiles and every level below it. Unlocks are counted per unique profile — reopening someone you&apos;ve unlocked is always free.
+        </p>
+      </div>
 
       {premiumRedirect && (
         <div className="mx-auto mb-8 flex max-w-2xl items-start gap-3 rounded-2xl bg-rose/10 p-4 text-sm ring-1 ring-rose/30">
@@ -62,7 +74,7 @@ export function PlansClient() {
       )}
 
       {current && (
-        <div className="mx-auto mb-10 flex max-w-2xl flex-col items-center justify-between gap-2 rounded-2xl bg-gold/10 p-4 text-sm ring-1 ring-gold/25 sm:flex-row">
+        <div className="mx-auto mb-12 flex max-w-2xl flex-col items-center justify-between gap-2 rounded-2xl bg-gold/[0.08] p-4 text-sm ring-1 ring-gold/30 sm:flex-row">
           <span>
             You&apos;re on <strong>{current.planName}</strong> ({describeAccess(current.tier)}) · {current.remainingCredits} of {current.totalCredits} unlocks left
           </span>
@@ -71,15 +83,15 @@ export function PlansClient() {
       )}
 
       {plans === undefined ? (
-        <div className="grid gap-6 md:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[30rem] rounded-[1.5rem]" />)}</div>
+        <div className="grid gap-6 md:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[30rem] rounded-[1.75rem]" />)}</div>
       ) : plans.length === 0 ? (
         <p className="text-center text-muted">No memberships are available right now. Please check back soon.</p>
       ) : (
-        <div className="grid gap-8 pt-3 md:grid-cols-3 md:gap-5">
+        <div className="grid gap-9 pt-3 md:grid-cols-3 md:gap-5">
           {plans.map((p) => {
             const isCurrent = !!current && current.tier === p.tier;
             return (
-              <div key={p._id} className={highlighted === p.code ? "rounded-[1.6rem] ring-2 ring-gold/60 ring-offset-4 ring-offset-midnight" : ""}>
+              <div key={p._id} className={highlighted === p.code ? "rounded-[1.85rem] ring-2 ring-gold/60 ring-offset-4 ring-offset-midnight" : ""}>
                 <PlanCard
                   plan={p}
                   isCurrent={isCurrent}
@@ -101,6 +113,8 @@ export function PlansClient() {
         </div>
       )}
 
+      {plans && plans.length > 1 && <ComparisonTable plans={plans} />}
+
       <div className="mx-auto mt-14 grid max-w-4xl gap-4 sm:grid-cols-3">
         {[
           { icon: Landmark, t: "Pay by bank or Telebirr", d: "Transfer to one of our accounts from your own bank or wallet app, then upload the receipt." },
@@ -113,12 +127,63 @@ export function PlansClient() {
               : "Renewing early adds a full period to your current end date. Each new period comes with a fresh set of unlocks.",
           },
         ].map((x) => (
-          <div key={x.t} className="rounded-2xl p-5 ring-1 ring-line">
-            <x.icon className="size-5 text-gold" />
-            <div className="mt-3 font-medium">{x.t}</div>
-            <p className="mt-1 text-sm text-muted">{x.d}</p>
+          <div key={x.t} className="rounded-2xl bg-ivory/[0.02] p-5 ring-1 ring-line transition hover:ring-gold/25">
+            <span className="grid size-10 place-items-center rounded-xl bg-gold/10 text-gold ring-1 ring-gold/25"><x.icon className="size-5" /></span>
+            <div className="mt-4 font-medium">{x.t}</div>
+            <p className="mt-1 text-sm leading-relaxed text-muted">{x.d}</p>
           </div>
         ))}
+      </div>
+    </div>
+    </div>
+  );
+}
+
+/** Side-by-side summary of the active plans (tablet and up). Uses only the plans' own data. */
+function ComparisonTable({ plans }: { plans: PublicPlan[] }) {
+  const rows: { label: string; cell: (p: PublicPlan) => React.ReactNode }[] = [
+    { label: "Price", cell: (p) => <span className="font-display text-lg">{formatMoney(p.price, p.currency)}</span> },
+    { label: "Duration", cell: (p) => `1 ${intervalLabel(p.billingInterval)}` },
+    { label: "Contact unlocks", cell: (p) => <span className="text-gradient-gold font-display text-xl">{p.contactAllowance}</span> },
+    ...MEMBERSHIP_TIERS.map((c) => ({
+      label: `${TIER_LABEL[c]} profiles`,
+      cell: (p: PublicPlan) =>
+        p.accessibleCategories.includes(c) ? (
+          <Check className="mx-auto size-5 text-success" aria-label="Included" />
+        ) : (
+          <Lock className="mx-auto size-4 text-muted/50" aria-label="Not included" />
+        ),
+    })),
+  ];
+  return (
+    <div className="mt-16 hidden md:block">
+      <h2 className="text-center font-display text-3xl">Compare memberships</h2>
+      <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[1.5rem] ring-1 ring-line">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-plum-2/70">
+              <th scope="col" className="px-5 py-4 text-left font-medium text-muted"><span className="sr-only">Feature</span></th>
+              {plans.map((p) => (
+                <th key={p._id} scope="col" className={cn("px-5 py-4 text-center", p.isPopular && "bg-rose/10")}>
+                  <div className="flex flex-col items-center gap-1.5">
+                    <span className="font-display text-lg">{p.name}</span>
+                    {p.tier && p.name !== TIER_LABEL[p.tier] && <TierBadge tier={p.tier} />}
+                  </div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((r) => (
+              <tr key={r.label} className="bg-plum/40 transition hover:bg-plum/70">
+                <th scope="row" className="px-5 py-3.5 text-left font-normal text-ivory/75">{r.label}</th>
+                {plans.map((p) => (
+                  <td key={p._id} className={cn("px-5 py-3.5 text-center text-ivory/90", p.isPopular && "bg-rose/[0.06]")}>{r.cell(p)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

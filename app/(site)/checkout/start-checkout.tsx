@@ -15,6 +15,7 @@ import { useViewer } from "@/hooks/use-viewer";
 import { errorMessage } from "@/lib/errors";
 import { planActionLabel } from "@/lib/membership";
 import { formatDate, formatMoney, intervalLabel } from "@/lib/utils";
+import { CheckoutSteps } from "./checkout-steps";
 
 /**
  * /checkout?plan=<code>: confirm the membership, then create a pending manual
@@ -65,14 +66,15 @@ export function StartCheckout() {
       <Link href="/plans" className="mb-6 inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm text-muted hover:bg-ivory/6 hover:text-ivory">
         <ArrowLeft className="size-4" /> All memberships
       </Link>
+      <CheckoutSteps current={0} className="mx-auto mb-10 max-w-xl" />
       <div className="grid gap-8 md:grid-cols-[1fr_1.1fr] md:items-start">
-        <PlanCard plan={plan} isCurrent={change === 0} />
+        <div className="pt-3"><PlanCard plan={plan} isCurrent={change === 0} /></div>
         <div className="space-y-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold">Checkout</p>
+            <p className="eyebrow">Checkout</p>
             <h1 className="mt-2 font-display text-3xl sm:text-4xl">{planActionLabel(plan.name, plan.tier, current?.tier)}</h1>
           </div>
-          <div className="space-y-2 rounded-2xl bg-midnight/40 p-4 text-sm ring-1 ring-line">
+          <div className="space-y-2.5 rounded-2xl bg-midnight/50 p-5 text-sm ring-1 ring-gold/15">
             <Row k="Membership" v={plan.name} />
             <Row k="Profiles included" v={describeAccess(plan.tier)} />
             <Row k="Contact unlocks" v={String(plan.contactAllowance)} />
