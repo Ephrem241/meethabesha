@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const base =
-  "w-full rounded-xl bg-midnight/60 px-3.5 text-base text-ivory sm:text-[15px] placeholder:text-muted/70 ring-1 ring-inset ring-line transition focus:outline-none focus:ring-2 focus:ring-gold/70 disabled:opacity-60 aria-[invalid=true]:ring-error/70";
+  "w-full rounded-xl bg-midnight/70 px-3.5 text-base text-ivory sm:text-[15px] placeholder:text-muted/60 ring-1 ring-inset ring-ivory/10 transition hover:ring-ivory/20 focus:bg-midnight focus:outline-none focus:ring-2 focus:ring-gold/60 disabled:opacity-60 aria-[invalid=true]:ring-error/70";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => <input ref={ref} className={cn(base, "h-11", className)} {...props} />,
@@ -32,7 +32,7 @@ export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttrib
 Select.displayName = "Select";
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("mb-1.5 block text-sm font-medium text-ivory/90", className)} {...props} />;
+  return <label className={cn("mb-1.5 block text-[13px] font-medium tracking-wide text-ivory/85", className)} {...props} />;
 }
 
 export function Field({

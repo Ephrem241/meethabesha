@@ -27,7 +27,7 @@ export function Providers({ children }: { children: ReactNode }) {
         <Toaster
           theme="dark"
           position="top-center"
-          toastOptions={{ style: { background: "#2e1f38", border: "1px solid rgba(255,248,247,0.1)", color: "#fff8f7" } }}
+          toastOptions={{ style: { background: "#1b1421", border: "1px solid rgba(232,183,106,0.22)", color: "#fff8f7", borderRadius: "1rem" } }}
         />
       </MotionConfig>
     </ConvexAuthProvider>

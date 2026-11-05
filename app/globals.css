@@ -1,26 +1,70 @@
 @import "tailwindcss";
 
 @theme {
-  --color-midnight: #17121d;
-  --color-midnight-2: #1d1624;
-  --color-plum: #24172c;
-  --color-plum-2: #2e1f38;
+  /* Near-black with a plum undertone; rose and gold stay the brand accents. */
+  --color-midnight: #0d0a11;
+  --color-midnight-2: #131017;
+  --color-plum: #1b1421;
+  --color-plum-2: #261b2e;
   --color-rose: #c82d69;
   --color-rose-hover: #e33d7b;
   --color-gold: #e8b76a;
+  --color-gold-soft: #f6d8a6;
   --color-ivory: #fff8f7;
-  --color-muted: #a9a0ae;
+  --color-muted: #a59cab;
   --color-success: #20b982;
   --color-warning: #f2ad4e;
   --color-error: #e05268;
-  --color-line: rgb(255 248 247 / 0.09);
+  --color-line: rgb(255 248 247 / 0.08);
 
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
 
   --radius-card: 1.25rem;
-  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 18px 40px -24px rgb(0 0 0 / 0.7);
-  --shadow-glow: 0 10px 30px -12px rgb(200 45 105 / 0.55);
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 18px 40px -24px rgb(0 0 0 / 0.8);
+  --shadow-glow: 0 10px 30px -12px rgb(200 45 105 / 0.6);
+  --shadow-lift: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 30px 60px -30px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(232 183 106 / 0.18);
+
+  --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-in: fade-in 0.4s ease-out both;
+  --animate-sheet-up: sheet-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }
 
 @layer base {
@@ -54,11 +98,54 @@
   letter-spacing: -0.015em;
 }
 
+/* Small gold uppercase label above headings. */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
 @utility surface {
-  background: linear-gradient(180deg, rgb(46 31 56 / 0.72), rgb(36 23 44 / 0.72));
+  background: linear-gradient(180deg, rgb(38 27 46 / 0.7), rgb(27 20 33 / 0.7));
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
+}
+
+/* Translucent bar for sticky headers, toolbars and the phone navigation. */
+@utility glass {
+  background: rgb(13 10 17 / 0.72);
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
+  backdrop-filter: saturate(160%) blur(18px);
+}
+
+/* Thin gold gradient border for premium panels (works with any border radius). */
+@utility hairline-gold {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, rgb(246 216 166 / 0.7), rgb(232 183 106 / 0.15) 40%, rgb(200 45 105 / 0.35));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+/* Loading placeholder with a soft moving sheen. */
+@utility shimmer {
+  background-color: rgb(255 248 247 / 0.05);
+  background-image: linear-gradient(100deg, transparent 30%, rgb(255 248 247 / 0.06) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
 }
 
 @utility text-gradient-gold {
