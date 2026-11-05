@@ -12,12 +12,17 @@ export const FAQ_ITEMS = [
 
 export function Faq() {
   return (
-    <div className="divide-y divide-line overflow-hidden rounded-[1.5rem] bg-plum/60 ring-1 ring-line">
+    <div className="space-y-3">
       {FAQ_ITEMS.map((f) => (
-        <details key={f.q} className="group px-5 sm:px-6">
+        <details
+          key={f.q}
+          className="group rounded-2xl bg-plum/60 px-5 ring-1 ring-line transition open:bg-plum open:ring-gold/30 hover:ring-ivory/15 sm:px-6"
+        >
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left font-medium [&::-webkit-details-marker]:hidden">
             {f.q}
-            <ChevronDown className="size-5 shrink-0 text-muted transition group-open:rotate-180" />
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ivory/[0.05] ring-1 ring-line transition group-open:rotate-180 group-open:bg-gold/15 group-open:ring-gold/30">
+              <ChevronDown className="size-4 text-muted group-open:text-gold" />
+            </span>
           </summary>
           <p className="-mt-1 pb-5 text-sm leading-relaxed text-muted">{f.a}</p>
         </details>

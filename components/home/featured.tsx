@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { ArrowRight, Users } from "lucide-react";
+import { ArrowRight, EyeOff, Users } from "lucide-react";
 import Link from "next/link";
 import { ProfileCard, ProfileCardSkeleton } from "@/components/profile/profile-card";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,10 @@ export function FeaturedProfiles() {
           <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} priority={i < 2} originalUrl={originals[p._id]?.[0]} />
         ))}
       </div>
-      <p className="mt-4 text-center text-xs text-muted">Faces are blurred in free previews. Members see full photos of every profile their membership includes.</p>
+      <p className="mx-auto mt-6 flex max-w-xl items-center justify-center gap-2 text-center text-xs text-muted">
+        <EyeOff className="size-3.5 shrink-0 text-gold" />
+        Faces are blurred in free previews. Members see full photos of every profile their membership includes.
+      </p>
       <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
         <Button asChild size="lg">
           <Link href="/plans">See memberships <ArrowRight /></Link>
