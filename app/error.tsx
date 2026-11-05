@@ -15,7 +15,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         <h1 className="mt-6 font-display text-3xl">Something went wrong</h1>
         <p className="mt-3 text-muted">Please try again. If the problem continues, contact support.</p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          <button onClick={reset} className="inline-flex h-11 items-center justify-center rounded-full bg-rose px-6 text-sm font-medium">
+          <button onClick={reset} className="inline-flex h-11 items-center justify-center rounded-full bg-gradient-to-b from-rose-hover to-rose px-6 text-sm font-medium shadow-glow ring-1 ring-white/10">
             Try again
           </button>
           <Link href="/" className="inline-flex h-11 items-center justify-center rounded-full bg-ivory/8 px-6 text-sm font-medium ring-1 ring-inset ring-line">

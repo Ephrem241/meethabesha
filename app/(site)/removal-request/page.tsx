@@ -18,11 +18,20 @@ export default function RemovalRequestPage() {
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-16">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">Your information</p>
-      <h1 className="mt-3 font-display text-4xl">Correct or remove a profile</h1>
-      <p className="mt-3 text-muted">If you&apos;re featured on a profile, you can ask us to correct it, remove it, or withdraw your consent. You don&apos;t need an account. We review every request and treat consent withdrawals as a priority.</p>
-      <Card className="mt-8">
+    <div className="relative">
+    <div className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_60%_100%_at_50%_0%,rgba(200,45,105,0.16),transparent_70%)]" aria-hidden />
+    <div className="relative mx-auto max-w-2xl px-4 py-12 sm:px-6 sm:py-20">
+      <div className="text-center">
+        <p className="eyebrow flex items-center justify-center gap-3">
+          <span className="h-px w-8 bg-gradient-to-l from-gold to-transparent" aria-hidden />
+          Your information
+          <span className="h-px w-8 bg-gradient-to-r from-gold to-transparent" aria-hidden />
+        </p>
+        <h1 className="mt-4 font-display text-4xl leading-tight sm:text-5xl">Correct or remove a profile</h1>
+        <p className="mt-4 leading-relaxed text-muted">If you&apos;re featured on a profile, you can ask us to correct it, remove it, or withdraw your consent. You don&apos;t need an account. We review every request and treat consent withdrawals as a priority.</p>
+      </div>
+      <Card className="relative mt-10">
+        <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-gold/50 to-transparent" aria-hidden />
         {done ? (
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 className="size-12 text-success" />
@@ -64,6 +73,7 @@ export default function RemovalRequestPage() {
           </form>
         )}
       </Card>
+    </div>
     </div>
   );
 }

@@ -12,8 +12,9 @@ export default function SiteError({ error, reset }: { error: Error & { digest?: 
     console.error(error);
   }, [error]);
   return (
-    <div className="grid min-h-[60dvh] place-items-center px-4 py-16 text-center">
-      <div className="max-w-md">
+    <div className="relative grid min-h-[60dvh] place-items-center overflow-hidden px-4 py-16 text-center">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_50%_45%_at_50%_30%,rgba(200,45,105,0.15),transparent_70%)]" aria-hidden />
+      <div className="relative max-w-md">
         <LogoMark className="mx-auto size-12" />
         <h1 className="mt-6 font-display text-3xl sm:text-4xl">Something went wrong</h1>
         <p className="mt-3 text-muted">
