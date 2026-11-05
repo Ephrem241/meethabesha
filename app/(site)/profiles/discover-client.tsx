@@ -1,7 +1,7 @@
 "use client";
 
 import { usePaginatedQuery, useQuery } from "convex/react";
-import { BadgeCheck, LayoutGrid, Layers, Lock, Search, SlidersHorizontal, X } from "lucide-react";
+import { BadgeCheck, Gem, LayoutGrid, Layers, Lock, Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -121,16 +121,22 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
     (filters.city ? 1 : 0) + (filters.gender ? 1 : 0) + (filters.minAge || filters.maxAge ? 1 : 0) + (filters.verifiedOnly ? 1 : 0) +
     (canAdvanced ? filters.interests.length + filters.datingIntentions.length + filters.languages.length : 0);
 
+  // Four columns on large screens when there's no filter sidebar (free samples view).
+  const gridClass = cn("grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5", !showControls && "lg:grid-cols-4");
+
   const filterPanel = (
     <FilterPanel filters={filters} setFilters={setFilters} options={options} canAdvanced={canAdvanced} />
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
+    <div className="relative">
+    <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_60%_100%_at_50%_0%,rgba(200,45,105,0.16),transparent_70%)]" aria-hidden />
+    <div className="relative mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-3xl sm:text-4xl">Discover</h1>
-          <p className="mt-1 text-sm text-muted">
+          <p className="eyebrow">Verified profiles</p>
+          <h1 className="mt-2 font-display text-4xl sm:text-5xl">Discover</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
             {viewer?.isStaff
               ? "Staff view: every published profile."
               : viewer?.subscription
@@ -138,14 +144,17 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
                 : "Verified, consent-first profiles. Full photos and contact details open with a membership."}
           </p>
         </div>
-        <div className="inline-flex self-start rounded-full bg-plum p-1 ring-1 ring-line sm:self-auto" role="tablist" aria-label="View mode">
+        <div className="inline-flex shrink-0 self-start rounded-full bg-plum/80 p-1 ring-1 ring-ivory/10 backdrop-blur sm:self-auto" role="tablist" aria-label="View mode">
           {([["grid", LayoutGrid, "Grid"], ["swipe", Layers, "Swipe"]] as const).map(([m, Icon, label]) => (
             <button
               key={m}
               role="tab"
               aria-selected={mode === m}
               onClick={() => setMode(m)}
-              className={cn("inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm transition", mode === m ? "bg-rose text-ivory" : "text-muted hover:text-ivory")}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition",
+                mode === m ? "bg-gradient-to-b from-rose-hover to-rose text-ivory shadow-glow" : "text-muted hover:text-ivory",
+              )}
             >
               <Icon className="size-4" /> {label}
             </button>
@@ -154,64 +163,74 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
       </div>
 
       {locked && (
-        <div className="mt-6 flex flex-col gap-4 rounded-[1.4rem] bg-gradient-to-br from-plum-2 via-plum to-midnight-2 p-5 ring-1 ring-line sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><Lock className="size-5" /></span>
+        <div className="hairline-gold relative mt-7 flex flex-col gap-4 overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-plum-2 via-plum to-midnight-2 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-gold/10 blur-3xl" aria-hidden />
+          <div className="relative flex gap-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold ring-1 ring-gold/30"><Lock className="size-5" /></span>
             <div>
-              <p className="font-medium">You&apos;re viewing free sample profiles</p>
-              <p className="mt-0.5 text-sm text-muted">
+              <p className="font-display text-lg">You&apos;re viewing free sample profiles</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted">
                 Faces are blurred in previews. Become a member to see full photos and browse{" "}
                 {totalCount ? `up to ${totalCount} profiles` : "every profile"}: VIP opens VIP profiles, VVIP adds VVIP, and Super VVIP opens them all.
               </p>
             </div>
           </div>
-          <Button asChild className="shrink-0"><Link href="/plans">View plans</Link></Button>
+          <Button asChild className="relative shrink-0"><Link href="/plans"><Gem /> View plans</Link></Button>
         </div>
       )}
 
+      {/* Search + city chips: sticky under the header on phones and tablets. */}
       {showControls && (
-      <div className="mt-6 flex gap-2">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, interest or area" className="pl-10" aria-label="Search profiles" />
-          {search && (
-            <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted" aria-label="Clear search"><X className="size-4" /></button>
+        <div className="relative z-30 -mx-4 mt-6 px-4 py-3 max-lg:glass max-lg:sticky max-lg:top-[calc(4rem+1px+env(safe-area-inset-top))] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 lg:py-0">
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-gold" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, interest or area" className="h-12 rounded-full pl-11 pr-10" aria-label="Search profiles" />
+              {search && (
+                <button onClick={() => setSearch("")} className="absolute right-3.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-ivory/10 text-muted hover:text-ivory" aria-label="Clear search"><X className="size-3.5" /></button>
+              )}
+            </div>
+            <Button variant="secondary" onClick={() => setSheetOpen(true)} className="h-12 lg:hidden" aria-label="Filters">
+              <SlidersHorizontal /> <span className="hidden sm:inline">Filters</span>
+              {activeCount > 0 && <span className="grid size-5 place-items-center rounded-full bg-rose text-[11px]">{activeCount}</span>}
+            </Button>
+          </div>
+
+          {/* Quick city chips */}
+          {options && options.cities.length > 1 && (
+            <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:mt-4">
+              {["", ...options.cities].map((c) => (
+                <button
+                  key={c || "all"}
+                  onClick={() => setFilters((f) => ({ ...f, city: c }))}
+                  className={cn(
+                    "shrink-0 rounded-full px-4 py-1.5 text-sm ring-1 transition",
+                    filters.city === c ? "bg-gradient-to-b from-gold-soft to-gold font-medium text-midnight ring-gold" : "bg-ivory/[0.03] text-ivory/75 ring-ivory/10 hover:text-ivory hover:ring-gold/40",
+                  )}
+                >
+                  {c || "All cities"}
+                </button>
+              ))}
+            </div>
           )}
         </div>
-        <Button variant="secondary" onClick={() => setSheetOpen(true)} className="lg:hidden" aria-label="Filters">
-          <SlidersHorizontal /> <span className="hidden sm:inline">Filters</span>
-          {activeCount > 0 && <span className="grid size-5 place-items-center rounded-full bg-rose text-[11px]">{activeCount}</span>}
-        </Button>
-      </div>
       )}
 
-      {/* Quick city chips */}
-      {showControls && options && options.cities.length > 1 && (
-        <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          {["", ...options.cities].map((c) => (
-            <button
-              key={c || "all"}
-              onClick={() => setFilters((f) => ({ ...f, city: c }))}
-              className={cn("shrink-0 rounded-full px-3.5 py-1.5 text-sm ring-1 transition", filters.city === c ? "bg-ivory text-midnight ring-ivory" : "text-ivory/80 ring-line hover:ring-ivory/30")}
-            >
-              {c || "All cities"}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className={cn("mt-6 grid gap-8", showControls && "lg:grid-cols-[260px_1fr]")}>
+      <div className={cn("mt-6 grid gap-8", showControls && "lg:grid-cols-[270px_1fr]")}>
         {showControls && (
           <aside className="hidden lg:block">
-            <div className="surface sticky top-24 p-5">{filterPanel}</div>
+            <div className="surface sticky top-28 p-5">
+              <p className="eyebrow mb-4 flex items-center gap-2"><SlidersHorizontal className="size-3.5" /> Refine</p>
+              {filterPanel}
+            </div>
           </aside>
         )}
         <section aria-live="polite">
           {status === "LoadingFirstPage" ? (
             mode === "grid" ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">{Array.from({ length: 6 }).map((_, i) => <ProfileCardSkeleton key={i} />)}</div>
+              <div className={gridClass}>{Array.from({ length: 6 }).map((_, i) => <ProfileCardSkeleton key={i} />)}</div>
             ) : (
-              <div className="mx-auto aspect-[3/4.2] max-w-sm animate-pulse rounded-[1.75rem] bg-ivory/[0.06]" />
+              <div className="shimmer mx-auto aspect-[3/4.2] max-w-sm rounded-[1.75rem]" />
             )
           ) : results.length === 0 && status === "Exhausted" && locked ? (
             <EmptyState
@@ -229,7 +248,7 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
             />
           ) : mode === "grid" ? (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
+              <div className={gridClass}>
                 {results.map((p, i) => (
                   <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} priority={i < 4} originalUrl={originals[p._id]?.[0]} />
                 ))}
@@ -237,13 +256,17 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
               </div>
               <div ref={sentinel} className="h-10" />
               {status === "Exhausted" && results.length > 0 && (
-                locked ? (
-                  <p className="py-6 text-center text-sm text-muted">
-                    That&apos;s all the free samples. <Link href="/plans" className="text-gold hover:underline">Choose a plan</Link> to see more.
-                  </p>
-                ) : (
-                  <p className="py-6 text-center text-sm text-muted">You&apos;ve reached the end.</p>
-                )
+                <div className="flex items-center gap-4 py-6">
+                  <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gold/30" aria-hidden />
+                  {locked ? (
+                    <p className="text-center text-sm text-muted">
+                      That&apos;s all the free samples. <Link href="/plans" className="text-gold hover:underline">Choose a plan</Link> to see more.
+                    </p>
+                  ) : (
+                    <p className="text-center text-sm text-muted">You&apos;ve reached the end.</p>
+                  )}
+                  <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gold/30" aria-hidden />
+                </div>
               )}
             </>
           ) : (
@@ -261,6 +284,7 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
           </div>
         </DialogContent>
       </Dialog>
+    </div>
     </div>
   );
 }
