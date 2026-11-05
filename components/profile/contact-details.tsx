@@ -23,7 +23,7 @@ export function ContactDetails({ contact, name }: { contact: Contact; name: stri
   return (
     <div className="space-y-3">
       {contact.phone && (
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-midnight/50 p-3.5 ring-1 ring-line">
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-midnight/60 p-3.5 ring-1 ring-gold/20">
           <div className="min-w-0">
             <div className="text-xs text-muted">Phone</div>
             <a href={`tel:${contact.phone.replace(/\s/g, "")}`} className="block truncate font-medium tracking-wide">{contact.phone}</a>
@@ -35,12 +35,12 @@ export function ContactDetails({ contact, name }: { contact: Contact; name: stri
         </div>
       )}
       {contact.whatsapp && (
-        <Button asChild size="lg" className="w-full bg-[#1f9d55] shadow-none hover:bg-[#23b062]">
+        <Button asChild size="lg" className="w-full bg-none bg-[#1f9d55] shadow-none hover:bg-[#23b062] hover:brightness-100 hover:shadow-none">
           <a href={waLink(contact.whatsapp)} target="_blank" rel="noopener noreferrer"><MessageCircle /> Message on WhatsApp</a>
         </Button>
       )}
       {contact.alternativeContact && (
-        <div className="rounded-xl bg-midnight/50 p-3.5 text-sm ring-1 ring-line">
+        <div className="rounded-2xl bg-midnight/60 p-3.5 text-sm ring-1 ring-line">
           <div className="text-xs text-muted">Other contact</div>
           <div className="mt-0.5 break-words">{contact.alternativeContact}</div>
         </div>

@@ -29,7 +29,7 @@ export function UnlockPanel({ profileId, profileName, status }: { profileId: Id<
   const unlock = useMutation(api.unlocks.unlock);
   const pathname = usePathname();
 
-  if (status === undefined) return <Skeleton className="h-44 rounded-[1.4rem]" />;
+  if (status === undefined) return <Skeleton className="h-48 rounded-[1.5rem]" />;
   if (status === null) return null;
 
   const contact = revealed?.contact ?? (status.signedIn ? status.contact : null);
@@ -67,21 +67,22 @@ export function UnlockPanel({ profileId, profileName, status }: { profileId: Id<
 
   return (
     <>
-      <div className="overflow-hidden rounded-[1.4rem] bg-gradient-to-br from-plum-2 to-plum ring-1 ring-line">
+      <div className="hairline-gold relative overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-plum-2 via-plum to-midnight-2 shadow-[var(--shadow-card)]">
+        <div className="pointer-events-none absolute -right-14 -top-14 size-44 rounded-full bg-rose/15 blur-3xl" aria-hidden />
         {contact ? (
-          <div className="p-5 sm:p-6">
-            <div className="mb-4 flex items-center gap-2 text-sm text-success"><Unlock className="size-4" /> Contact unlocked{status.signedIn && status.unlockedAt ? ` · ${formatDate(status.unlockedAt)}` : ""}</div>
+          <div className="relative p-5 sm:p-6">
+            <div className="mb-4 flex items-center gap-2 text-sm font-medium text-success"><Unlock className="size-4" /> Contact unlocked{status.signedIn && status.unlockedAt ? ` · ${formatDate(status.unlockedAt)}` : ""}</div>
             <ContactDetails contact={contact} name={profileName} />
           </div>
         ) : !status.contactAvailable ? (
-          <div className="p-5 sm:p-6">
+          <div className="relative p-5 sm:p-6">
             <div className="flex items-center gap-2 font-medium"><Lock className="size-4 text-muted" /> Contact not available</div>
             <p className="mt-2 text-sm text-muted">{profileName} isn&apos;t sharing contact details right now. You can still save this profile to your favorites.</p>
           </div>
         ) : lockedUnlock ? (
-          <div className="p-5 sm:p-6">
+          <div className="relative p-5 sm:p-6">
             <div className="flex items-start gap-4">
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold"><Unlock className="size-5" /></span>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold ring-1 ring-gold/30"><Unlock className="size-5" /></span>
               <div>
                 <h2 className="font-semibold">You unlocked this contact{status.unlockedAt ? ` on ${formatDate(status.unlockedAt)}` : ""}</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
@@ -96,20 +97,20 @@ export function UnlockPanel({ profileId, profileName, status }: { profileId: Id<
             </Button>
           </div>
         ) : (
-          <div className="p-5 sm:p-6">
+          <div className="relative p-5 sm:p-6">
             <div className="flex items-start gap-4">
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold"><Lock className="size-5" /></span>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold ring-1 ring-gold/30"><Lock className="size-5" /></span>
               <div>
-                <h2 className="font-semibold">Contact details are private</h2>
+                <h2 className="font-display text-xl">Contact details are private</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
                   Unlocking needs a <span className="text-ivory">{TIER_LABEL[category]}</span> membership or higher and uses{" "}
                   <span className="text-ivory">one contact unlock</span>. Reopening a profile you&apos;ve unlocked never costs another.
                 </p>
               </div>
             </div>
-            <div className="mt-4 space-y-2 rounded-xl bg-midnight/40 p-3 ring-1 ring-line" aria-hidden>
-              <div className="flex items-center gap-3 text-sm text-muted"><Phone className="size-4" /> <span className="tracking-widest blur-[3px] select-none">+251 9•• ••• •••</span></div>
-              <div className="flex items-center gap-3 text-sm text-muted"><MessageCircle className="size-4" /> <span className="blur-[3px] select-none">WhatsApp •••••</span></div>
+            <div className="mt-5 divide-y divide-line rounded-2xl bg-midnight/50 ring-1 ring-line" aria-hidden>
+              <div className="flex items-center gap-3 px-4 py-3 text-sm text-muted"><Phone className="size-4 text-gold/70" /> <span className="tracking-widest blur-[3px] select-none">+251 9•• ••• •••</span><Lock className="ml-auto size-3.5" /></div>
+              <div className="flex items-center gap-3 px-4 py-3 text-sm text-muted"><MessageCircle className="size-4 text-gold/70" /> <span className="blur-[3px] select-none">WhatsApp •••••</span><Lock className="ml-auto size-3.5" /></div>
             </div>
             <Button size="lg" className="mt-5 w-full" onClick={start}>
               <Unlock /> Unlock contact
@@ -151,7 +152,7 @@ export function UnlockPanel({ profileId, profileName, status }: { profileId: Id<
       <Dialog open={dialog === "nocredits"} onOpenChange={(o) => !o && setDialog(null)}>
         <DialogContent title="You've used all your unlocks" description="Every contact unlock in your membership is used. Renew or upgrade to keep connecting — profiles you already unlocked stay available.">
           {status.signedIn && status.subscription && (
-            <div className="mb-5 rounded-xl bg-midnight/40 p-4 text-sm ring-1 ring-line">
+            <div className="mb-5 rounded-2xl bg-midnight/50 p-4 text-sm ring-1 ring-line">
               <div className="flex justify-between"><span className="text-muted">Membership</span><span>{status.subscription.planName}</span></div>
               <div className="mt-1 flex justify-between"><span className="text-muted">Unlocks left</span><span>0 of {status.subscription.totalCredits}</span></div>
               <div className="mt-1 flex justify-between"><span className="text-muted">Expires</span><span>{formatDate(status.subscription.currentPeriodEnd)}</span></div>
@@ -165,9 +166,9 @@ export function UnlockPanel({ profileId, profileName, status }: { profileId: Id<
       <Dialog open={dialog === "confirm"} onOpenChange={(o) => !o && !loading && setDialog(null)}>
         <DialogContent title={`Unlock ${profileName}'s contact?`} description={status.signedIn && status.unlocked ? "You've unlocked this profile before, so this is free." : "This uses one contact unlock. Reopening this profile later is always free."}>
           {status.signedIn && status.subscription && !status.unlocked && (
-            <div className="flex items-center justify-between rounded-xl bg-midnight/40 p-4 ring-1 ring-line">
+            <div className="flex items-center justify-between rounded-2xl bg-midnight/50 p-4 ring-1 ring-gold/20">
               <span className="text-sm text-muted">Unlocks left afterwards</span>
-              <span className="font-display text-2xl">
+              <span className="text-gradient-gold font-display text-3xl">
                 {status.subscription.remainingCredits - 1}
                 <span className="text-sm text-muted"> / {status.subscription.totalCredits}</span>
               </span>
