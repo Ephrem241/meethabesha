@@ -42,9 +42,13 @@ function NavList({ perms, onNavigate }: { perms: string[]; onNavigate?: () => vo
               href={href}
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
-              className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition", active ? "bg-rose/15 text-ivory ring-1 ring-rose/30" : "text-ivory/70 hover:bg-ivory/5 hover:text-ivory")}
+              className={cn(
+                "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition",
+                active ? "bg-ivory/[0.07] text-ivory ring-1 ring-gold/25" : "text-ivory/65 hover:bg-ivory/[0.04] hover:text-ivory",
+              )}
             >
-              <Icon className={cn("size-4", active ? "text-rose" : "text-muted")} /> {label}
+              {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-gradient-to-b from-gold-soft to-gold" aria-hidden />}
+              <Icon className={cn("size-4", active ? "text-gold" : "text-muted")} /> {label}
               {href === "/admin/payments" && !!toReview && (
                 <span className="ml-auto rounded-full bg-rose px-2 py-0.5 text-[11px] font-semibold text-ivory" aria-label={`${toReview} payments awaiting review`}>{toReview}</span>
               )}
@@ -90,7 +94,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     </div>
   );
   const footer = (
-    <div className="rounded-xl bg-midnight/50 p-3 text-xs ring-1 ring-line">
+    <div className="rounded-2xl bg-ivory/[0.03] p-3.5 text-xs ring-1 ring-gold/15">
       <div className="truncate font-medium">{viewer.email}</div>
       <div className="text-muted">{humanize(viewer.role)}</div>
       <Link href="/" className="mt-2 inline-block text-gold hover:underline">View site →</Link>
@@ -99,18 +103,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r border-line bg-midnight-2 p-4 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r border-line bg-gradient-to-b from-midnight-2 to-midnight p-4 lg:flex">
         {header}
         <nav className="flex-1 overflow-y-auto" aria-label="Admin"><NavList perms={viewer.permissions} /></nav>
         {footer}
       </aside>
-      <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-midnight/90 px-4 backdrop-blur lg:hidden">
+      <div className="glass sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line px-4 lg:hidden">
         {header}
         <D.Root open={open} onOpenChange={setOpen}>
           <D.Trigger className="grid size-10 place-items-center rounded-full hover:bg-ivory/8" aria-label="Open menu"><Menu className="size-5" /></D.Trigger>
           <D.Portal>
-            <D.Overlay className="fixed inset-0 z-40 bg-black/60" />
-            <D.Content className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-6 bg-midnight-2 p-4 shadow-2xl">
+            <D.Overlay className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm data-[state=open]:animate-fade-in" />
+            <D.Content className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-6 border-r border-line bg-midnight-2 p-4 shadow-2xl data-[state=open]:animate-fade-in">
               <D.Title className="sr-only">Admin navigation</D.Title>
               <D.Description className="sr-only">Navigate admin sections</D.Description>
               <div className="flex items-center justify-between">{header}<D.Close className="grid size-9 place-items-center rounded-full hover:bg-ivory/8" aria-label="Close menu"><X className="size-4" /></D.Close></div>
