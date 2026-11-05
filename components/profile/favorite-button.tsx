@@ -47,7 +47,8 @@ export function FavoriteButton({
         }
       }}
       className={cn(
-        "grid place-items-center rounded-full bg-midnight/55 text-ivory backdrop-blur-md ring-1 ring-ivory/15 transition hover:scale-105 active:scale-95",
+        "grid place-items-center rounded-full bg-midnight/55 text-ivory backdrop-blur-md ring-1 ring-ivory/15 transition hover:scale-105 hover:ring-rose/50 active:scale-95",
+        isFavorite && "bg-rose/20 ring-rose/50",
         size === "lg" ? "size-12" : "size-10",
         className,
       )}

@@ -23,8 +23,8 @@ export function LogoMark({ className }: { className?: string }) {
 
 export function Logo({ href = "/", className }: { href?: string; className?: string }) {
   return (
-    <Link href={href} className={cn("flex items-center gap-2.5", className)} aria-label={`${siteConfig.name} home`}>
-      <LogoMark />
+    <Link href={href} className={cn("group flex items-center gap-2.5", className)} aria-label={`${siteConfig.name} home`}>
+      <LogoMark className="transition duration-500 group-hover:rotate-[-8deg]" />
       <span className="font-display text-lg font-semibold tracking-tight">{siteConfig.name}</span>
     </Link>
   );

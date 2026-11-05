@@ -2,10 +2,10 @@ import Image from "next/image";
 import { cn, initials } from "@/lib/utils";
 
 const GRADIENTS = [
-  "from-[#5b1f3d] via-[#3a1d42] to-[#1d1624]",
-  "from-[#6b3a24] via-[#3f2236] to-[#1d1624]",
-  "from-[#2f2a5c] via-[#3b1f45] to-[#1d1624]",
-  "from-[#4d1d2f] via-[#2e1f38] to-[#17121d]",
+  "from-[#4f1a35] via-[#2c1534] to-[#131017]",
+  "from-[#5a3220] via-[#33192b] to-[#131017]",
+  "from-[#272350] via-[#2d1838] to-[#131017]",
+  "from-[#421828] via-[#261b2e] to-[#0d0a11]",
 ];
 
 /** Profile photograph, or an elegant monogram when no photo has been published. */
@@ -32,7 +32,7 @@ export function ProfilePhoto({
 }) {
   if (src) {
     return (
-      <div data-protected className={cn("protected-media relative overflow-hidden bg-plum", className)}>
+      <div data-protected className={cn("protected-media relative overflow-hidden bg-gradient-to-br from-plum-2 to-midnight-2", className)}>
         <Image
           src={src}
           alt={`Photo of ${name}`}
@@ -53,8 +53,8 @@ export function ProfilePhoto({
   const g = GRADIENTS[(name.charCodeAt(0) || 0) % GRADIENTS.length];
   return (
     <div className={cn("relative grid place-items-center overflow-hidden bg-gradient-to-br", g, className)} role="img" aria-label={`${name} (no photo)`}>
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(232,183,106,0.18),transparent_55%)]" />
-      <span className={cn("relative font-display text-6xl text-ivory/85", monogramClassName)}>{initials(name)}</span>
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(232,183,106,0.2),transparent_55%)]" />
+      <span className={cn("text-gradient-gold relative font-display text-6xl italic", monogramClassName)}>{initials(name)}</span>
     </div>
   );
 }
