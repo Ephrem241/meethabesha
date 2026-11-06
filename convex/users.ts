@@ -1,18 +1,18 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { logAudit } from "./lib/audit";
 import { subscriptionTier } from "./lib/access";
-import { getViewer, permissionsFor, requireUser, roleOf } from "./lib/permissions";
+import { authUserId, getViewer, permissionsFor, requireUser, roleOf } from "./lib/permissions";
 import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
 import { accessibleCategories } from "./lib/tiers";
+import { removeLink } from "./lib/telegram/accounts";
 import { role } from "./lib/validators";
 
 /** The signed-in user with their role, permissions and a subscription summary. */
 export const viewer = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     if (!userId) return null;
     const user = await ctx.db.get(userId);
     if (!user) return null;
@@ -30,6 +30,7 @@ export const viewer = query({
       role: r,
       isStaff: r !== "customer",
       permissions: permissionsFor(r),
+      adultConfirmed: !!user.adultConfirmedAt,
       createdAt: user._creationTime,
       subscription: sub
         ? {
@@ -85,6 +86,10 @@ export const closeMyAccount = mutation({
       const rows = await ctx.db.query(table).withIndex("by_user", (q) => q.eq("userId", user._id)).collect();
       for (const r of rows) await ctx.db.delete(r._id);
     }
+    // Telegram link, Telegram sessions, pairing codes, AI conversations and saved preferences.
+    await removeLink(ctx, user._id, { adminId: user._id, reason: "account_closed" });
+    for (const c of await ctx.db.query("aiConversations").withIndex("by_user_channel", (q) => q.eq("userId", user._id)).collect()) await ctx.db.delete(c._id);
+    for (const p of await ctx.db.query("discoveryPreferences").withIndex("by_user", (q) => q.eq("userId", user._id)).collect()) await ctx.db.delete(p._id);
     const accounts = await ctx.db
       .query("authAccounts")
       .withIndex("userIdAndProvider", (q) => q.eq("userId", user._id))
@@ -110,6 +115,20 @@ export const closeMyAccount = mutation({
       closedAt: now,
     });
     await logAudit(ctx, { adminId: user._id, action: "account.closed", targetType: "user", targetId: user._id });
+  },
+});
+
+/**
+ * Records the 18+ confirmation for accounts created before it was collected
+ * at sign-up. Required before using the Telegram bot, Mini App or AI matchmaker.
+ */
+export const confirmAdult = mutation({
+  args: { confirm: v.literal(true) },
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    if (user.adultConfirmedAt) return;
+    await ctx.db.patch(user._id, { adultConfirmedAt: Date.now() });
+    await logAudit(ctx, { adminId: user._id, action: "account.adult_confirmed", targetType: "user", targetId: user._id });
   },
 });
 

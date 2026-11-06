@@ -1,29 +1,17 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { logAudit } from "./lib/audit";
+import { sessionChannel } from "./lib/channel";
 import { requirePermission, requireUser } from "./lib/permissions";
 import { enforceRateLimit } from "./lib/rateLimit";
+import { createReport, toggleBlock as toggleBlockCore } from "./lib/social";
 import { reportReason, reportStatus } from "./lib/validators";
 
 export const create = mutation({
   args: { profileId: v.id("profiles"), reason: reportReason, description: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
-    await enforceRateLimit(ctx, `report:${user._id}`, { max: 10, windowMs: 24 * 60 * 60 * 1000 });
-    const p = await ctx.db.get(args.profileId);
-    if (!p) throw new ConvexError("Profile not found.");
-    const dup = (await ctx.db.query("reports").withIndex("by_reporter", (q) => q.eq("reporterId", user._id)).collect()).find(
-      (r) => r.profileId === args.profileId && (r.status === "open" || r.status === "reviewing"),
-    );
-    if (dup) throw new ConvexError("You already have an open report for this profile.");
-    await ctx.db.insert("reports", {
-      reporterId: user._id,
-      profileId: args.profileId,
-      reason: args.reason,
-      description: args.description?.trim().slice(0, 1000) || undefined,
-      status: "open",
-      createdAt: Date.now(),
-    });
+    await createReport(ctx, user, args, await sessionChannel(ctx));
   },
 });
 
@@ -46,18 +34,18 @@ export const mine = query({
 
 export const toggleBlock = mutation({
   args: { profileId: v.id("profiles") },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<boolean> => await toggleBlockCore(ctx, await requireUser(ctx), args.profileId),
+});
+
+/** The viewer's blocked profiles (Mini App safety screen). */
+export const myBlocks = query({
+  args: {},
+  handler: async (ctx) => {
     const user = await requireUser(ctx);
-    const existing = await ctx.db
-      .query("blocks")
-      .withIndex("by_user_profile", (q) => q.eq("userId", user._id).eq("profileId", args.profileId))
-      .first();
-    if (existing) {
-      await ctx.db.delete(existing._id);
-      return false;
-    }
-    await ctx.db.insert("blocks", { userId: user._id, profileId: args.profileId, createdAt: Date.now() });
-    return true;
+    const rows = await ctx.db.query("blocks").withIndex("by_user", (q) => q.eq("userId", user._id)).take(200);
+    return await Promise.all(
+      rows.map(async (b) => ({ profileId: b.profileId, displayName: (await ctx.db.get(b.profileId))?.displayName ?? "Removed profile", createdAt: b.createdAt })),
+    );
   },
 });
 
@@ -120,6 +108,7 @@ export const adminQueue = query({
             description: r.description ?? "",
             status: r.status,
             resolutionNote: r.resolutionNote ?? "",
+            source: r.source ?? "web",
             createdAt: r.createdAt,
           };
         }),

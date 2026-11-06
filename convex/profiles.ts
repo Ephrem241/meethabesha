@@ -1,29 +1,18 @@
 import { paginationOptsValidator } from "convex/server";
-import { ConvexError, v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
+import { v } from "convex/values";
 import { query } from "./_generated/server";
-import {
-  allowedCategories,
-  canAccessPremium,
-  canViewProfile,
-  categoryFilter,
-  getAccess,
-  getSampleProfiles,
-  hasMembership,
-  SAMPLE_LIMIT,
-} from "./lib/access";
-import { ageFromDob, dobCutoffForAge, MIN_AGE } from "./lib/dates";
+import { canViewProfile, getAccess, getSampleProfiles, SAMPLE_LIMIT } from "./lib/access";
+import { discoverPage, filterOptionsFor, getPreferences, rankingCandidates, rankProfiles } from "./lib/discovery";
 import { getViewer } from "./lib/permissions";
 import { isPubliclyVisible, toPublicProfile } from "./lib/profiles";
-import { getActiveSubscription } from "./lib/subscriptions";
-import { MEMBERSHIP_TIERS } from "./lib/tiers";
 
 /**
  * Public (customer-facing) profile queries. These never touch
  * `privateContacts` and always project through `toPublicProfile`.
  * What a viewer may see is decided in `lib/access.ts`: visitors without a
  * plan get the free samples only; members get their tier's category and
- * every category below it.
+ * every category below it. The discovery logic itself lives in
+ * `lib/discovery.ts`, shared with the Telegram bot, Mini App and AI assistant.
  */
 
 const discoverArgs = {
@@ -40,97 +29,32 @@ const discoverArgs = {
   languages: v.optional(v.array(v.string())),
 };
 
-function intersects(a: string[], b: string[]) {
-  const set = new Set(a.map((x) => x.toLowerCase()));
-  return b.some((x) => set.has(x.toLowerCase()));
-}
-
 export const discover = query({
   args: discoverArgs,
+  handler: async (ctx, { paginationOpts, ...filters }) => {
+    const viewer = await getViewer(ctx);
+    const result = await discoverPage(ctx, viewer, filters, paginationOpts);
+    return { ...result, page: await Promise.all(result.page.map((p) => toPublicProfile(ctx, p))) };
+  },
+});
+
+/**
+ * "For you": profiles the viewer may already browse, ordered by relevance to
+ * the preferences they saved (Mini App settings or the AI assistant), with
+ * short reasons. Ranking only reorders; it never widens access.
+ */
+export const recommended = query({
+  args: { limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const viewer = await getViewer(ctx);
-    const wantsAdvanced =
-      !!args.interests?.length || !!args.datingIntentions?.length || !!args.languages?.length;
-    if (wantsAdvanced) {
-      const sub = viewer ? await getActiveSubscription(ctx, viewer._id) : null;
-      if (!sub?.advancedFilters) {
-        throw new ConvexError({
-          code: "PLAN_REQUIRED",
-          message: "Advanced filters are available on plans that include them.",
-        });
-      }
-    }
-    const access = await getAccess(ctx, viewer);
-    if (!hasMembership(access)) {
-      // No plan: the free samples only, as a single page. Filters don't apply.
-      const samples = await getSampleProfiles(ctx);
-      return { page: await Promise.all(samples.map((p) => toPublicProfile(ctx, p))), isDone: true, continueCursor: "" };
-    }
-
-    const minAge = Math.max(MIN_AGE, Math.floor(args.minAge ?? MIN_AGE));
-    const maxAge = args.maxAge ? Math.floor(args.maxAge) : undefined;
-    // Born on or before this date => at least minAge.
-    const latestDob = dobCutoffForAge(minAge);
-    // Born after this date => at most maxAge.
-    const earliestDob = maxAge !== undefined ? dobCutoffForAge(maxAge + 1) : undefined;
-    const city = args.city?.trim() || undefined;
-    const gender = args.gender?.trim() || undefined;
-    const search = args.search?.trim().toLowerCase().slice(0, 100);
-
-    let base;
-    if (search) {
-      base = ctx.db.query("profiles").withSearchIndex("search_text", (q) => {
-        let s = q.search("searchText", search).eq("publicationStatus", "published");
-        if (city) s = s.eq("city", city);
-        if (gender) s = s.eq("gender", gender);
-        if (args.verifiedOnly) s = s.eq("verificationStatus", "verified");
-        return s;
-      });
-    } else if (city) {
-      base = ctx.db
-        .query("profiles")
-        .withIndex("by_publication_city", (q) => q.eq("publicationStatus", "published").eq("city", city))
-        .order("desc");
-    } else {
-      base = ctx.db
-        .query("profiles")
-        .withIndex("by_publication", (q) => q.eq("publicationStatus", "published"))
-        .order("desc");
-    }
-
-    const allowed = allowedCategories(access);
-    const filtered = base.filter((q) => {
-      const conds = [q.lte(q.field("dateOfBirth"), latestDob)];
-      if (earliestDob) conds.push(q.gt(q.field("dateOfBirth"), earliestDob));
-      if (!search && gender) conds.push(q.eq(q.field("gender"), gender));
-      if (!search && args.verifiedOnly) conds.push(q.eq(q.field("verificationStatus"), "verified"));
-      // Cumulative category access: own tier and every lower one.
-      if (allowed.length < MEMBERSHIP_TIERS.length) conds.push(categoryFilter(q, allowed));
-      return q.and(...conds);
-    });
-
-    const result = await filtered.paginate(args.paginationOpts);
-
-    const blocked = viewer
-      ? new Set(
-          (await ctx.db.query("blocks").withIndex("by_user", (q) => q.eq("userId", viewer._id)).collect()).map(
-            (b) => b.profileId,
-          ),
-        )
-      : new Set<string>();
-
-    const visible = result.page.filter((p: Doc<"profiles">) => {
-      // Authoritative re-check of the category rule (the DB filter is an optimisation).
-      if (!isPubliclyVisible(p) || blocked.has(p._id) || !canAccessPremium(access, p)) return false;
-      if (args.interests?.length && !intersects(p.interests, args.interests)) return false;
-      if (args.datingIntentions?.length && !intersects(p.datingIntentions, args.datingIntentions)) return false;
-      if (args.languages?.length && !intersects(p.languages, args.languages)) return false;
-      return true;
-    });
-
+    const limit = Math.min(Math.max(Math.floor(args.limit ?? 24), 1), 48);
+    const prefs = viewer ? await getPreferences(ctx, viewer._id) : null;
+    const { profiles, samplesOnly } = await rankingCandidates(ctx, viewer);
+    const ranked = rankProfiles(profiles, prefs ?? {}).slice(0, limit);
     return {
-      ...result,
-      page: await Promise.all(visible.map((p) => toPublicProfile(ctx, p))),
+      samplesOnly,
+      hasPreferences: !!prefs,
+      items: await Promise.all(ranked.map(async (r) => ({ profile: await toPublicProfile(ctx, r.profile), reasons: r.reasons }))),
     };
   },
 });
@@ -161,37 +85,7 @@ export const get = query({
 /** Values for discovery filter controls, derived from the published profiles the viewer can browse. */
 export const filterOptions = query({
   args: {},
-  handler: async (ctx) => {
-    const access = await getAccess(ctx, await getViewer(ctx));
-    const rows = hasMembership(access)
-      ? (
-          await ctx.db
-            .query("profiles")
-            .withIndex("by_publication", (q) => q.eq("publicationStatus", "published"))
-            .take(1000)
-        ).filter((p) => canAccessPremium(access, p))
-      : await getSampleProfiles(ctx);
-    const cities = new Set<string>();
-    const genders = new Set<string>();
-    const interests = new Map<string, number>();
-    const intentions = new Set<string>();
-    const languages = new Set<string>();
-    for (const p of rows) {
-      if (ageFromDob(p.dateOfBirth) < MIN_AGE) continue;
-      cities.add(p.city);
-      if (p.gender) genders.add(p.gender);
-      p.interests.forEach((i) => interests.set(i, (interests.get(i) ?? 0) + 1));
-      p.datingIntentions.forEach((i) => intentions.add(i));
-      p.languages.forEach((l) => languages.add(l));
-    }
-    return {
-      cities: [...cities].sort(),
-      genders: [...genders].sort(),
-      interests: [...interests.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k]) => k),
-      datingIntentions: [...intentions].sort(),
-      languages: [...languages].sort(),
-    };
-  },
+  handler: async (ctx) => await filterOptionsFor(ctx, await getViewer(ctx)),
 });
 
 /** Profile ids for the sitemap: only the free samples are publicly viewable. */

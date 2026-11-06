@@ -18,6 +18,8 @@ function publicPlan(p: Doc<"plans">) {
     currency: p.currency,
     billingInterval: p.billingInterval,
     contactAllowance: p.contactAllowance,
+    // Telegram Stars price (purchases inside Telegram). Null: not sold with Stars.
+    starsPrice: p.starsPrice ?? null,
     features: p.features,
     perks: { advancedFilters: p.perks.advancedFilters, prioritySupport: p.perks.prioritySupport },
     // Membership tier this plan sells, and the profile categories it opens (cumulative).
@@ -78,6 +80,7 @@ const planInput = {
   // The membership tier this plan sells. Exactly one plan per tier.
   tier: membershipTier,
   contactAllowance: v.number(),
+  starsPrice: v.optional(v.union(v.number(), v.null())),
   features: v.array(v.string()),
   advancedFilters: v.boolean(),
   prioritySupport: v.boolean(),
@@ -88,7 +91,7 @@ const planInput = {
 
 function validatePlan(a: {
   name: string; code: string; description?: string; price: number; currency: string;
-  contactAllowance: number; features: string[]; displayOrder: number;
+  contactAllowance: number; features: string[]; displayOrder: number; starsPrice?: number | null;
 }) {
   const name = a.name.trim();
   const code = a.code.trim().toLowerCase();
@@ -100,6 +103,8 @@ function validatePlan(a: {
   if (!Number.isInteger(a.contactAllowance) || a.contactAllowance < 1 || a.contactAllowance > 1000)
     throw new ConvexError("Contact allowance must be a whole number between 1 and 1000.");
   if (!Number.isInteger(a.displayOrder)) throw new ConvexError("Display order must be a whole number.");
+  if (a.starsPrice !== undefined && a.starsPrice !== null && (!Number.isInteger(a.starsPrice) || a.starsPrice < 1 || a.starsPrice > 100_000))
+    throw new ConvexError("Stars price must be a whole number between 1 and 100,000, or empty.");
   return {
     name,
     code,
@@ -129,6 +134,7 @@ export const create = mutation({
       billingInterval: a.billingInterval,
       tier: a.tier,
       contactAllowance: a.contactAllowance,
+      starsPrice: a.starsPrice ?? undefined,
       perks: { advancedFilters: a.advancedFilters, prioritySupport: a.prioritySupport },
       isPopular: a.isPopular,
       isActive: a.isActive,
@@ -159,6 +165,8 @@ export const update = mutation({
       billingInterval: a.billingInterval,
       tier: a.tier,
       contactAllowance: a.contactAllowance,
+      // Omitted: keep the current Stars price. Null: stop selling with Stars.
+      ...(a.starsPrice !== undefined ? { starsPrice: a.starsPrice ?? undefined } : {}),
       perks: { advancedFilters: a.advancedFilters, prioritySupport: a.prioritySupport },
       isPopular: a.isPopular,
       isActive: a.isActive,
@@ -174,6 +182,7 @@ export const update = mutation({
         priceFrom: existing.price, priceTo: a.price,
         intervalFrom: existing.billingInterval, intervalTo: a.billingInterval,
         allowanceFrom: existing.contactAllowance, allowanceTo: a.contactAllowance,
+        starsFrom: existing.starsPrice ?? null, starsTo: a.starsPrice === undefined ? (existing.starsPrice ?? null) : a.starsPrice,
         tierFrom: planTierOf(existing), tierTo: a.tier,
         activeFrom: existing.isActive, activeTo: a.isActive,
       },

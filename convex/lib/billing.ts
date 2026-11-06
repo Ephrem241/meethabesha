@@ -12,7 +12,9 @@ export function sameAmount(a: number, b: number) {
 
 /**
  * Activates (or renews / changes) a subscription for a VERIFIED payment.
- * Must only be called from `payments.approve`, inside the same transaction
+ * Must only be called from `payments.approve` (manual proof approved by staff)
+ * or `telegramPayments.processSuccessfulPayment` (Telegram Stars payment
+ * confirmed by Telegram's authenticated webhook), inside the same transaction
  * that marks the payment processed, so it runs at most once per payment.
  *
  * Billing-cycle policy:
@@ -93,4 +95,19 @@ export async function activateSubscriptionForPayment(ctx: MutationCtx, payment: 
     },
   });
   return subscriptionId;
+}
+
+/**
+ * Marks a payment refunded and cancels the subscription it created, if that
+ * subscription is still active. Used for manual refunds and Telegram Stars refunds.
+ */
+export async function markRefunded(ctx: MutationCtx, payment: Doc<"payments">, note: string) {
+  const now = Date.now();
+  await ctx.db.patch(payment._id, { status: "refunded", refundNote: note.slice(0, 500), updatedAt: now });
+  if (payment.subscriptionId) {
+    const sub = await ctx.db.get(payment.subscriptionId);
+    if (sub && sub.status === "active") {
+      await ctx.db.patch(sub._id, { status: "cancelled", cancelledAt: now, cancelReason: "refunded", updatedAt: now });
+    }
+  }
 }

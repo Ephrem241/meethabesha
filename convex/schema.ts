@@ -9,6 +9,8 @@ import {
   paymentStatus,
   photoStatus,
   publicationStatus,
+  channel,
+  locale,
   reportReason,
   reportStatus,
   role,
@@ -149,6 +151,8 @@ export default defineSchema({
     // The membership tier this plan sells. Exactly one plan per tier.
     tier: v.optional(membershipTier),
     contactAllowance: v.number(),
+    // Price in Telegram Stars (XTR) for purchases inside Telegram. Unset: not sold with Stars.
+    starsPrice: v.optional(v.number()),
     features: v.array(v.string()),
     perks: v.object({
       advancedFilters: v.boolean(),
@@ -223,9 +227,14 @@ export default defineSchema({
     reviewedBy: v.optional(v.id("users")),
     reviewedAt: v.optional(v.number()),
     reviewNote: v.optional(v.string()),
-    // Legacy fields from the former hosted-checkout provider.
+    // Legacy fields from the former hosted-checkout provider. `checkoutUrl` also
+    // holds the Telegram Stars invoice link for provider "telegram_stars".
     providerReference: v.optional(v.string()),
     checkoutUrl: v.optional(v.string()),
+    // Telegram Stars: the payer's Telegram user id and Telegram's charge id
+    // (unique per successful payment; used for idempotency and refunds).
+    telegramUserId: v.optional(v.string()),
+    telegramChargeId: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -233,7 +242,8 @@ export default defineSchema({
     .index("by_user", ["userId", "createdAt"])
     .index("by_status", ["status", "createdAt"])
     .index("by_created", ["createdAt"])
-    .index("by_transaction_ref", ["payerTransactionRef"]),
+    .index("by_transaction_ref", ["payerTransactionRef"])
+    .index("by_telegram_charge", ["telegramChargeId"]),
 
   // Bank / mobile-money accounts customers transfer to. Managed in admin settings.
   paymentAccounts: defineTable({
@@ -279,6 +289,8 @@ export default defineSchema({
     // Audit snapshot: the member's tier and the profile's category at unlock time.
     membershipTierAtUnlock: v.optional(membershipTier),
     categoryAtUnlock: v.optional(membershipTier),
+    // Where the unlock happened, derived on the server. Unset on older rows (website).
+    source: v.optional(channel),
   })
     // Uniqueness of (userId, profileId) is enforced inside the unlock mutation,
     // which runs as a serializable transaction.
@@ -313,6 +325,7 @@ export default defineSchema({
     resolutionNote: v.optional(v.string()),
     resolvedBy: v.optional(v.id("users")),
     resolvedAt: v.optional(v.number()),
+    source: v.optional(channel),
     createdAt: v.number(),
   })
     .index("by_status", ["status", "createdAt"])
@@ -364,4 +377,153 @@ export default defineSchema({
     windowStart: v.number(),
     count: v.number(),
   }).index("by_key", ["key"]),
+
+  // ---------- Telegram ----------
+
+  // A website account linked to exactly one Telegram account (and vice versa).
+  // Identity is the numeric Telegram user id, never the username.
+  telegramAccounts: defineTable({
+    userId: v.id("users"),
+    telegramUserId: v.string(),
+    username: v.optional(v.string()), // display only
+    firstName: v.optional(v.string()), // display only
+    locale,
+    notifications: v.boolean(),
+    botBlocked: v.optional(v.boolean()),
+    linkedVia: v.union(v.literal("website"), v.literal("miniapp")),
+    linkedAt: v.number(),
+    lastSeenAt: v.optional(v.number()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_telegram", ["telegramUserId"])
+    .index("by_linked", ["linkedAt"]),
+
+  // Single-use pairing tokens created on the website. Only a SHA-256 hash is stored.
+  telegramLinkTokens: defineTable({
+    userId: v.id("users"),
+    tokenHash: v.string(),
+    expiresAt: v.number(),
+    claimedByTelegramId: v.optional(v.string()),
+    claimedName: v.optional(v.string()),
+    claimedUsername: v.optional(v.string()),
+    claimedLocale: v.optional(locale),
+    claimedAt: v.optional(v.number()),
+    usedAt: v.optional(v.number()),
+    revokedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_hash", ["tokenHash"])
+    .index("by_user", ["userId", "createdAt"])
+    .index("by_expires", ["expiresAt"]),
+
+  // Convex Auth sessions created by the Telegram sign-in provider, so they can be revoked on unlink.
+  telegramSessions: defineTable({
+    sessionId: v.id("authSessions"),
+    userId: v.id("users"),
+    telegramUserId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_session", ["sessionId"]),
+
+  // Webhook update ids already accepted (Telegram retries deliveries).
+  telegramUpdates: defineTable({
+    updateId: v.number(),
+    receivedAt: v.number(),
+  })
+    .index("by_update", ["updateId"])
+    .index("by_received", ["receivedAt"]),
+
+  // Per-chat bot state (private chats only: chat id === Telegram user id).
+  telegramChatState: defineTable({
+    telegramUserId: v.string(),
+    locale,
+    mode: v.union(v.literal("menu"), v.literal("ai"), v.literal("report_note")),
+    discover: v.optional(
+      v.object({
+        cursor: v.union(v.string(), v.null()),
+        isDone: v.boolean(),
+        queue: v.array(v.id("profiles")),
+        seen: v.number(),
+        city: v.optional(v.string()),
+        ageBand: v.optional(v.string()),
+        intention: v.optional(v.string()),
+      }),
+    ),
+    pendingReport: v.optional(v.object({ profileId: v.id("profiles"), reason: reportReason })),
+    recentProfileIds: v.array(v.id("profiles")),
+    updatedAt: v.number(),
+  }).index("by_telegram", ["telegramUserId"]),
+
+  // Daily counters for bot analytics.
+  telegramDailyStats: defineTable({
+    day: v.string(), // YYYY-MM-DD (UTC)
+    metric: v.string(),
+    count: v.number(),
+  })
+    .index("by_day_metric", ["day", "metric"])
+    .index("by_day", ["day"]),
+
+  telegramDailyActive: defineTable({
+    day: v.string(),
+    telegramUserId: v.string(),
+  }).index("by_day_user", ["day", "telegramUserId"]),
+
+  // ---------- AI assistant ----------
+
+  // Append-only transcript per user and channel (thinking and tool blocks
+  // included, as the API's history check requires). Rotated, never edited.
+  aiConversations: defineTable({
+    userId: v.id("users"),
+    channel,
+    // JSON-encoded Anthropic `messages` array, replayed unchanged on the next turn.
+    messages: v.string(),
+    // What the chat UI shows (user text, final assistant text, presented profile ids).
+    display: v.array(
+      v.object({
+        role: v.union(v.literal("user"), v.literal("assistant")),
+        text: v.string(),
+        profileIds: v.optional(v.array(v.id("profiles"))),
+        at: v.number(),
+      }),
+    ),
+    messageCount: v.number(),
+    approxBytes: v.number(),
+    // Profile ids returned by tools in this conversation: the only ids the assistant may present.
+    seenProfileIds: v.array(v.id("profiles")),
+    guidance: v.string(), // admin guidance frozen when the conversation started
+    model: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_user_channel", ["userId", "channel", "updatedAt"])
+    .index("by_updated", ["updatedAt"]),
+
+  // Requests the assistant declined for safety reasons (moderation queue).
+  aiSafetyEvents: defineTable({
+    userId: v.optional(v.id("users")),
+    channel,
+    category: v.string(),
+    excerpt: v.string(), // at most 200 characters, phone-like numbers redacted
+    status: v.union(v.literal("open"), v.literal("reviewed"), v.literal("actioned")),
+    reviewedBy: v.optional(v.id("users")),
+    reviewedAt: v.optional(v.number()),
+    note: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_status", ["status", "createdAt"])
+    .index("by_user", ["userId", "createdAt"]),
+
+  // What a member told the assistant (or set in the Mini App) they are looking for. Used for ranking only.
+  discoveryPreferences: defineTable({
+    userId: v.id("users"),
+    city: v.optional(v.string()),
+    gender: v.optional(v.string()),
+    minAge: v.optional(v.number()),
+    maxAge: v.optional(v.number()),
+    interests: v.array(v.string()),
+    intentions: v.array(v.string()),
+    languages: v.array(v.string()),
+    updatedAt: v.number(),
+  }).index("by_user", ["userId"]),
 });

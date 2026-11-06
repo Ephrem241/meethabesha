@@ -167,12 +167,14 @@ export const customerDetail = query({
     const reports = await ctx.db.query("reports").withIndex("by_reporter", (q) => q.eq("reporterId", u._id)).order("desc").take(50);
     const active = await getActiveSubscription(ctx, u._id);
     const credits = active ? await getCreditsForSubscription(ctx, active._id) : null;
+    const tg = await ctx.db.query("telegramAccounts").withIndex("by_user", (q) => q.eq("userId", u._id)).unique();
     return {
+      telegram: tg ? { username: tg.username ?? null, firstName: tg.firstName ?? null, linkedAt: tg.linkedAt, lastSeenAt: tg.lastSeenAt ?? null, botBlocked: !!tg.botBlocked } : null,
       user: { _id: u._id, name: u.name ?? "", email: u.email ?? "", phone: u.phone ?? "", status: u.status ?? "active", role: roleOf(u), createdAt: u._creationTime, suspendedReason: u.suspendedReason ?? "" },
       activeSubscription: active ? { _id: active._id, planName: active.planName, currentPeriodEnd: active.currentPeriodEnd, creditId: credits?._id ?? null, remainingCredits: credits?.remainingCredits ?? 0, totalCredits: credits?.totalCredits ?? 0 } : null,
       subscriptions: subs.map((s) => ({ _id: s._id, planName: s.planName, status: s.status, startDate: s.startDate, currentPeriodEnd: s.currentPeriodEnd })),
       payments: payments.map((p) => ({ _id: p._id, reference: p.reference, amount: p.amount, currency: p.currency, status: p.status, createdAt: p.createdAt })),
-      unlocks: await Promise.all(unlocks.map(async (x) => ({ _id: x._id, profileId: x.profileId, profileName: (await ctx.db.get(x.profileId))?.displayName ?? "(deleted)", unlockedAt: x.unlockedAt }))),
+      unlocks: await Promise.all(unlocks.map(async (x) => ({ _id: x._id, profileId: x.profileId, profileName: (await ctx.db.get(x.profileId))?.displayName ?? "(deleted)", unlockedAt: x.unlockedAt, source: x.source ?? "web" }))),
       reports: reports.map((r) => ({ _id: r._id, reason: r.reason, status: r.status, createdAt: r.createdAt })),
     };
   },

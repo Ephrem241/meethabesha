@@ -97,3 +97,11 @@ export const reportStatus = v.union(
   v.literal("resolved"),
   v.literal("dismissed"),
 );
+
+/** Where an action happened. Derived on the server, never taken from the client. */
+export const channel = v.union(v.literal("web"), v.literal("telegram_bot"), v.literal("telegram_miniapp"));
+export type Channel = Infer<typeof channel>;
+
+/** Interface languages for the bot and Mini App. */
+export const locale = v.union(v.literal("en"), v.literal("am"));
+export type Locale = Infer<typeof locale>;

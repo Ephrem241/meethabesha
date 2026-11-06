@@ -221,3 +221,124 @@ export async function expireSubscriptions(t: T, userId: Id<"users">) {
     }
   });
 }
+
+// ---------- Telegram and AI ----------
+
+export const TEST_BOT_TOKEN = "123456789:TEST-bot-token-for-unit-tests";
+export const TEST_WEBHOOK_SECRET = "test-webhook-secret-0123456789abcdef";
+
+/** Configures the bot (token, webhook secret, username) for this test process. */
+export function enableTelegram() {
+  process.env.TELEGRAM_BOT_TOKEN = TEST_BOT_TOKEN;
+  process.env.TELEGRAM_WEBHOOK_SECRET = TEST_WEBHOOK_SECRET;
+  process.env.TELEGRAM_BOT_USERNAME = "meethabesha_test_bot";
+  process.env.SITE_URL = "https://meethabesha.test";
+}
+
+export type TgTestUser = { id: number; first_name?: string; username?: string; language_code?: string; is_bot?: boolean };
+
+/** Mini App initData signed for the test bot, exactly as Telegram would sign it. */
+export async function signInitData(user: TgTestUser, opts: { authDate?: number; botToken?: string; extra?: Record<string, string> } = {}) {
+  const { initDataHash } = await import("./lib/telegram/initData");
+  const fields: Record<string, string> = {
+    auth_date: String(opts.authDate ?? Math.floor(Date.now() / 1000)),
+    query_id: "AAHtest",
+    user: JSON.stringify({ first_name: "Test", ...user }),
+    ...opts.extra,
+  };
+  const hash = await initDataHash(fields, opts.botToken ?? TEST_BOT_TOKEN);
+  return new URLSearchParams({ ...fields, hash }).toString();
+}
+
+export async function markAdult(t: T, userId: Id<"users">) {
+  await t.run((ctx) => ctx.db.patch(userId, { adultConfirmedAt: Date.now() }));
+}
+
+/** Links Telegram through the real website flow: code -> bot claim -> website confirm. */
+export async function linkTelegram(t: T, as: As, tg: TgTestUser) {
+  const { startParam } = await as.mutation(api.telegram.linking.createLinkToken, {});
+  const claim = await t.mutation(internal.telegram.linking.claimLinkToken, {
+    token: startParam.slice("link_".length),
+    telegramUser: { id: tg.id, first_name: tg.first_name ?? "Test", username: tg.username, language_code: tg.language_code },
+  });
+  if (claim.status !== "claimed") throw new Error(`claim failed: ${claim.status}`);
+  const link = await as.query(api.telegram.linking.myLink, {});
+  await as.mutation(api.telegram.linking.confirmLink, { tokenId: link.pending!.tokenId });
+}
+
+/** Signs in through the Telegram credentials provider and returns a client bound to that session. */
+export async function telegramSignIn(t: T, tg: TgTestUser) {
+  const res = await t.mutation(internal.telegram.auth.signInWithInitData, { initData: await signInitData(tg) });
+  if (!res) return null;
+  return { ...res, as: t.withIdentity({ subject: `${res.userId}|${res.sessionId}`, issuer: "test" }) };
+}
+
+export type FetchCall = { url: string; method: string; body: Record<string, unknown> | null; raw: string };
+
+/**
+ * Replaces global fetch. Telegram calls succeed (customizable per method);
+ * Anthropic calls return the next canned Messages API response.
+ */
+export function stubFetch(opts: {
+  telegram?: (method: string, body: Record<string, unknown>) => unknown;
+  anthropic?: Record<string, unknown>[];
+} = {}) {
+  const calls: FetchCall[] = [];
+  const anthropicQueue = [...(opts.anthropic ?? [])];
+  const fake = async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    const raw = init?.body ? String(init.body) : input instanceof Request ? await input.text() : "";
+    let body: Record<string, unknown> | null = null;
+    try {
+      body = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+    } catch {
+      body = null;
+    }
+    calls.push({ url, method: url.split("/").pop()?.split("?")[0] ?? "", body, raw });
+    if (url.startsWith("https://api.telegram.org/")) {
+      const method = url.split("/").pop() ?? "";
+      return Response.json({ ok: true, result: opts.telegram?.(method, body ?? {}) ?? (method === "createInvoiceLink" ? "https://t.me/$invoice-test" : true) });
+    }
+    if (url.startsWith("https://api.anthropic.com/")) {
+      const next = anthropicQueue.shift();
+      if (!next) return Response.json({ type: "error", error: { type: "api_error", message: "no canned response" } }, { status: 500 });
+      return Response.json(next, { headers: { "request-id": "req_test" } });
+    }
+    if (url.includes("resend.com")) return Response.json({ id: "email_test" });
+    return new Response("not stubbed", { status: 404 });
+  };
+  globalThis.fetch = fake as typeof fetch;
+  return calls;
+}
+
+/** A canned Messages API response. */
+export function claudeMessage(content: Record<string, unknown>[], stop_reason: string = content.some((c) => c.type === "tool_use") ? "tool_use" : "end_turn") {
+  return {
+    id: `msg_${Math.random().toString(36).slice(2)}`,
+    type: "message",
+    role: "assistant",
+    model: "claude-opus-5-5",
+    content,
+    stop_reason,
+    stop_sequence: null,
+    usage: { input_tokens: 10, output_tokens: 5 },
+  };
+}
+
+export const telegramCalls = (calls: FetchCall[], method?: string) =>
+  calls.filter((c) => c.url.startsWith("https://api.telegram.org/") && (!method || c.method === method));
+
+/** A Telegram update as the webhook would schedule it. */
+export function tgMessage(updateId: number, from: TgTestUser, text: string) {
+  return {
+    update_id: updateId,
+    message: { message_id: updateId, from: { is_bot: false, first_name: "Test", ...from }, chat: { id: from.id, type: "private" }, date: Math.floor(Date.now() / 1000), text },
+  };
+}
+
+export function tgCallback(updateId: number, from: TgTestUser, data: string) {
+  return {
+    update_id: updateId,
+    callback_query: { id: `cb${updateId}`, from: { is_bot: false, first_name: "Test", ...from }, message: { message_id: 1, chat: { id: from.id, type: "private" } }, data },
+  };
+}

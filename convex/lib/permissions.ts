@@ -1,4 +1,4 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { getAuthSessionId, getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
@@ -31,6 +31,12 @@ export const PERMISSIONS = {
   "settings.manage": ["super_admin"],
   "admins.manage": ["super_admin"],
   "audit.read": ["admin", "super_admin"],
+  // Telegram bot and Mini App: analytics and linked accounts; unlinking an account.
+  "telegram.read": ["admin", "super_admin"],
+  "telegram.manage": ["admin", "super_admin"],
+  // Bot settings (webhook, welcome text, maintenance) and AI assistant configuration.
+  "bot.manage": ["super_admin"],
+  "ai.manage": ["super_admin"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -53,8 +59,22 @@ export function permissionsFor(r: Role): Permission[] {
   );
 }
 
-export async function getViewer(ctx: QueryCtx): Promise<Doc<"users"> | null> {
+/**
+ * The signed-in user id, or null. Also rejects JWTs whose session was
+ * deleted (signed out, or revoked when Telegram is unlinked), so revocation
+ * takes effect immediately instead of when the JWT expires.
+ */
+export async function authUserId(ctx: QueryCtx): Promise<Id<"users"> | null> {
   const userId = await getAuthUserId(ctx);
+  if (!userId) return null;
+  const raw = await getAuthSessionId(ctx);
+  const sessionId = raw ? ctx.db.normalizeId("authSessions", raw) : null;
+  if (sessionId && !(await ctx.db.get(sessionId))) return null;
+  return userId;
+}
+
+export async function getViewer(ctx: QueryCtx): Promise<Doc<"users"> | null> {
+  const userId = await authUserId(ctx);
   if (!userId) return null;
   const user = await ctx.db.get(userId);
   if (!user || (user.status ?? "active") !== "active") return null;
@@ -62,7 +82,7 @@ export async function getViewer(ctx: QueryCtx): Promise<Doc<"users"> | null> {
 }
 
 export async function requireUser(ctx: QueryCtx): Promise<Doc<"users">> {
-  const userId = await getAuthUserId(ctx);
+  const userId = await authUserId(ctx);
   if (!userId) throw new ConvexError({ code: "UNAUTHENTICATED", message: "Please sign in to continue." });
   const user = await ctx.db.get(userId);
   if (!user) throw new ConvexError({ code: "UNAUTHENTICATED", message: "Please sign in to continue." });

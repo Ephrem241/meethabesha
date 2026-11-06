@@ -25,3 +25,17 @@ export async function enforceRateLimit(
   }
   await ctx.db.patch(row._id, { count: row.count + 1 });
 }
+
+/**
+ * Non-throwing variant: returns false when the limit is exceeded (the counter
+ * is still recorded). Use where a rejected request must not roll back the
+ * surrounding mutation, e.g. dropping excess Telegram updates.
+ */
+export async function tryRateLimit(ctx: MutationCtx, key: string, opts: { max: number; windowMs: number }) {
+  try {
+    await enforceRateLimit(ctx, key, opts);
+    return true;
+  } catch {
+    return false;
+  }
+}

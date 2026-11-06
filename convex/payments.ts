@@ -5,7 +5,7 @@ import { internalAction, internalMutation, mutation, query, type MutationCtx, ty
 import { activeAccounts } from "./paymentAccounts";
 import { planTierOf } from "./lib/access";
 import { logAudit } from "./lib/audit";
-import { activateSubscriptionForPayment } from "./lib/billing";
+import { activateSubscriptionForPayment, markRefunded } from "./lib/billing";
 import { emailConfigured, sendEmail } from "./lib/email";
 import { requirePermission, requireUser } from "./lib/permissions";
 import { enforceRateLimit } from "./lib/rateLimit";
@@ -31,7 +31,7 @@ import { paymentStatus } from "./lib/validators";
 const BLOCKING_STATUSES = new Set(["pending", "success", "refund_pending", "refunded"]);
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-async function newReference(ctx: MutationCtx) {
+export async function newReference(ctx: MutationCtx) {
   for (let attempt = 0; attempt < 10; attempt++) {
     let code = "HH-";
     for (let i = 0; i < 6; i++) code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
@@ -57,6 +57,69 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
+/**
+ * Creates (or reuses) a pending payment for a plan. Shared by the manual
+ * website checkout and Telegram Stars, so both snapshot the same terms and
+ * compute `purpose` the same way. Reuses a fresh unfinished payment for the
+ * same plan and provider instead of creating duplicates.
+ */
+export async function startPayment(
+  ctx: MutationCtx,
+  user: Doc<"users">,
+  plan: Doc<"plans">,
+  opts: { provider: "manual" | "telegram_stars"; amount: number; currency: string; telegramUserId?: string },
+): Promise<Doc<"payments">> {
+  if (!user.email) throw new ConvexError("An email address is required to subscribe.");
+  if (!plan.isActive) throw new ConvexError("This plan is not available.");
+  const settings = await getSettings(ctx);
+  const freshAfter = Date.now() - settings.pendingPaymentTtlHours * 60 * 60 * 1000;
+  const recent = await ctx.db
+    .query("payments")
+    .withIndex("by_user", (q) => q.eq("userId", user._id).gt("createdAt", freshAfter))
+    .collect();
+  const reusable = recent.find(
+    (p) =>
+      p.planId === plan._id &&
+      p.provider === opts.provider &&
+      p.status === "pending" &&
+      !p.proofSubmittedAt &&
+      !p.processedAt &&
+      // A Stars invoice is bound to its price and payer; manual checkouts keep their original terms.
+      (opts.provider === "manual" || (p.amount === opts.amount && p.currency === opts.currency && p.telegramUserId === opts.telegramUserId)),
+  );
+  if (reusable) return reusable;
+
+  const tier = planTierOf(plan);
+  if (!tier) throw new ConvexError("This plan is not available.");
+  await enforceRateLimit(ctx, `checkout:${user._id}`, { max: 10, windowMs: 60 * 60 * 1000 });
+  const active = await getActiveSubscription(ctx, user._id);
+  const reference = await newReference(ctx);
+  const now = Date.now();
+  const id = await ctx.db.insert("payments", {
+    userId: user._id,
+    planId: plan._id,
+    planCode: plan.code,
+    // Terms (including the membership tier) are fixed when checkout starts.
+    planSnapshot: {
+      name: plan.name,
+      contactAllowance: plan.contactAllowance,
+      billingInterval: plan.billingInterval,
+      advancedFilters: plan.perks.advancedFilters,
+      tier,
+    },
+    provider: opts.provider,
+    reference,
+    amount: opts.amount,
+    currency: opts.currency,
+    status: "pending",
+    purpose: !active ? "new" : active.planId === plan._id ? "renewal" : "change",
+    telegramUserId: opts.telegramUserId,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return (await ctx.db.get(id))!;
+}
+
 // ---------- Customer ----------
 
 /** Starts a manual payment for a plan. Reuses an unfinished one for the same plan. */
@@ -64,52 +127,13 @@ export const start = mutation({
   args: { planId: v.id("plans") },
   handler: async (ctx, args): Promise<{ reference: string }> => {
     const user = await requireUser(ctx);
-    if (!user.email) throw new ConvexError("An email address is required to subscribe.");
     const plan = await ctx.db.get(args.planId);
     if (!plan || !plan.isActive) throw new ConvexError("This plan is not available.");
     if ((await activeAccounts(ctx)).length === 0) {
       throw new ConvexError({ code: "PAYMENTS_DISABLED", message: "Payments are not available yet. Please try again later." });
     }
-
-    const settings = await getSettings(ctx);
-    const freshAfter = Date.now() - settings.pendingPaymentTtlHours * 60 * 60 * 1000;
-    const recent = await ctx.db
-      .query("payments")
-      .withIndex("by_user", (q) => q.eq("userId", user._id).gt("createdAt", freshAfter))
-      .collect();
-    const reusable = recent.find(
-      (p) => p.planId === plan._id && p.provider === "manual" && p.status === "pending" && !p.proofSubmittedAt && !p.processedAt,
-    );
-    if (reusable) return { reference: reusable.reference };
-
-    const tier = planTierOf(plan);
-    if (!tier) throw new ConvexError("This plan is not available.");
-    await enforceRateLimit(ctx, `checkout:${user._id}`, { max: 10, windowMs: 60 * 60 * 1000 });
-    const active = await getActiveSubscription(ctx, user._id);
-    const reference = await newReference(ctx);
-    const now = Date.now();
-    await ctx.db.insert("payments", {
-      userId: user._id,
-      planId: plan._id,
-      planCode: plan.code,
-      // Terms (including the membership tier) are fixed when checkout starts.
-      planSnapshot: {
-        name: plan.name,
-        contactAllowance: plan.contactAllowance,
-        billingInterval: plan.billingInterval,
-        advancedFilters: plan.perks.advancedFilters,
-        tier,
-      },
-      provider: "manual",
-      reference,
-      amount: plan.price,
-      currency: plan.currency,
-      status: "pending",
-      purpose: !active ? "new" : active.planId === plan._id ? "renewal" : "change",
-      createdAt: now,
-      updatedAt: now,
-    });
-    return { reference };
+    const p = await startPayment(ctx, user, plan, { provider: "manual", amount: plan.price, currency: plan.currency });
+    return { reference: p.reference };
   },
 });
 
@@ -260,6 +284,7 @@ export const approve = mutation({
       targetId: p._id,
       metadata: { reference: p.reference, amount: p.amount, transactionRef: p.payerTransactionRef ?? null },
     });
+    await ctx.scheduler.runAfter(0, internal.telegram.notify.paymentResult, { paymentId: p._id });
     const user = await ctx.db.get(p.userId);
     if (user?.email) {
       await ctx.scheduler.runAfter(0, internal.payments.sendConfirmationEmail, {
@@ -292,6 +317,7 @@ export const reject = mutation({
       updatedAt: now,
     });
     await logAudit(ctx, { adminId: admin._id, action: "payment.rejected", targetType: "payment", targetId: p._id, metadata: { reference: p.reference, reason } });
+    await ctx.scheduler.runAfter(0, internal.telegram.notify.paymentResult, { paymentId: p._id });
     const user = await ctx.db.get(p.userId);
     if (user?.email) {
       await ctx.scheduler.runAfter(0, internal.payments.sendRejectionEmail, {
@@ -357,6 +383,7 @@ export const adminList = query({
         reviewNote: p.reviewNote ?? null,
         failureReason: p.failureReason ?? null,
         refundNote: p.refundNote ?? null,
+        telegramChargeId: p.telegramChargeId ?? null,
         createdAt: p.createdAt,
         verifiedAt: p.verifiedAt ?? null,
       });
@@ -412,14 +439,8 @@ export const setRefundStatus = mutation({
     if (p.status !== "success" && p.status !== "refund_pending") throw new ConvexError("Only successful payments can be refunded.");
     const note = args.note.trim();
     if (note.length < 3) throw new ConvexError("Please add a short note explaining the refund.");
-    const now = Date.now();
-    await ctx.db.patch(p._id, { status: args.status, refundNote: note.slice(0, 500), updatedAt: now });
-    if (args.status === "refunded" && p.subscriptionId) {
-      const sub = await ctx.db.get(p.subscriptionId);
-      if (sub && sub.status === "active") {
-        await ctx.db.patch(sub._id, { status: "cancelled", cancelledAt: now, cancelReason: "refunded", updatedAt: now });
-      }
-    }
+    if (args.status === "refunded") await markRefunded(ctx, p, note);
+    else await ctx.db.patch(p._id, { status: args.status, refundNote: note.slice(0, 500), updatedAt: Date.now() });
     await logAudit(ctx, { adminId: admin._id, action: `payment.${args.status}`, targetType: "payment", targetId: p._id, metadata: { reference: p.reference, note } });
   },
 });

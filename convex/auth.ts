@@ -1,6 +1,8 @@
+import { ConvexCredentials } from "@convex-dev/auth/providers/ConvexCredentials";
 import { Password } from "@convex-dev/auth/providers/Password";
 import { convexAuth } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
+import { internal } from "./_generated/api";
 import { ResendOTPPasswordReset } from "./passwordReset";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -29,6 +31,16 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
         }
       },
       reset: ResendOTPPasswordReset,
+    }),
+    // Telegram Mini App sign-in for accounts that have linked Telegram.
+    // initData is verified on the server (see convex/telegram/auth.ts).
+    ConvexCredentials({
+      id: "telegram",
+      authorize: async (credentials, ctx) => {
+        const initData = typeof credentials.initData === "string" ? credentials.initData : "";
+        if (!initData) return null;
+        return await ctx.runMutation(internal.telegram.auth.signInWithInitData, { initData });
+      },
     }),
   ],
   callbacks: {

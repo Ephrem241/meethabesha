@@ -98,6 +98,7 @@ export const adminList = query({
           usedCredits: c?.usedCredits ?? 0,
           remainingCredits: c?.remainingCredits ?? 0,
           cancelReason: s.cancelReason ?? null,
+          paymentProvider: s.paymentProvider,
         };
       }),
     );

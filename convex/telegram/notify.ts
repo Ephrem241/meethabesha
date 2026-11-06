@@ -1,0 +1,132 @@
+import { v } from "convex/values";
+import { internal } from "../_generated/api";
+import { internalAction, internalMutation, internalQuery } from "../_generated/server";
+import { emailConfigured, sendEmail } from "../lib/email";
+import { t } from "../lib/i18n";
+import { accountByUser } from "../lib/telegram/accounts";
+import { botConfigured, callTelegram, TelegramApiError } from "../lib/telegram/api";
+import type { InlineKeyboard } from "../lib/telegram/types";
+
+/**
+ * Proactive bot messages. All are no-ops when the bot is not configured, the
+ * user has no linked Telegram account, or (for non-essential messages) the
+ * user turned notifications off. Message text never includes contact details.
+ */
+
+const siteName = () => process.env.SITE_NAME ?? "Meethabesha";
+
+export const recipient = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    const account = await accountByUser(ctx, userId);
+    const user = await ctx.db.get(userId);
+    if (!account || !user) return null;
+    return {
+      telegramUserId: account.telegramUserId,
+      locale: account.locale,
+      notifications: account.notifications,
+      botBlocked: !!account.botBlocked,
+      email: user.email ?? null,
+      telegramName: account.username ? `@${account.username}` : (account.firstName ?? "Telegram"),
+    };
+  },
+});
+
+export const markBlocked = internalMutation({
+  args: { telegramUserId: v.string(), blocked: v.boolean() },
+  handler: async (ctx, args) => {
+    const account = await ctx.db
+      .query("telegramAccounts")
+      .withIndex("by_telegram", (q) => q.eq("telegramUserId", args.telegramUserId))
+      .unique();
+    if (account && !!account.botBlocked !== args.blocked) await ctx.db.patch(account._id, { botBlocked: args.blocked });
+  },
+});
+
+/** Sends a plain-text message; records when the user has blocked the bot. Returns false on failure. */
+export const send = internalAction({
+  args: { telegramUserId: v.string(), text: v.string(), keyboard: v.optional(v.any()), protect: v.optional(v.boolean()) },
+  handler: async (ctx, a): Promise<boolean> => {
+    if (!botConfigured()) return false;
+    try {
+      await callTelegram("sendMessage", {
+        chat_id: a.telegramUserId,
+        text: a.text.slice(0, 4096),
+        reply_markup: a.keyboard as InlineKeyboard | undefined,
+        protect_content: a.protect ?? false,
+        link_preview_options: { is_disabled: true },
+      });
+      return true;
+    } catch (e) {
+      if (e instanceof TelegramApiError && e.isBlocked) await ctx.runMutation(internal.telegram.notify.markBlocked, { telegramUserId: a.telegramUserId, blocked: true });
+      else console.error("Telegram send failed", e instanceof Error ? e.message : "unknown");
+      return false;
+    }
+  },
+});
+
+/** After a link is created: confirm in Telegram and email the account owner (takeover detection). */
+export const linked = internalAction({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    const r = await ctx.runQuery(internal.telegram.notify.recipient, { userId });
+    if (!r) return;
+    await ctx.runAction(internal.telegram.notify.send, {
+      telegramUserId: r.telegramUserId,
+      text: t(r.locale, "link.success", { email: r.email ?? "", site: siteName() }),
+    });
+    if (r.email && emailConfigured()) {
+      const site = siteName();
+      const url = `${process.env.SITE_URL ?? ""}/dashboard/settings`;
+      try {
+        await sendEmail({
+          to: r.email,
+          subject: `Telegram connected to your ${site} account`,
+          text: `The Telegram account ${r.telegramName} was linked to your ${site} account. If this wasn't you, unlink it now at ${url} and change your password.`,
+          html: `<p>The Telegram account <strong>${escapeHtml(r.telegramName)}</strong> was linked to your ${escapeHtml(site)} account.</p><p>If this wasn't you, <a href="${url}">unlink it now</a> and change your password.</p>`,
+        });
+      } catch (e) {
+        console.error("Link email failed", e instanceof Error ? e.message : "unknown");
+      }
+    }
+  },
+});
+
+export const paymentInfo = internalQuery({
+  args: { paymentId: v.id("payments") },
+  handler: async (ctx, { paymentId }) => {
+    const p = await ctx.db.get(paymentId);
+    if (!p) return null;
+    return {
+      userId: p.userId,
+      status: p.status,
+      reference: p.reference,
+      planName: p.planSnapshot.name,
+      credits: p.planSnapshot.contactAllowance,
+      reason: p.reviewNote ?? "",
+      failureReason: p.failureReason ?? null,
+    };
+  },
+});
+
+/** Manual payment approved or rejected by staff (respects the user's notification setting). */
+export const paymentResult = internalAction({
+  args: { paymentId: v.id("payments") },
+  handler: async (ctx, { paymentId }) => {
+    if (!botConfigured()) return;
+    const p = await ctx.runQuery(internal.telegram.notify.paymentInfo, { paymentId });
+    if (!p) return;
+    const r = await ctx.runQuery(internal.telegram.notify.recipient, { userId: p.userId });
+    if (!r || !r.notifications || r.botBlocked) return;
+    let text: string | null = null;
+    if (p.status === "success") text = t(r.locale, "membership.paymentSuccess", { plan: p.planName, credits: p.credits });
+    else if (p.status === "failed" && p.failureReason === "proof_rejected")
+      text = t(r.locale, "membership.paymentRejected", { plan: p.planName, reference: p.reference, reason: p.reason });
+    else if (p.status === "refunded") text = t(r.locale, "membership.paymentRefunded", { reference: p.reference });
+    if (text) await ctx.runAction(internal.telegram.notify.send, { telegramUserId: r.telegramUserId, text });
+  },
+});
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
