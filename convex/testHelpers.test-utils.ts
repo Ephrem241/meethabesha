@@ -3,8 +3,9 @@
  * lives in convex-test's in-memory database.
  */
 import { convexTest } from "convex-test";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { BLUR_VERSION, type Photo } from "./lib/photos";
 import type { MembershipTier } from "./lib/tiers";
 import schema from "./schema";
 import { modules } from "./test.setup";
@@ -108,19 +109,39 @@ export async function storeTestImage(t: T, type = "image/png") {
   return await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), unique], { type })));
 }
 
-/** Gives a profile photos directly: each entry is an original plus (optionally) its blurred copy. */
-export async function setPhotos(t: T, profileId: Id<"profiles">, photos: { storageId: Id<"_storage">; blurredStorageId?: Id<"_storage"> }[]) {
+/** Gives a profile photos directly (any photo state, e.g. legacy browser-blurred or quarantined). */
+export async function setPhotos(t: T, profileId: Id<"profiles">, photos: Photo[]) {
   await t.run((ctx) => ctx.db.patch(profileId, { photos }));
 }
 
-/** Adds one original + blurred photo pair to a profile and returns both storage ids. */
+/** Adds one photo with a server-made blurred derivative (as the pipeline leaves it) and returns both storage ids. */
 export async function addPhotoPair(t: T, profileId: Id<"profiles">) {
   const [original, blurred] = [await storeTestImage(t), await storeTestImage(t)];
   await t.run(async (ctx) => {
     const p = (await ctx.db.get(profileId))!;
-    await ctx.db.patch(profileId, { photos: [...p.photos, { storageId: original, blurredStorageId: blurred }] });
+    const photo: Photo = { storageId: original, blurredStorageId: blurred, status: "ready", blurVersion: BLUR_VERSION, attempt: 1, faces: 1, processedAt: Date.now() };
+    await ctx.db.patch(profileId, { photos: [...p.photos, photo] });
   });
   return { original, blurred };
+}
+
+/** Pipeline jobs scheduled so far: [profileId, storageId, attempt] of each pending processPhoto run. */
+export async function scheduledPhotoJobs(t: T) {
+  const jobs = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+  return jobs
+    .filter((j) => j.name.includes("imaging/pipeline") && j.state.kind === "pending")
+    .map((j) => j.args[0] as { profileId: Id<"profiles">; storageId: Id<"_storage">; attempt: number });
+}
+
+/** Simulates the server pipeline finishing a photo (the Node action itself is tested in imaging/engine.test.ts). */
+export async function finishPhoto(
+  t: T,
+  job: { profileId: Id<"profiles">; storageId: Id<"_storage">; attempt: number },
+  outcome: "ready" | "needs_review" | "failed",
+) {
+  const blurredStorageId = outcome === "ready" ? await storeTestImage(t, "image/jpeg") : undefined;
+  await t.mutation(internal.photos.finishProcessing, { ...job, outcome, blurredStorageId, faces: outcome === "ready" ? 1 : undefined, error: outcome === "ready" ? undefined : "test" });
+  return blurredStorageId;
 }
 
 /** The raw storage URL of a file — the kind of URL that must never reach customers. */

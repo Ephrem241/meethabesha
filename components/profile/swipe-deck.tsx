@@ -19,14 +19,11 @@ export function SwipeDeck({
   favoriteIds,
   onNeedMore,
   canLoadMore,
-  originals,
 }: {
   profiles: PublicProfile[];
   favoriteIds: Set<string>;
   onNeedMore: () => void;
   canLoadMore: boolean;
-  /** Signed original photos for profiles the viewer's membership covers. */
-  originals?: Record<string, string[]>;
 }) {
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -69,11 +66,11 @@ export function SwipeDeck({
       <div className="relative aspect-[3/4.2] w-full">
         {next && (
           <div className="absolute inset-0 translate-y-3 scale-[0.94] overflow-hidden rounded-[1.75rem] opacity-50 ring-1 ring-ivory/10">
-            <ProfilePhoto src={originals?.[next._id]?.[0] ?? next.photoUrls[0]} unoptimized={!!originals?.[next._id]?.[0]} name={next.displayName} sizes="400px" className="h-full w-full" />
+            <ProfilePhoto src={next.photoUrls[0]} name={next.displayName} sizes="400px" className="h-full w-full" />
           </div>
         )}
         <AnimatePresence initial={false} custom={direction}>
-          <SwipeCard key={current._id} profile={current} original={originals?.[current._id]?.[0]} direction={direction} onSwipe={advance} />
+          <SwipeCard key={current._id} profile={current} direction={direction} onSwipe={advance} />
         </AnimatePresence>
       </div>
       <div className="mt-8 flex items-center justify-center gap-6">
@@ -92,7 +89,7 @@ export function SwipeDeck({
   );
 }
 
-function SwipeCard({ profile, original, direction, onSwipe }: { profile: PublicProfile; original?: string; direction: 1 | -1; onSwipe: (d: 1 | -1) => void }) {
+function SwipeCard({ profile, direction, onSwipe }: { profile: PublicProfile; direction: 1 | -1; onSwipe: (d: 1 | -1) => void }) {
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-200, 200], [-14, 14]);
   const likeOpacity = useTransform(x, [20, 120], [0, 1]);
@@ -113,13 +110,13 @@ function SwipeCard({ profile, original, direction, onSwipe }: { profile: PublicP
       animate={{ scale: 1, opacity: 1 }}
       exit={{ x: direction * 420, opacity: 0, rotate: direction * 18, transition: { duration: 0.3 } }}
     >
-      <ProfilePhoto src={original ?? profile.photoUrls[0]} unoptimized={!!original} name={profile.displayName} sizes="400px" priority className="pointer-events-none h-full w-full" monogramClassName="text-8xl" />
+      <ProfilePhoto src={profile.photoUrls[0]} name={profile.displayName} sizes="400px" priority className="pointer-events-none h-full w-full" monogramClassName="text-8xl" />
       <motion.span style={{ opacity: likeOpacity }} className="absolute left-5 top-6 -rotate-12 rounded-xl border-2 border-success px-3 py-1 text-lg font-bold uppercase text-success">Save</motion.span>
       <motion.span style={{ opacity: nopeOpacity }} className="absolute right-5 top-6 rotate-12 rounded-xl border-2 border-error px-3 py-1 text-lg font-bold uppercase text-error">Skip</motion.span>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/55 to-transparent p-5 pt-28">
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
           <TierBadge tier={profile.category} size="md" />
-          {!original && profile.photoUrls.length > 0 && <BlurBadge size="md" />}
+          {profile.photoUrls.length > 0 && <BlurBadge size="md" />}
         </div>
         <div className="flex items-center gap-2">
           <h3 className="font-display text-3xl">{profile.displayName}, <span className="font-sans font-light">{profile.age}</span></h3>

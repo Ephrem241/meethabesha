@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { logAudit } from "./lib/audit";
+import { newPhoto, scheduleProcessing } from "./lib/photos";
 import { buildSearchText } from "./lib/profiles";
 import { validateUploadedImages } from "./lib/storage";
 
@@ -99,25 +100,29 @@ export const generateUploadUrl = internalMutation({
 });
 
 /**
- * Replaces the photos of a DEMO profile with already-uploaded sample photos
- * (original + face-blurred copy). Refuses non-demo profiles.
+ * Replaces the photos of a DEMO profile with already-uploaded ORIGINALS and
+ * queues them for the server face blur, exactly like an admin upload: they
+ * stay hidden until their blurred derivative exists. Refuses non-demo profiles.
  */
 export const attachDemoPhotos = internalMutation({
   args: {
     displayName: v.string(),
-    photos: v.array(v.object({ storageId: v.id("_storage"), blurredStorageId: v.id("_storage") })),
+    photos: v.array(v.object({ storageId: v.id("_storage") })),
   },
   handler: async (ctx, args) => {
     const matches = (await ctx.db.query("profiles").collect()).filter((p) => p.isDemo && p.displayName === args.displayName);
     if (matches.length !== 1) throw new ConvexError(`Expected exactly one demo profile named ${args.displayName}, found ${matches.length}.`);
     const p = matches[0];
-    await validateUploadedImages(ctx, args.photos.flatMap((ph) => [ph.storageId, ph.blurredStorageId]));
+    await validateUploadedImages(ctx, args.photos.map((ph) => ph.storageId));
     for (const ph of p.photos) {
       await ctx.storage.delete(ph.storageId);
       if (ph.blurredStorageId) await ctx.storage.delete(ph.blurredStorageId);
     }
-    await ctx.db.patch(p._id, { photos: args.photos, updatedAt: Date.now() });
+    const now = Date.now();
+    const photos = args.photos.map((ph) => newPhoto(ph.storageId, now));
+    await ctx.db.patch(p._id, { photos, updatedAt: now });
+    await scheduleProcessing(ctx, p._id, photos);
     await logAudit(ctx, { action: "seed.demo_photos", targetType: "profile", targetId: p._id, metadata: { count: args.photos.length } });
-    return `${args.displayName}: ${args.photos.length} photo(s) attached.`;
+    return `${args.displayName}: ${args.photos.length} photo(s) attached; face blurring is running on the server.`;
   },
 });

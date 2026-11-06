@@ -10,6 +10,7 @@ import {
   insertProfile,
   seedPlans,
   setup,
+  storageIdsOf,
   subscribe,
   type As,
   type T,
@@ -21,7 +22,6 @@ import {
  */
 
 const firstPage = { paginationOpts: { numItems: 100, cursor: null } };
-const bucket = () => Math.floor(Date.now() / 300_000);
 const ALLOWANCE: Record<MembershipTier, number> = { VIP: 3, VVIP: 10, SUPER_VVIP: 30 };
 
 /** The business rule, written out independently of the code under test. */
@@ -49,9 +49,10 @@ describe("membership × category access matrix", () => {
     const plans = await seedPlans(t);
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const profiles = {} as Record<MembershipTier, Id<"profiles">>;
+    const photos = {} as Record<MembershipTier, { original: Id<"_storage">; blurred: Id<"_storage"> }>;
     for (const c of MEMBERSHIP_TIERS) {
       profiles[c] = await insertProfile(t, admin.id, { name: `Cat ${c}`, category: c });
-      await addPhotoPair(t, profiles[c]);
+      photos[c] = await addPhotoPair(t, profiles[c]);
     }
 
     const viewers: Viewer[] = [{ label: "anonymous", as: null, tier: null }];
@@ -69,17 +70,18 @@ describe("membership × category access matrix", () => {
     for (const viewer of viewers) {
       const as = viewer.as ?? t;
       const discovered = new Set((await as.query(api.profiles.discover, firstPage)).page.map((p) => p._id));
-      const originals = await as.query(api.images.originals, { profileIds: Object.values(profiles), bucket: bucket() });
 
       for (const category of MEMBERSHIP_TIERS) {
         const id = profiles[category];
         const allowed = !!viewer.staff || (viewer.tier !== null && EXPECTED[viewer.tier].includes(category));
         const where = `${viewer.label} → ${category}`;
 
-        expect(!!(await as.query(api.profiles.get, { id })), `get: ${where}`).toBe(allowed);
+        const profile = await as.query(api.profiles.get, { id });
+        expect(!!profile, `get: ${where}`).toBe(allowed);
         expect(discovered.has(id), `discover: ${where}`).toBe(allowed);
         expect(!!(await as.query(api.unlocks.statusForProfile, { profileId: id })), `status: ${where}`).toBe(allowed);
-        expect((originals[id]?.length ?? 0) > 0, `originals: ${where}`).toBe(allowed);
+        // Membership controls which profiles are visible, never the photos: always the blurred derivative.
+        if (profile) expect(storageIdsOf(profile.photoUrls), `photos: ${where}`).toEqual([photos[category].blurred]);
 
         const code = await errorCode(as.mutation(api.unlocks.unlock, { profileId: id }));
         const expectedCode = !viewer.as

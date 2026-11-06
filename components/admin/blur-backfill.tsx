@@ -1,104 +1,64 @@
 "use client";
 
-import { useConvex, useMutation, useQuery } from "convex/react";
-import { RefreshCcw, ScanFace } from "lucide-react";
+import { useMutation, useQuery } from "convex/react";
+import { CheckCircle2, Loader2, RefreshCcw, ScanFace, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
-import { fetchAndBlur } from "@/lib/face-blur";
-import { useImageBucket } from "@/hooks/use-image-bucket";
-import { uploadBlob } from "@/lib/upload";
-
-const BUCKET_MS = 5 * 60 * 1000;
+import { errorMessage } from "@/lib/errors";
 
 /**
- * Original-photo URLs are short-lived signed links (about 10 minutes). Long
- * blur runs ask the server for fresh ones every few minutes.
+ * Status of the server face blur across all profiles: what's processing, what's
+ * quarantined for review (hidden from customers), and a server-side
+ * "Reprocess all" (no need to keep the page open).
  */
-function freshUrls(load: (bucket: number) => Promise<{ storageId: Id<"_storage">; url: string }[]>) {
-  let loadedAt = 0;
-  let urls = new Map<string, string>();
-  return async (storageId: Id<"_storage">) => {
-    if (Date.now() - loadedAt > 4 * 60 * 1000) {
-      urls = new Map((await load(Math.floor(Date.now() / BUCKET_MS))).map((p) => [p.storageId, p.url]));
-      loadedAt = Date.now();
-    }
-    const url = urls.get(storageId);
-    if (!url) throw new Error("The original photo is no longer available.");
-    return url;
-  };
-}
-
-/**
- * Regenerates every photo's blurred copy with the current head-only blur.
- * Runs in the admin's browser (blurring is client-side). Photos where no head
- * is found stay fully blurred and are listed so an admin can place the blur.
- */
-export function ReblurAllPhotos() {
-  const convex = useConvex();
-  const getUploadUrl = useMutation(api.adminProfiles.generateUploadUrl);
-  const setBlurredPhoto = useMutation(api.adminProfiles.setBlurredPhoto);
+export function PhotoProcessingBanner({ canWrite }: { canWrite: boolean }) {
+  const summary = useQuery(api.adminProfiles.processingSummary, {});
+  const reprocessAll = useMutation(api.adminProfiles.reprocessAll);
   const [confirm, setConfirm] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [needsManual, setNeedsManual] = useState<{ profileId: Id<"profiles">; displayName: string; count: number }[] | null>(null);
-
-  const start = async () => {
-    setConfirm(false);
-    setNeedsManual(null);
-    setProgress({ done: 0, total: 0 });
-    try {
-      const load = (bucket: number) => convex.query(api.adminProfiles.allPhotos, { bucket });
-      const list = await load(Math.floor(Date.now() / BUCKET_MS));
-      const urlFor = freshUrls(load);
-      const manual = new Map<Id<"profiles">, { profileId: Id<"profiles">; displayName: string; count: number }>();
-      let failed = 0;
-      setProgress({ done: 0, total: list.length });
-      for (const [i, ph] of list.entries()) {
-        try {
-          const r = await fetchAndBlur(await urlFor(ph.storageId));
-          const blurredStorageId = await uploadBlob(r.blob, () => getUploadUrl(), "blurred photo");
-          await setBlurredPhoto({ id: ph.profileId, storageId: ph.storageId, blurredStorageId });
-          if (r.needsManual) {
-            const m = manual.get(ph.profileId) ?? { profileId: ph.profileId, displayName: ph.displayName, count: 0 };
-            m.count++;
-            manual.set(ph.profileId, m);
-          }
-        } catch (err) {
-          failed++;
-          console.error(`Re-blurring a photo of ${ph.displayName} failed`, err);
-        }
-        setProgress({ done: i + 1, total: list.length });
-      }
-      setNeedsManual([...manual.values()]);
-      if (failed) toast.error(`${failed} photo${failed === 1 ? "" : "s"} could not be re-blurred. Please try again.`);
-      else toast.success(`Re-blurred ${list.length} photo${list.length === 1 ? "" : "s"}.`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not load the photos.");
-    } finally {
-      setProgress(null);
-    }
-  };
+  const [busy, setBusy] = useState(false);
+  if (!summary) return null;
+  const { counts, quarantined } = summary;
+  const total = counts.live + counts.processing + counts.needs_review + counts.failed;
+  if (total === 0) return null;
+  const byProfile = new Map<string, { profileId: string; displayName: string; count: number }>();
+  for (const q of quarantined) {
+    const m = byProfile.get(q.profileId) ?? { profileId: q.profileId, displayName: q.displayName, count: 0 };
+    m.count++;
+    byProfile.set(q.profileId, m);
+  }
+  const quarantinedCount = counts.needs_review + counts.failed;
 
   return (
-    <div className="mb-4 rounded-2xl bg-ivory/5 p-4 text-sm ring-1 ring-line">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mb-4 space-y-3">
+      <div className="flex flex-col gap-3 rounded-2xl bg-ivory/5 p-4 text-sm ring-1 ring-line sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-start gap-2 text-muted">
           <ScanFace className="mt-0.5 size-4 shrink-0 text-gold" />
-          {progress
-            ? `Re-blurring photos… ${progress.done} of ${progress.total}. Keep this page open.`
-            : "Customers see each photo with only the head blurred. Re-blur all photos to apply the latest blur to older ones."}
+          <span>
+            Faces are blurred on the server for every photo; customers only ever see the blurred version.{" "}
+            <span className="inline-flex flex-wrap gap-x-3 text-ivory/85">
+              <span className="inline-flex items-center gap-1"><CheckCircle2 className="size-3.5 text-success" /> {counts.live} live</span>
+              {counts.processing > 0 && <span className="inline-flex items-center gap-1"><Loader2 className="size-3.5 animate-spin text-gold" /> {counts.processing} processing</span>}
+              {quarantinedCount > 0 && <span className="inline-flex items-center gap-1 text-error"><ShieldAlert className="size-3.5" /> {quarantinedCount} need review</span>}
+              {counts.outdated > 0 && <span className="text-gold">{counts.outdated} queued for the latest blur</span>}
+            </span>
+          </span>
         </p>
-        <Button size="sm" variant="secondary" onClick={() => setConfirm(true)} loading={!!progress} className="shrink-0"><RefreshCcw /> Re-blur all photos</Button>
+        {canWrite && (
+          <Button size="sm" variant="secondary" onClick={() => setConfirm(true)} loading={busy} className="shrink-0"><RefreshCcw /> Reprocess all</Button>
+        )}
       </div>
-      {needsManual && needsManual.length > 0 && (
-        <div className="mt-3 rounded-xl bg-warning/10 p-3 text-warning ring-1 ring-warning/30">
-          No head was found in these photos, so they are fully blurred. Open each profile and use “Place” to blur just the head:
+      {quarantinedCount > 0 && (
+        <div className="rounded-2xl bg-error/10 p-4 text-sm text-error ring-1 ring-error/30">
+          <p className="flex items-start gap-2">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+            These photos are hidden from customers because no face was found automatically or processing failed. Open each profile and use “Place” to mark the heads, or “Blur all”.
+          </p>
           <ul className="mt-2 flex flex-wrap gap-2">
-            {needsManual.map((m) => (
+            {[...byProfile.values()].map((m) => (
               <li key={m.profileId}>
                 <Link href={`/admin/profiles/${m.profileId}`} className="rounded-full bg-black/30 px-2.5 py-1 text-ivory hover:underline">{m.displayName} ({m.count})</Link>
               </li>
@@ -109,59 +69,23 @@ export function ReblurAllPhotos() {
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
-        title="Re-blur every photo?"
-        description="Every customer-facing photo is regenerated from its original with the head-only blur, including any blur you placed by hand. Keep this page open until it finishes."
-        confirmLabel="Re-blur all"
-        onConfirm={start}
+        title="Reprocess every photo?"
+        description="The server re-makes every customer photo from its original, a few at a time; photos stay live meanwhile. Hand-placed and whole-photo blurs are kept. Any photo where no face is found is hidden until you review it."
+        confirmLabel="Reprocess all"
+        loading={busy}
+        onConfirm={async () => {
+          setBusy(true);
+          try {
+            const n = await reprocessAll({});
+            toast.success(`Reprocessing ${n} photo${n === 1 ? "" : "s"} on the server.`);
+            setConfirm(false);
+          } catch (err) {
+            toast.error(errorMessage(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
       />
-    </div>
-  );
-}
-
-/**
- * Photos uploaded before face blurring existed (or whose blur failed) are not
- * shown to customers. This banner blurs them all in the admin's browser.
- */
-export function BlurBackfillBanner() {
-  const convex = useConvex();
-  const bucket = useImageBucket();
-  const pending = useQuery(api.adminProfiles.photosNeedingBlur, { bucket });
-  const getUploadUrl = useMutation(api.adminProfiles.generateUploadUrl);
-  const setBlurredPhoto = useMutation(api.adminProfiles.setBlurredPhoto);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-
-  if (!pending || (pending.length === 0 && !progress)) return null;
-
-  const start = async () => {
-    const list = [...pending];
-    const urlFor = freshUrls((b) => convex.query(api.adminProfiles.allPhotos, { bucket: b }));
-    let failed = 0;
-    setProgress({ done: 0, total: list.length });
-    for (const [i, ph] of list.entries()) {
-      try {
-        const r = await fetchAndBlur(await urlFor(ph.storageId));
-        const blurredStorageId = await uploadBlob(r.blob, () => getUploadUrl(), "blurred photo");
-        await setBlurredPhoto({ id: ph.profileId, storageId: ph.storageId, blurredStorageId });
-      } catch (err) {
-        failed++;
-        console.error(`Blurring a photo of ${ph.displayName} failed`, err);
-      }
-      setProgress({ done: i + 1, total: list.length });
-    }
-    setProgress(null);
-    if (failed) toast.error(`${failed} photo${failed === 1 ? "" : "s"} could not be blurred. Please try again.`);
-    else toast.success(`Blurred ${list.length} photo${list.length === 1 ? "" : "s"}. Their previews are now public.`);
-  };
-
-  return (
-    <div className="mb-4 flex flex-col gap-3 rounded-2xl bg-warning/10 p-4 text-sm text-warning ring-1 ring-warning/30 sm:flex-row sm:items-center sm:justify-between">
-      <p className="flex items-start gap-2">
-        <ScanFace className="mt-0.5 size-4 shrink-0" />
-        {progress
-          ? `Blurring heads… ${progress.done} of ${progress.total}. Keep this page open.`
-          : `${pending.length} photo${pending.length === 1 ? " is" : "s are"} hidden from customers until they are blurred.`}
-      </p>
-      <Button size="sm" onClick={start} loading={!!progress} className="shrink-0">Blur now</Button>
     </div>
   );
 }

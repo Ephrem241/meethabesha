@@ -5,11 +5,11 @@
  *
  * Usage: node scripts/seed-demo-photos.mjs <folder> [--prod]
  *
- * The folder holds, per demo profile, an original and its face-blurred copy:
- *   selam.jpg  selam.blurred.jpg  dawit.jpg  dawit.blurred.jpg ...
- * Extra photos for the same profile: selam-2.jpg + selam-2.blurred.jpg.
- * Blurred copies are made with lib/face-blur.ts (the same code the admin
- * upload page uses), e.g. by uploading through /admin or running it in a browser.
+ * The folder holds the ORIGINAL photos, named after each demo profile:
+ *   selam.jpg  dawit.jpg  hanna.jpg ...
+ * Extra photos for the same profile: selam-2.jpg, selam-3.jpg.
+ * Faces are blurred on the server after upload (convex/imaging), exactly as
+ * for photos uploaded in /admin; photos stay hidden until that has run.
  */
 import { execFileSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
@@ -42,21 +42,19 @@ async function upload(path) {
   return (await res.json()).storageId;
 }
 
-const files = (await readdir(folder)).filter((f) => TYPES[extname(f).toLowerCase()]);
-const originals = files.filter((f) => !f.includes(".blurred.")).sort();
+// Pre-blurred copies from the old workflow are ignored: blurring now always happens on the server.
+const files = (await readdir(folder)).filter((f) => TYPES[extname(f).toLowerCase()] && !f.includes(".blurred.")).sort();
 const byProfile = new Map();
-for (const f of originals) {
+for (const f of files) {
   const base = f.slice(0, -extname(f).length);
-  const blurred = files.find((b) => b.startsWith(`${base}.blurred.`));
-  if (!blurred) throw new Error(`Missing blurred copy for ${f} (expected ${base}.blurred.jpg)`);
   const name = base.replace(/-\d+$/, "");
   const displayName = name.charAt(0).toUpperCase() + name.slice(1);
   if (!byProfile.has(displayName)) byProfile.set(displayName, []);
-  byProfile.get(displayName).push({ original: join(folder, f), blurred: join(folder, blurred) });
+  byProfile.get(displayName).push(join(folder, f));
 }
 
-for (const [displayName, photos] of byProfile) {
+for (const [displayName, paths] of byProfile) {
   const uploaded = [];
-  for (const ph of photos) uploaded.push({ storageId: await upload(ph.original), blurredStorageId: await upload(ph.blurred) });
+  for (const path of paths) uploaded.push({ storageId: await upload(path) });
   console.log(convexRun("seed:attachDemoPhotos", { displayName, photos: uploaded }));
 }

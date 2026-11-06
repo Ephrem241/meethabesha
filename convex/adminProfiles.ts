@@ -4,11 +4,12 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import { SAMPLE_LIMIT } from "./lib/access";
 import { logAudit } from "./lib/audit";
 import { ageFromDob, isValidIsoDate, MIN_AGE } from "./lib/dates";
-import { expiringTokenDeadline, originalImageUrl } from "./lib/imageTokens";
+import { expiringTokenDeadline, staffImageUrl } from "./lib/imageTokens";
 import { hasPermission, requirePermission } from "./lib/permissions";
+import { BLUR_VERSION, isPublishable, markAllForReprocessing, newPhoto, queued, scheduleProcessing, type Photo } from "./lib/photos";
 import { buildSearchText, categoryOf } from "./lib/profiles";
 import { validateUploadedImages } from "./lib/storage";
-import { consentStatus, membershipTier, publicationStatus, verificationStatus } from "./lib/validators";
+import { consentStatus, manualHead, membershipTier, publicationStatus, verificationStatus } from "./lib/validators";
 
 const MAX_PHOTOS = 12;
 const PHONE_RE = /^\+?[0-9 ()-]{7,20}$/;
@@ -146,10 +147,17 @@ function ageVerificationPatch(
 /** Fields that take a profile offline. A hidden profile can never stay a free sample. */
 const HIDE = { publicationStatus: "hidden" as const, featured: false };
 
-/** Signed staff URL (admins: original; any staff: blurred copy). Null without a time bucket. */
+/** Signed staff URL (admins: original; any staff: blurred derivative). Null without a time bucket. */
 async function staffPhotoUrl(viewerId: Id<"users">, profileId: Id<"profiles">, storageId: Id<"_storage">, bucket: number | undefined) {
   if (bucket === undefined) return null;
-  return await originalImageUrl("s", viewerId, profileId, storageId, expiringTokenDeadline());
+  return await staffImageUrl(viewerId, profileId, storageId, expiringTokenDeadline());
+}
+
+/** Customer-facing state of a photo, for the admin panel. */
+function photoState(ph: Photo): "processing" | "live" | "needs_review" | "failed" {
+  if (ph.status === "needs_review" || ph.status === "failed") return ph.status;
+  if (isPublishable(ph)) return "live";
+  return "processing";
 }
 
 async function getContact(ctx: QueryCtx, profileId: Id<"profiles">) {
@@ -204,7 +212,7 @@ export const list = query({
     return await Promise.all(
       rows.map(async (p) => {
         const c = canSeeConsent ? await getContact(ctx, p._id) : null;
-        // Thumbnails show the blurred preview (originals only on the detail page).
+        // Thumbnails show the blurred derivative (originals only on the detail page, for admins).
         const thumb = p.photos.find((ph) => ph.blurredStorageId)?.blurredStorageId;
         const main = thumb ? await staffPhotoUrl(viewer._id, p._id, thumb, args.bucket) : null;
         return {
@@ -217,7 +225,9 @@ export const list = query({
           featured: p.featured,
           category: categoryOf(p),
           photoCount: p.photos.length,
-          unblurredPhotos: p.photos.filter((ph) => !ph.blurredStorageId).length,
+          // Photos customers can't see yet: still processing, or quarantined for review.
+          hiddenPhotos: p.photos.filter((ph) => !isPublishable(ph)).length,
+          quarantinedPhotos: p.photos.filter((ph) => ph.status === "needs_review" || ph.status === "failed").length,
           mainPhotoUrl: main,
           consentStatus: c?.consentStatus ?? null,
           ageVerified: c ? !!c.ageVerifiedAt : null,
@@ -246,9 +256,14 @@ export const get = query({
       p.photos.map(async (ph) => ({
         storageId: ph.storageId,
         url: canOriginals ? await staffPhotoUrl(viewer._id, p._id, ph.storageId, args.bucket) : null,
-        // What non-members see; null means the photo is hidden from them until blurred.
+        // The server-made derivative every customer sees; null while processing or quarantined.
         blurredUrl: ph.blurredStorageId ? await staffPhotoUrl(viewer._id, p._id, ph.blurredStorageId, args.bucket) : null,
         hasBlurred: !!ph.blurredStorageId,
+        state: photoState(ph),
+        heads: ph.faces ?? null,
+        blurMode: ph.wholeBlur ? ("whole" as const) : ph.manualHeads?.length ? ("manual" as const) : ("auto" as const),
+        outdated: ph.blurVersion !== BLUR_VERSION,
+        error: ph.error ?? null,
       })),
     );
     const canContacts = hasPermission(viewer, "contacts.read");
@@ -343,13 +358,19 @@ export const generateUploadUrl = mutation({
   },
 });
 
-/** An uploaded photo: the original plus the face-blurred copy made in the admin's browser. */
-const photoInput = v.object({ storageId: v.id("_storage"), blurredStorageId: v.optional(v.id("_storage")) });
-type PhotoInput = { storageId: Id<"_storage">; blurredStorageId?: Id<"_storage"> };
+/**
+ * An uploaded photo: the ORIGINAL only. Clients can't supply a blurred copy;
+ * the customer-facing derivative is always made on the server
+ * (convex/imaging/pipeline.ts), and the photo stays hidden until it exists.
+ */
+const photoInput = v.object({ storageId: v.id("_storage") });
+type PhotoInput = { storageId: Id<"_storage"> };
 
-async function validatePhotos(ctx: MutationCtx, photos: PhotoInput[]) {
-  await validateUploadedImages(ctx, photos.flatMap((ph) => (ph.blurredStorageId ? [ph.storageId, ph.blurredStorageId] : [ph.storageId])));
-  return photos.map((ph) => ({ storageId: ph.storageId, blurredStorageId: ph.blurredStorageId }));
+async function validatePhotos(ctx: MutationCtx, photos: PhotoInput[], now: number): Promise<Photo[]> {
+  const ids = photos.map((ph) => ph.storageId);
+  if (new Set(ids).size !== ids.length) throw new ConvexError("The same file was added twice.");
+  await validateUploadedImages(ctx, ids);
+  return ids.map((id) => newPhoto(id, now));
 }
 
 async function deletePhotoFiles(ctx: MutationCtx, ph: { storageId: Id<"_storage">; blurredStorageId?: Id<"_storage"> }) {
@@ -372,8 +393,8 @@ export const create = mutation({
     const contact = validateContact(args);
     const consent = validateConsent(args);
     if (args.photos.length > MAX_PHOTOS) throw new ConvexError(`At most ${MAX_PHOTOS} photos.`);
-    const photos = await validatePhotos(ctx, args.photos);
     const now = Date.now();
+    const photos = await validatePhotos(ctx, args.photos, now);
     const id = await ctx.db.insert("profiles", {
       ...profile,
       category,
@@ -403,6 +424,8 @@ export const create = mutation({
       targetId: id,
       metadata: { displayName: profile.displayName, category, photos: args.photos.length, consentStatus: consent.consentStatus, ageVerified: !!args.ageVerified },
     });
+    // Every photo is face-blurred on the server before anyone but staff can see it.
+    await scheduleProcessing(ctx, id, photos);
 
     // Go live straight away when nothing blocks publishing (adult, documented
     // consent, photo consent). Identity verification is optional and can be
@@ -591,9 +614,10 @@ export const addPhotos = mutation({
     const admin = await requirePermission(ctx, "profiles.write");
     const p = await loadProfile(ctx, args.id);
     if (p.photos.length + args.photos.length > MAX_PHOTOS) throw new ConvexError(`At most ${MAX_PHOTOS} photos per profile.`);
-    const added = await validatePhotos(ctx, args.photos);
-    const c = await getContact(ctx, p._id);
+    if (args.photos.some((ph) => p.photos.some((x) => x.storageId === ph.storageId))) throw new ConvexError("That photo is already on this profile.");
     const now = Date.now();
+    const added = await validatePhotos(ctx, args.photos, now);
+    const c = await getContact(ctx, p._id);
     await ctx.db.patch(args.id, {
       photos: [...p.photos, ...added],
       // New photos on a published profile require photo consent to remain public.
@@ -602,60 +626,71 @@ export const addPhotos = mutation({
       updatedBy: admin._id,
     });
     await logAudit(ctx, { adminId: admin._id, action: "profile.photos_added", targetType: "profile", targetId: args.id, metadata: { count: args.photos.length } });
+    await scheduleProcessing(ctx, args.id, added);
   },
 });
 
 /**
- * Sets (or replaces) the face-blurred copy of a photo. Used when adding photos
- * that were uploaded before blurring existed, and to re-blur a photo whose
- * face was missed by detection.
+ * Re-runs the server face blur for one photo. This is how an admin resolves a
+ * quarantined photo: auto-detect again, blur the heads they placed by hand, or
+ * blur the whole photo. There is no way to publish a photo without a blur.
  */
-export const setBlurredPhoto = mutation({
-  args: { id: v.id("profiles"), storageId: v.id("_storage"), blurredStorageId: v.id("_storage") },
+export const requestReprocess = mutation({
+  args: {
+    id: v.id("profiles"),
+    storageId: v.id("_storage"),
+    mode: v.union(v.literal("auto"), v.literal("whole"), v.literal("manual")),
+    manualHeads: v.optional(v.array(manualHead)),
+  },
   handler: async (ctx, args) => {
     const admin = await requirePermission(ctx, "profiles.write");
     const p = await loadProfile(ctx, args.id);
     const photo = p.photos.find((ph) => ph.storageId === args.storageId);
     if (!photo) throw new ConvexError("Photo not found on this profile.");
-    await validateUploadedImages(ctx, [args.blurredStorageId]);
-    const previous = photo.blurredStorageId;
-    await ctx.db.patch(args.id, {
-      photos: p.photos.map((ph) => (ph.storageId === args.storageId ? { ...ph, blurredStorageId: args.blurredStorageId } : ph)),
-      updatedAt: Date.now(),
-      updatedBy: admin._id,
-    });
-    if (previous && previous !== args.blurredStorageId) await ctx.storage.delete(previous);
-    await logAudit(ctx, { adminId: admin._id, action: previous ? "profile.photo_reblurred" : "profile.photo_blurred", targetType: "profile", targetId: args.id });
+    let heads: { x: number; y: number; size: number }[] | undefined;
+    if (args.mode === "manual") {
+      heads = (args.manualHeads ?? []).filter((h) => [h.x, h.y, h.size].every(Number.isFinite) && h.size > 0);
+      if (!heads.length || heads.length > 20) throw new ConvexError("Place at least one head (at most 20).");
+      if (heads.some((h) => h.x < 0 || h.x > 1 || h.y < 0 || h.y > 1 || h.size > 1)) throw new ConvexError("A placed head is outside the photo.");
+    }
+    const now = Date.now();
+    const next = queued(photo, now, { wholeBlur: args.mode === "whole", manualHeads: heads });
+    await ctx.db.patch(args.id, { photos: p.photos.map((ph) => (ph.storageId === args.storageId ? next : ph)), updatedAt: now, updatedBy: admin._id });
+    await scheduleProcessing(ctx, args.id, [next]);
+    await logAudit(ctx, { adminId: admin._id, action: "profile.photo_reprocess", targetType: "profile", targetId: args.id, metadata: { mode: args.mode, heads: heads?.length } });
   },
 });
 
-/**
- * Every photo's original as a short-lived signed staff URL (admins only),
- * optionally only those with no blurred copy. Used by the re-blur tools.
- */
-async function photoOriginals(ctx: QueryCtx, onlyUnblurred: boolean, bucket: number | undefined) {
-  const admin = await requirePermission(ctx, "profiles.write");
-  const out: { profileId: Id<"profiles">; displayName: string; storageId: Id<"_storage">; url: string }[] = [];
-  for (const p of await ctx.db.query("profiles").collect()) {
-    for (const ph of p.photos) {
-      if (onlyUnblurred && ph.blurredStorageId) continue;
-      const url = await staffPhotoUrl(admin._id, p._id, ph.storageId, bucket);
-      if (url) out.push({ profileId: p._id, displayName: p.displayName, storageId: ph.storageId, url });
-    }
-  }
-  return out;
-}
-
-/** Photos that have no blurred copy yet, so non-members can't see them. */
-export const photosNeedingBlur = query({
-  args: { bucket: v.optional(v.number()) },
-  handler: (ctx, args) => photoOriginals(ctx, true, args.bucket),
+/** Reprocesses every photo on the server (e.g. to apply blur improvements now instead of gradually). */
+export const reprocessAll = mutation({
+  args: {},
+  handler: async (ctx): Promise<number> => {
+    const admin = await requirePermission(ctx, "profiles.write");
+    const count = await markAllForReprocessing(ctx);
+    await logAudit(ctx, { adminId: admin._id, action: "photo.reprocess_all", targetType: "profile", metadata: { photos: count } });
+    return count;
+  },
 });
 
-/** All photos, for regenerating every blurred copy after the blur method changes. */
-export const allPhotos = query({
-  args: { bucket: v.optional(v.number()) },
-  handler: (ctx, args) => photoOriginals(ctx, false, args.bucket),
+/** Server face-blur status across all profiles, for the admin banner. */
+export const processingSummary = query({
+  args: {},
+  handler: async (ctx) => {
+    await requirePermission(ctx, "profiles.read");
+    const counts = { processing: 0, live: 0, needs_review: 0, failed: 0, outdated: 0 };
+    const quarantined: { profileId: Id<"profiles">; displayName: string; storageId: Id<"_storage">; state: "needs_review" | "failed"; error: string | null }[] = [];
+    for (const p of await ctx.db.query("profiles").collect()) {
+      for (const ph of p.photos) {
+        const state = photoState(ph);
+        counts[state]++;
+        if (ph.blurVersion !== BLUR_VERSION && ph.status !== "processing") counts.outdated++;
+        if ((state === "needs_review" || state === "failed") && quarantined.length < 50) {
+          quarantined.push({ profileId: p._id, displayName: p.displayName, storageId: ph.storageId, state, error: ph.error ?? null });
+        }
+      }
+    }
+    return { counts, quarantined };
+  },
 });
 
 export const removePhoto = mutation({

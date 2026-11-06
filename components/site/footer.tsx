@@ -28,7 +28,7 @@ export function SiteFooter() {
               <ShieldCheck className="size-3.5 text-success" /> Consent verified
             </li>
             <li className="inline-flex items-center gap-1.5 rounded-full bg-ivory/[0.05] px-3 py-1.5 text-ivory/80 ring-1 ring-line">
-              <EyeOff className="size-3.5 text-gold" /> Faces blurred in previews
+              <EyeOff className="size-3.5 text-gold" /> Faces always blurred
             </li>
             <li className="inline-flex items-center rounded-full bg-rose/15 px-3 py-1.5 font-semibold text-[#ff8db6] ring-1 ring-rose/30">18+</li>
           </ul>

@@ -13,7 +13,6 @@ import { Input, Label, Select } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
 import { describeAccess } from "@/convex/lib/tiers";
-import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 import { useViewer } from "@/hooks/use-viewer";
 import { cn } from "@/lib/utils";
 import { type DiscoverInitialData, type FilterOptions, INITIAL_PAGE_SIZE } from "./shared";
@@ -99,8 +98,6 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
   const results = useInitial ? initial.profiles : live.results;
   const status = useInitial ? (initial.isDone ? "Exhausted" : "CanLoadMore") : live.status;
   const { loadMore } = live;
-  // Full photos for the profiles the member's tier covers (the server decides which).
-  const originals = useAuthorizedPhotos(results.map((p) => p._id));
 
   // Some pages can be sparse after server-side filtering; keep filling the first screen.
   useEffect(() => {
@@ -141,7 +138,7 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
               ? "Staff view: every published profile."
               : viewer?.subscription
                 ? `Your ${viewer.subscription.planName} membership opens ${describeAccess(viewer.subscription.tier)} profiles.`
-                : "Verified, consent-first profiles. Full photos and contact details open with a membership."}
+                : "Verified, consent-first profiles with faces blurred. Contact details open with a membership."}
           </p>
         </div>
         <div className="inline-flex shrink-0 self-start rounded-full bg-plum/80 p-1 ring-1 ring-ivory/10 backdrop-blur sm:self-auto" role="tablist" aria-label="View mode">
@@ -170,8 +167,8 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
             <div>
               <p className="font-display text-lg">You&apos;re viewing free sample profiles</p>
               <p className="mt-1 text-sm leading-relaxed text-muted">
-                Faces are blurred in previews. Become a member to see full photos and browse{" "}
-                {totalCount ? `up to ${totalCount} profiles` : "every profile"}: VIP opens VIP profiles, VVIP adds VVIP, and Super VVIP opens them all.
+                Become a member to browse{" "}
+                {totalCount ? `up to ${totalCount} profiles` : "every profile"} and unlock contacts: VIP opens VIP profiles, VVIP adds VVIP, and Super VVIP opens them all. Faces stay blurred in every photo, for everyone.
               </p>
             </div>
           </div>
@@ -250,7 +247,7 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
             <>
               <div className={gridClass}>
                 {results.map((p, i) => (
-                  <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} priority={i < 4} originalUrl={originals[p._id]?.[0]} />
+                  <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} priority={i < 4} />
                 ))}
                 {status === "LoadingMore" && Array.from({ length: 3 }).map((_, i) => <ProfileCardSkeleton key={`s${i}`} />)}
               </div>
@@ -270,7 +267,7 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
               )}
             </>
           ) : (
-            <SwipeDeck profiles={results} originals={originals} favoriteIds={favSet} onNeedMore={() => loadMore(12)} canLoadMore={status === "CanLoadMore"} />
+            <SwipeDeck profiles={results} favoriteIds={favSet} onNeedMore={() => loadMore(12)} canLoadMore={status === "CanLoadMore"} />
           )}
         </section>
       </div>

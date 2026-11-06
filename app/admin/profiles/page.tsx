@@ -4,7 +4,7 @@ import { useQuery } from "convex/react";
 import { Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { BlurBackfillBanner, ReblurAllPhotos } from "@/components/admin/blur-backfill";
+import { PhotoProcessingBanner } from "@/components/admin/blur-backfill";
 import { FilterBar, Table, TableSkeleton, Td } from "@/components/admin/table";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { TierBadge } from "@/components/profile/tier-badge";
@@ -34,8 +34,7 @@ export default function AdminProfilesPage() {
         description="Only staff create and manage profiles. Publishing requires documented consent."
         actions={canWrite && <Button asChild><Link href="/admin/profiles/new"><Plus /> New profile</Link></Button>}
       />
-      {canWrite && <BlurBackfillBanner />}
-      {canWrite && <ReblurAllPhotos />}
+      <PhotoProcessingBanner canWrite={!!canWrite} />
       <FilterBar>
         <div className="relative sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -70,7 +69,11 @@ export default function AdminProfilesPage() {
               <Td>{p.consentStatus ? <StatusBadge status={p.consentStatus} /> : <span className="text-muted">—</span>}</Td>
               <Td>
                 {p.photoCount}
-                {p.unblurredPhotos > 0 && <span className="ml-2 text-xs text-warning">{p.unblurredPhotos} not blurred</span>}
+                {p.quarantinedPhotos > 0 ? (
+                  <span className="ml-2 text-xs text-error">{p.quarantinedPhotos} need review</span>
+                ) : p.hiddenPhotos > 0 ? (
+                  <span className="ml-2 text-xs text-gold">{p.hiddenPhotos} blurring…</span>
+                ) : null}
               </Td>
               <Td className="text-muted">{formatDate(p.updatedAt)}</Td>
             </tr>

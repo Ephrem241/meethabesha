@@ -7,15 +7,12 @@ import { ProfileCard, ProfileCardSkeleton } from "@/components/profile/profile-c
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
-import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 
 export function FeaturedProfiles() {
   // The free sample profiles (at most 4); everything else needs a plan.
   const profiles = useQuery(api.profiles.featured, { limit: 4 });
   const favs = useQuery(api.favorites.myIds, {});
   const favSet = new Set(favs ?? []);
-  // Members whose tier covers a sample see its full photo; everyone else the blurred preview.
-  const originals = useAuthorizedPhotos((profiles ?? []).map((p) => p._id));
   if (profiles === undefined) {
     return (
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
@@ -37,12 +34,12 @@ export function FeaturedProfiles() {
     <>
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         {profiles.map((p, i) => (
-          <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} priority={i < 2} originalUrl={originals[p._id]?.[0]} />
+          <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} priority={i < 2} />
         ))}
       </div>
       <p className="mx-auto mt-6 flex max-w-xl items-center justify-center gap-2 text-center text-xs text-muted">
         <EyeOff className="size-3.5 shrink-0 text-gold" />
-        Faces are blurred in free previews. Members see full photos of every profile their membership includes.
+        Faces are blurred in every photo, for everyone. Memberships open more profiles and contact unlocks.
       </p>
       <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
         <Button asChild size="lg">

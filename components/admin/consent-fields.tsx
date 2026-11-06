@@ -65,7 +65,7 @@ export function ConsentFields({ value, onChange }: { value: ConsentValue; onChan
       </Field>
       <Field label="Notes (internal)" htmlFor="c-notes" className="sm:col-span-2"><Textarea id="c-notes" maxLength={1000} className="min-h-20" value={value.consentNotes} onChange={(e) => set("consentNotes", e.target.value)} /></Field>
       <div className="rounded-xl bg-midnight/40 p-4 ring-1 ring-line sm:col-span-2">
-        <Switch id="c-photo" checked={value.photoConsent} onCheckedChange={(v) => set("photoConsent", v)} label="Photo publication consent" description="The person has agreed to publish the uploaded photographs (face-blurred previews to everyone, full photos to members)." />
+        <Switch id="c-photo" checked={value.photoConsent} onCheckedChange={(v) => set("photoConsent", v)} label="Photo publication consent" description="The person has agreed to publish the uploaded photographs, with their face blurred (customers never see the originals)." />
       </div>
     </div>
   );

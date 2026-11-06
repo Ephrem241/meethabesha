@@ -4,7 +4,7 @@ import { Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
-import type { ManualHead } from "@/lib/face-blur";
+import type { ManualHead } from "@/lib/head-region";
 
 const DEFAULT_SIZE = 0.1;
 // Must match HEAD_ASPECT in lib/head-region.ts so the preview matches the result.
@@ -13,7 +13,8 @@ const HEAD_ASPECT = 1.25;
 /**
  * Lets an admin tap each head on the original photo to place the blur by hand,
  * for photos where automatic detection found no head (or the wrong spot).
- * The circles preview the blur live; only those areas are blurred on apply.
+ * The circles preview the blur; on apply the server re-makes the customer
+ * photo with exactly these areas blurred.
  */
 export function HeadPicker({
   src,

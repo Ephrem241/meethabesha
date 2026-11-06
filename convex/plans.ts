@@ -202,7 +202,7 @@ export const seedDefaults = internalMutation({
     const defaults = [
       { name: "VIP", code: "vip", tier: "VIP" as const, price: 99, contactAllowance: 3, displayOrder: 1, isPopular: false,
         description: "A simple start for meeting someone new.",
-        features: ["Browse every VIP profile", "3 unique contact unlocks", "Full, unblurred photos"],
+        features: ["Browse every VIP profile", "3 unique contact unlocks", "Privacy-first: faces blurred for everyone"],
         perks: { advancedFilters: false, prioritySupport: false } },
       { name: "VVIP", code: "vvip", tier: "VVIP" as const, price: 199, contactAllowance: 10, displayOrder: 2, isPopular: true,
         description: "More profiles, more connections and smarter filters.",

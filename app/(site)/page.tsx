@@ -15,8 +15,8 @@ import { siteConfig } from "@/lib/site";
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const STEPS = [
-  { icon: Compass, title: "Preview for free", body: "Look through four hand-picked sample profiles, faces blurred — no account needed." },
-  { icon: Gem, title: "Choose a membership", body: "VIP opens VIP profiles, VVIP adds VVIP, and Super VVIP opens them all — with full photos and a set number of contact unlocks." },
+  { icon: Compass, title: "Preview for free", body: "Look through four hand-picked sample profiles — no account needed. Faces are blurred in every photo." },
+  { icon: Gem, title: "Choose a membership", body: "VIP opens VIP profiles, VVIP adds VVIP, and Super VVIP opens them all — each with a set number of contact unlocks." },
   { icon: Lock, title: "Unlock a contact", body: "Found someone worth knowing? Use one unlock to reveal the contact details they chose to share." },
   { icon: MessageCircle, title: "Connect directly", body: "Call or message on WhatsApp straight away. Reopening an unlocked profile is always free." },
 ];
@@ -30,7 +30,7 @@ const WHY = [
 
 const CONSENT = [
   { icon: FileCheck2, t: "Documented consent for every profile", d: "Source and date recorded before publication." },
-  { icon: EyeOff, t: "Faces blurred in every preview", d: "Only members whose plan includes the profile see the full photos." },
+  { icon: EyeOff, t: "Faces blurred in every photo", d: "Blurred automatically before publication, for every visitor and member alike." },
   { icon: Lock, t: "Contact details stay private", d: "Never shown publicly — only revealed after a member unlocks." },
   { icon: ShieldCheck, t: "Adults only", d: "Every profile subject is age-checked as 18 or older." },
   { icon: HeartHandshake, t: "Correction & removal on request", d: "Anyone featured can ask us to update or remove their profile." },

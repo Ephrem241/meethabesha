@@ -7,14 +7,17 @@
  * re-checks authorization against the live database on every request.
  *
  * Token kinds:
- *  - "p" preview:  face-blurred copy, bound to (profile, blurred file). No expiry
- *                  (stable, so server-rendered pages and link previews work), but
- *                  revoked the moment the profile stops being publicly visible.
- *  - "o" original: private original, bound to (member, profile, file). Expires
- *                  after 10–15 minutes and is re-checked against the member's
- *                  current subscription on every request.
- *  - "s" staff:    admin panel images, bound to the staff user. Originals need
- *                  profiles.write; blurred copies any staff role. Expires like "o".
+ *  - "p" preview: the server-made face-blurred derivative, bound to (profile,
+ *                 derivative file). This is the only kind customers ever get, at
+ *                 every membership level. No expiry (stable, so server-rendered
+ *                 pages and link previews work), but revoked the moment the
+ *                 profile stops being publicly visible or the photo is
+ *                 quarantined or reprocessed.
+ *  - "s" staff:   admin panel images, bound to the staff user. Originals need
+ *                 profiles.write; blurred derivatives any staff role. Expires
+ *                 after 10–15 minutes.
+ * There is deliberately no kind that serves an original to a customer; any
+ * other kind (including the retired member-original "o") is rejected.
  */
 
 export const IMAGE_BUCKET_MS = 5 * 60 * 1000;
@@ -22,7 +25,7 @@ const VERSION = "1";
 
 export type ImageGrant =
   | { kind: "p"; profileId: string; storageId: string }
-  | { kind: "o" | "s"; profileId: string; storageId: string; userId: string; expiresAt: number };
+  | { kind: "s"; profileId: string; storageId: string; userId: string; expiresAt: number };
 
 const enc = new TextEncoder();
 
@@ -98,7 +101,7 @@ export async function verifyImageToken(token: string, now = Date.now()): Promise
   const [version, kind, profileId, storageId, userId, exp] = new TextDecoder().decode(payload).split(":");
   if (version !== VERSION || !profileId || !storageId) return null;
   if (kind === "p") return { kind, profileId, storageId };
-  if (kind !== "o" && kind !== "s") return null;
+  if (kind !== "s") return null;
   const expiresAt = Number(exp);
   if (!userId || !Number.isFinite(expiresAt) || expiresAt <= now) return null;
   return { kind, profileId, storageId, userId, expiresAt };
@@ -123,6 +126,7 @@ export async function previewImageUrl(profileId: string, blurredStorageId: strin
   return imageUrl(await signImageGrant({ kind: "p", profileId, storageId: blurredStorageId }));
 }
 
-export async function originalImageUrl(kind: "o" | "s", userId: string, profileId: string, storageId: string, expiresAt: number) {
-  return imageUrl(await signImageGrant({ kind, userId, profileId, storageId, expiresAt }));
+/** Staff-only image URL (admin panel). Customers never receive these. */
+export async function staffImageUrl(userId: string, profileId: string, storageId: string, expiresAt: number) {
+  return imageUrl(await signImageGrant({ kind: "s", userId, profileId, storageId, expiresAt }));
 }

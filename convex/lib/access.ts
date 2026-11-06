@@ -17,12 +17,13 @@ import {
  * Who may see what. This is the backend security boundary: every customer
  * query, mutation and image request decides access here, never in the UI.
  *
- * - Up to SAMPLE_LIMIT admin-selected ("featured") profiles are free samples.
- *   Anyone may view them, but only as face-blurred previews unless their
- *   membership covers the sample's category.
+ * - Up to SAMPLE_LIMIT admin-selected ("featured") profiles are free samples
+ *   that anyone may view.
  * - Every profile has a category (VIP, VVIP, SUPER_VVIP). An active membership
  *   opens its own category and every lower one (`canAccessCategory`). That is
- *   "premium access": original photos, contact unlocking, saved contacts.
+ *   "premium access": browsing the profile, contact unlocking, saved contacts.
+ * - Photos are face-blurred for everyone, at every level: membership never
+ *   grants original photos (see lib/photos.ts and images.ts).
  * - Staff see everything when browsing.
  * - Expired, cancelled or replaced subscriptions grant nothing; nor does a past
  *   unlock on its own.
@@ -73,8 +74,9 @@ export function allowedCategories(access: Access): MembershipTier[] {
 }
 
 /**
- * Premium access to a profile: original photos and contact details. Requires
- * an active membership whose tier covers the profile's category (or staff).
+ * Premium access to a profile: viewing it beyond the free samples and its
+ * contact details. Requires an active membership whose tier covers the
+ * profile's category (or staff). Never grants original photos.
  */
 export function canAccessPremium(access: Access, p: Doc<"profiles">) {
   return access.staff || canAccessCategory(access.tier, categoryOf(p));

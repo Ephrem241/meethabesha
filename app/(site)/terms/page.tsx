@@ -13,7 +13,8 @@ export default function TermsPage() {
       <ul>
         <li>Plans are billed per period at the price shown at checkout. Plans do not renew automatically; you renew by purchasing again.</li>
         <li>Each successful unlock of a new profile uses one contact credit. Reopening a profile you have already unlocked is free.</li>
-        <li>Memberships are cumulative: VIP includes VIP profiles, VVIP includes VIP and VVIP profiles, and Super VVIP includes all profiles. Full photos and unlocked contact details are available only while you hold an active membership that includes the profile.</li>
+        <li>Memberships are cumulative: VIP includes VIP profiles, VVIP includes VIP and VVIP profiles, and Super VVIP includes all profiles. Unlocked contact details are available only while you hold an active membership that includes the profile.</li>
+        <li>Faces are blurred in every profile photo, for every visitor and at every membership level. No membership provides unblurred photos.</li>
         <li>Credits are valid for the current period only and reset when you renew or change plan, unless the plans page states otherwise.</li>
         <li>You pay by transfer to one of the accounts shown at checkout and upload proof of payment. A subscription activates only after our team confirms the payment. Submitting a false or reused receipt may lead to account suspension.</li>
         <li>Cancelling ends the subscription immediately and forfeits remaining credits. Refunds are handled case by case.</li>

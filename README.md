@@ -1,8 +1,8 @@
 # Meethabesha
 
 A mobile-first, subscription-based premium profile directory for the Ethiopian market. Admins publish consent-verified,
-age-verified profiles. Visitors preview four free samples with faces blurred, and members buy a VIP, VVIP or Super VVIP
-membership to see full photos and unlock contact details.
+age-verified profiles. Visitors preview four free samples, and members buy a VIP, VVIP or Super VVIP membership to
+browse more profiles and unlock contact details. Faces are blurred in every photo, for everyone, at every level.
 
 **Stack:** Next.js 15 · TypeScript · Tailwind CSS v4 · Convex (database, auth, storage, crons) · manual bank/Telebirr
 payments with admin approval · Resend email · Vitest
@@ -20,27 +20,53 @@ There are exactly three membership tiers, and access is cumulative:
 - Admins give every profile a category (VIP, VVIP or Super VVIP). The rule lives in one place,
   `canAccessCategory` in [`convex/lib/tiers.ts`](convex/lib/tiers.ts), and every query, mutation and image request
   goes through [`convex/lib/access.ts`](convex/lib/access.ts). The UI never decides access.
-- Up to 4 admin-selected profiles are free samples. Anyone can preview them with faces blurred.
+- Up to 4 admin-selected profiles are free samples. Anyone can preview them.
+- Membership controls which profiles are visible and how many contacts can be unlocked. It never changes photos:
+  every photo is face-blurred for every customer (see [Face blurring](#face-blurring)).
 - Each unique profile costs one unlock, once per user. Repeat requests are free and never double-charge. Unlocks
   record the member's tier and the profile's category.
-- Contact details and full photos are shown only while the member's current membership covers the profile. Expired or
+- Contact details are shown only while the member's current membership covers the profile. Expired or
   downgraded members keep their unlock history, and get the details back (without spending another unlock) when they
   re-subscribe.
 - Super admins edit prices, durations and allowances in `/admin/plans` (one plan per tier).
 
-## Protected images
+## Face blurring
 
-Each photo has a private original and a face-blurred public preview, both made in the admin's browser when the photo is
-uploaded. Customers never receive raw storage URLs. Every photo is served by `GET <CONVEX_SITE_URL>/img?t=<token>`
+Face blurring is a global rule. Every customer, on every page and at every membership level, only ever receives a
+face-blurred derivative made **on the server**. Nobody can switch it off.
+
+- **Uploads:** admins upload originals only, through `/admin` or the demo seed script. Clients cannot supply a blurred
+  copy. Each original is stored privately and queued for [`convex/imaging/pipeline.ts`](convex/imaging/pipeline.ts),
+  a Node action.
+- **Detection:** [`convex/imaging/engine.ts`](convex/imaging/engine.ts) applies EXIF orientation and scales the photo to
+  at most 2048 px. It then finds every head with two open-source models running on the CPU (TensorFlow.js):
+  - a MediaPipe face detector (full range), run on the whole photo and on overlapping tiles so small faces are found;
+  - MoveNet MultiPose, which also finds turned heads and people in full-body shots.
+
+  Both models are vendored in `convex/imaging/models` (regenerate with `node scripts/vendor-face-models.mjs`), so no
+  photo or request ever leaves the backend.
+- **Blur:** each head, from hair to chin, is smeared irreversibly, with a soft edge outside it. The body and background
+  stay untouched. The output is a re-encoded JPEG with all metadata (EXIF, GPS) stripped.
+- **Quarantine:** a photo is hidden until its derivative exists. If no face is found or processing fails, it is
+  quarantined: hidden, with any earlier derivative deleted. An admin then places the blur by hand or blurs the whole
+  photo. There is no way to publish without a server-applied blur.
+- **Reprocessing:** `BLUR_VERSION` in [`convex/lib/photos.ts`](convex/lib/photos.ts) records which algorithm made each
+  derivative. Bump it when the blur changes. A cron (`photos.reprocessOutdated`) then redoes every older photo, a few at
+  a time, while the current versions stay live. Hand-placed blurs are kept.
+- **Bulk reprocessing:** admins can reprocess everything from `/admin/profiles`. From the CLI, run
+  `npx convex run photos:reprocessAll`.
+
+Customers never receive raw storage URLs. Every photo is served by `GET <CONVEX_SITE_URL>/img?t=<token>`
 ([`convex/images.ts`](convex/images.ts)):
 
-- **Preview tokens** are stable, so server rendering and link previews work. They stop working once the profile is
-  unpublished or photo consent is withdrawn.
-- **Original tokens** are bound to one member and expire after 10–15 minutes.
-- **Staff tokens** work the same way for admins.
+- **Preview tokens** point at a live blurred derivative, the only kind customers get. They are stable, so server
+  rendering and link previews work. They stop working once the profile is unpublished, photo consent is withdrawn, or
+  the photo is quarantined or replaced.
+- **Staff tokens** expire after 10–15 minutes. Originals need `profiles.write` (admins); moderators only see
+  derivatives.
+- There is no token kind that serves an original to a customer.
 
-Every request is re-authorized against the live database, so revoking access (expiry, downgrade, unpublishing, consent
-withdrawal) takes effect immediately.
+Every request is re-authorized against the live database, so revoking access takes effect immediately.
 
 ## Payments
 
@@ -111,3 +137,9 @@ See [`.env.example`](.env.example).
 4. After upgrading an existing deployment, backfill the membership tier fields (safe to re-run):
    `npx convex run --prod migrations:backfillMembershipTiers`. Then check that every plan in `/admin/plans` shows a tier,
    and verify the age of each published profile on its admin page.
+5. **After upgrading to server-side face blurring:**
+   - Remove plan features that promise unblurred photos: `npx convex run --prod migrations:removeUnblurredPhotoClaims`.
+   - Existing photos stay live and are reprocessed on the server automatically within about an hour (a cron handles
+     them in batches). To start straight away, run `npx convex run --prod photos:reprocessAll`.
+   - Afterwards, check `/admin/profiles` for photos marked "need review" (no face found). They stay hidden until you
+     place the blur.

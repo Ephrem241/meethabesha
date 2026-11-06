@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { api } from "./_generated/api";
-import { createUser, insertProfile, seedPlans, setup, subscribe } from "./testHelpers.test-utils";
+import { createUser, insertProfile, seedPlans, setup, storeTestImage, subscribe } from "./testHelpers.test-utils";
 
 // Account closure is covered at the bottom of this file.
 
@@ -35,6 +35,7 @@ describe("role-based access control", () => {
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const customer = await createUser(t, { email: "c@test.local" });
     const profileId = await insertProfile(t, admin.id);
+    const file = await storeTestImage(t);
     await subscribe(t, customer.as, plans.vip);
     const subscriptionId = (await t.run((ctx) => ctx.db.query("subscriptions").first()))!._id;
     const forbidden = [
@@ -45,8 +46,10 @@ describe("role-based access control", () => {
       () => customer.as.mutation(api.adminProfiles.generateUploadUrl, {}),
       () => customer.as.query(api.adminProfiles.get, { id: profileId }),
       () => customer.as.query(api.adminProfiles.list, {}),
-      () => customer.as.query(api.adminProfiles.allPhotos, {}),
-      () => customer.as.query(api.adminProfiles.photosNeedingBlur, {}),
+      () => customer.as.mutation(api.adminProfiles.addPhotos, { id: profileId, photos: [] }),
+      () => customer.as.mutation(api.adminProfiles.requestReprocess, { id: profileId, storageId: file, mode: "whole" }),
+      () => customer.as.mutation(api.adminProfiles.reprocessAll, {}),
+      () => customer.as.query(api.adminProfiles.processingSummary, {}),
       () => customer.as.mutation(api.plans.setActive, { id: plans.vip, isActive: false }),
       () => customer.as.query(api.payments.adminList, {}),
       () => customer.as.query(api.admin.dashboard, {}),
@@ -102,7 +105,8 @@ describe("role-based access control", () => {
     expect(detail?.consent?.consentStatus).toBe("granted");
     await expect(mod.as.mutation(api.adminProfiles.setPublication, { id: profileId, status: "hidden" })).rejects.toThrow(/permission/);
     await expect(mod.as.mutation(api.plans.setActive, { id: plans.vip, isActive: false })).rejects.toThrow(/permission/);
-    await expect(mod.as.query(api.adminProfiles.allPhotos, {})).rejects.toThrow(/permission/); // originals are unblurred
+    // Moderators can't re-make customer photos or see originals.
+    await expect(mod.as.mutation(api.adminProfiles.reprocessAll, {})).rejects.toThrow(/permission/);
     expect(detail?.permissions.canViewOriginals).toBe(false);
   });
 

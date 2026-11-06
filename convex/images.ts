@@ -1,26 +1,25 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { httpAction, internalQuery, query, type QueryCtx } from "./_generated/server";
-import { canAccessPremium, getAccess, getMemberAccess } from "./lib/access";
-import { expiringTokenDeadline, originalImageUrl, verifyImageToken } from "./lib/imageTokens";
-import { getViewer, hasPermission } from "./lib/permissions";
+import { httpAction, internalQuery, type QueryCtx } from "./_generated/server";
+import { verifyImageToken } from "./lib/imageTokens";
+import { hasPermission } from "./lib/permissions";
+import { isPublishable } from "./lib/photos";
 import { isPubliclyVisible } from "./lib/profiles";
 
 /**
- * Protected profile images.
+ * Protected profile images, served by `serve` (HTTP GET /img?t=...).
  *
- *  - `originals` (query) mints short-lived signed URLs for the private originals
- *    of profiles the viewer is authorized for. Everyone else gets nothing.
- *  - `serve` (HTTP GET /img?t=...) verifies the token signature and expiry, then
- *    re-authorizes against the live database (`authorize`) before streaming the
- *    file. Expired subscriptions, downgrades, unpublished profiles, withdrawn
- *    consent and removed photos are all refused immediately, even while a token
- *    is still within its lifetime.
+ * Customers, at every membership level, only ever receive the server-made
+ * face-blurred derivative of a photo ("p" preview tokens). Private originals
+ * are only served to staff with profiles.write ("s" tokens, admin panel).
+ * There is no token kind or query that gives a customer an original.
+ *
+ * Every request verifies the token's signature (and expiry for staff tokens),
+ * then re-authorizes against the live database (`authorize`): unpublished
+ * profiles, withdrawn consent, removed or quarantined photos are refused
+ * immediately, even with a previously valid URL.
  */
-
-// Grids only need each profile's main photo, so they can ask for more profiles at once.
-const MAX_PROFILES = { all: 20, main: 200 };
 
 async function photoConsentGranted(ctx: QueryCtx, profileId: Id<"profiles">) {
   const c = await ctx.db
@@ -31,49 +30,12 @@ async function photoConsentGranted(ctx: QueryCtx, profileId: Id<"profiles">) {
 }
 
 /**
- * Signed original-photo URLs, keyed by profile id, for the profiles the viewer
- * may see in full: members whose tier covers the profile's category, and admins.
- * `bucket` is a client time bucket (changes every 5 minutes) so cached results
- * are refreshed before their URLs expire; the expiry itself uses the server clock.
- */
-export const originals = query({
-  args: {
-    profileIds: v.array(v.string()),
-    bucket: v.number(),
-    // Only each profile's main photo (for cards and grids).
-    mainOnly: v.optional(v.boolean()),
-  },
-  handler: async (ctx, args) => {
-    const viewer = await getViewer(ctx);
-    if (!viewer) return {};
-    const access = await getAccess(ctx, viewer);
-    // Moderators browse with blurred previews only.
-    if (access.staff && !hasPermission(viewer, "profiles.write")) return {};
-    if (!access.staff && !access.tier) return {};
-    const kind = access.staff ? "s" : "o";
-    const expiresAt = expiringTokenDeadline();
-    const out: Record<string, string[]> = {};
-    const max = args.mainOnly ? MAX_PROFILES.main : MAX_PROFILES.all;
-    for (const raw of args.profileIds.slice(0, max)) {
-      const id = ctx.db.normalizeId("profiles", raw);
-      if (!id || out[id]) continue;
-      const p = await ctx.db.get(id);
-      if (!isPubliclyVisible(p) || !canAccessPremium(access, p)) continue;
-      if (!(await photoConsentGranted(ctx, p._id))) continue;
-      const photos = args.mainOnly ? p.photos.slice(0, 1) : p.photos;
-      out[id] = await Promise.all(photos.map((ph) => originalImageUrl(kind, viewer._id, p._id, ph.storageId, expiresAt)));
-    }
-    return out;
-  },
-});
-
-/**
  * Live authorization for one image request. Returns the storage id to serve,
  * or null when the request must be refused.
  */
 export const authorize = internalQuery({
   args: {
-    kind: v.union(v.literal("p"), v.literal("o"), v.literal("s")),
+    kind: v.union(v.literal("p"), v.literal("s")),
     profileId: v.string(),
     storageId: v.string(),
     userId: v.optional(v.string()),
@@ -86,8 +48,9 @@ export const authorize = internalQuery({
     if (!p) return null;
 
     if (a.kind === "p") {
-      // Public preview: only while the profile is public and the file is still its blurred copy.
-      if (!isPubliclyVisible(p) || !p.photos.some((ph) => ph.blurredStorageId === storageId)) return null;
+      // Public preview: only while the profile is public and the file is a live, server-made
+      // blurred derivative (never an original, a quarantined photo or a replaced derivative).
+      if (!isPubliclyVisible(p) || !p.photos.some((ph) => isPublishable(ph) && ph.blurredStorageId === storageId)) return null;
       return (await photoConsentGranted(ctx, p._id)) ? storageId : null;
     }
 
@@ -95,18 +58,10 @@ export const authorize = internalQuery({
     const user = userId ? await ctx.db.get(userId) : null;
     if (!user || (user.status ?? "active") !== "active") return null;
 
-    if (a.kind === "s") {
-      // Staff: originals need profiles.write (admins); blurred copies any staff role.
-      if (p.photos.some((ph) => ph.storageId === storageId)) return hasPermission(user, "profiles.write") ? storageId : null;
-      if (p.photos.some((ph) => ph.blurredStorageId === storageId)) return hasPermission(user, "profiles.read") ? storageId : null;
-      return null;
-    }
-
-    if (!p.photos.some((ph) => ph.storageId === storageId)) return null;
-    // Member original: profile public, consent intact, and an active membership covering the category.
-    if (!isPubliclyVisible(p) || !(await photoConsentGranted(ctx, p._id))) return null;
-    const access = await getMemberAccess(ctx, user);
-    return canAccessPremium(access, p) ? storageId : null;
+    // Staff: originals need profiles.write (admins); blurred derivatives any staff role.
+    if (p.photos.some((ph) => ph.storageId === storageId)) return hasPermission(user, "profiles.write") ? storageId : null;
+    if (p.photos.some((ph) => ph.blurredStorageId === storageId)) return hasPermission(user, "profiles.read") ? storageId : null;
+    return null;
   },
 });
 
@@ -114,8 +69,7 @@ const BASE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "Content-Security-Policy": "default-src 'none'",
   "Referrer-Policy": "no-referrer",
-  // Needed so the site (another origin) can embed the image, and so admins'
-  // browsers can download originals to re-blur them. The token is the credential.
+  // Needed so the site (another origin) can embed the image. The token is the credential.
   "Cross-Origin-Resource-Policy": "cross-origin",
   "Access-Control-Allow-Origin": "*",
 };

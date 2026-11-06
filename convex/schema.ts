@@ -4,8 +4,10 @@ import { v } from "convex/values";
 import {
   billingInterval,
   consentStatus,
+  manualHead,
   membershipTier,
   paymentStatus,
+  photoStatus,
   publicationStatus,
   reportReason,
   reportStatus,
@@ -61,13 +63,30 @@ export default defineSchema({
     datingIntentions: v.array(v.string()),
     photos: v.array(
       v.object({
-        // Private original. Served only through short-lived signed URLs to members
-        // whose membership covers the profile's category (and to admins).
+        // Private original. Never served to customers; staff with profiles.write
+        // see it through short-lived signed URLs in the admin panel.
         storageId: v.id("_storage"),
-        // Public preview with the face blurred. Photos without one are not shown
-        // to anyone who isn't authorized for the original.
+        // Face-blurred derivative: the only version customers ever receive, at
+        // every membership level. Written only by the server pipeline
+        // (convex/imaging/pipeline.ts). See convex/lib/photos.ts for when it is shown.
         blurredStorageId: v.optional(v.id("_storage")),
         caption: v.optional(v.string()),
+        // Server face-blur state. Absent on photos blurred in the browser before
+        // server processing existed; those are reprocessed automatically.
+        status: v.optional(photoStatus),
+        // BLUR_VERSION that produced blurredStorageId.
+        blurVersion: v.optional(v.number()),
+        // Number of heads blurred in the derivative (0 = whole photo blurred).
+        faces: v.optional(v.number()),
+        // Admin's choice for the next run: blur at these heads, or the whole photo.
+        manualHeads: v.optional(v.array(manualHead)),
+        wholeBlur: v.optional(v.boolean()),
+        // Incremented per processing request; stale results are discarded.
+        attempt: v.optional(v.number()),
+        queuedAt: v.optional(v.number()),
+        processedAt: v.optional(v.number()),
+        // Why the photo is quarantined (needs_review / failed).
+        error: v.optional(v.string()),
       }),
     ), // photos[0] is the main photo
     verificationStatus,

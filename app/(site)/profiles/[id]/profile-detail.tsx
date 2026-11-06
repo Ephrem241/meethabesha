@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { ArrowLeft, BadgeCheck, ChevronLeft, ChevronRight, Heart, Lock, MapPin, Sparkles } from "lucide-react";
+import { ArrowLeft, BadgeCheck, ChevronLeft, ChevronRight, EyeOff, Heart, Lock, MapPin, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
 import { TIER_LABEL } from "@/convex/lib/tiers";
-import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 import { useViewer } from "@/hooks/use-viewer";
 import type { PublicProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -26,7 +25,6 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
   const profile = live === undefined ? initialProfile : live;
   const status = useQuery(api.unlocks.statusForProfile, { profileId: id });
   const { viewer, isLoading: viewerLoading } = useViewer();
-  const originals = useAuthorizedPhotos(profile ? [profile._id] : [], { mainOnly: false });
   const router = useRouter();
 
   // Premium content the viewer's membership doesn't cover: send them to the plans page.
@@ -52,7 +50,6 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
   }
 
   const isFavorite = status?.signedIn ? status.isFavorite : false;
-  const full = originals[profile._id];
   const facts = [
     { k: "Age", v: String(profile.age) },
     { k: "City", v: profile.city },
@@ -74,15 +71,14 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
         <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
           <div>
             <Gallery
-              photos={full ?? profile.photoUrls}
-              original={!!full}
+              photos={profile.photoUrls}
               name={profile.displayName}
               favorite={<FavoriteButton profileId={profile._id} isFavorite={isFavorite} size="lg" />}
             />
-            {!full && profile.photoUrls.length > 0 && (
+            {profile.photoUrls.length > 0 && (
               <p className="mt-4 flex items-start gap-2.5 rounded-2xl bg-gold/[0.06] p-3.5 text-xs leading-relaxed text-ivory/75 ring-1 ring-gold/20">
-                <Lock className="mt-px size-3.5 shrink-0 text-gold" />
-                Faces are blurred in this preview. A {TIER_LABEL[profile.category]} membership or higher shows the full photos.
+                <EyeOff className="mt-px size-3.5 shrink-0 text-gold" />
+                To protect everyone&apos;s privacy, faces are blurred in every photo, for all visitors and members. Contact details open with a {TIER_LABEL[profile.category]} membership or higher.
               </p>
             )}
           </div>
@@ -145,7 +141,7 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
   );
 }
 
-function Gallery({ photos, original, name, favorite }: { photos: string[]; original: boolean; name: string; favorite: React.ReactNode }) {
+function Gallery({ photos, name, favorite }: { photos: string[]; name: string; favorite: React.ReactNode }) {
   const [active, setActive] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
   const goTo = (i: number) => {
@@ -166,14 +162,14 @@ function Gallery({ photos, original, name, favorite }: { photos: string[]; origi
         >
           {(photos.length ? photos : [null]).map((src, i) => (
             <div key={i} className="w-full shrink-0 snap-start">
-              <ProfilePhoto src={src} unoptimized={original} name={name} sizes="(max-width: 1024px) 100vw, 600px" priority={i === 0} className="aspect-[4/5] w-full" monogramClassName="text-8xl" />
+              <ProfilePhoto src={src} name={name} sizes="(max-width: 1024px) 100vw, 600px" priority={i === 0} className="aspect-[4/5] w-full" monogramClassName="text-8xl" />
             </div>
           ))}
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/60 to-transparent sm:rounded-b-[1.75rem]" aria-hidden />
         <div className="absolute right-4 top-4">{favorite}</div>
         <div className="pointer-events-none absolute left-4 top-4 flex flex-col items-start gap-2">
-          {!original && photos.length > 0 && <BlurBadge size="md" />}
+          {photos.length > 0 && <BlurBadge size="md" />}
           {many && (
             <span className="rounded-full bg-midnight/65 px-3 py-1 text-xs font-medium tabular-nums text-ivory/90 ring-1 ring-ivory/15 backdrop-blur-md">
               {active + 1} / {photos.length}
@@ -215,7 +211,7 @@ function Gallery({ photos, original, name, favorite }: { photos: string[]; origi
               aria-label={`Show photo ${i + 1}`}
               className={cn("shrink-0 overflow-hidden rounded-xl ring-2 transition", active === i ? "ring-gold" : "ring-transparent opacity-60 hover:opacity-100")}
             >
-              <ProfilePhoto src={src} unoptimized={original} name={name} sizes="80px" className="size-20" />
+              <ProfilePhoto src={src} name={name} sizes="80px" className="size-20" />
             </button>
           ))}
         </div>

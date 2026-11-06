@@ -42,7 +42,7 @@ export function MembershipCard({ membership }: { membership: MembershipSummary |
             <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold ring-1 ring-gold/30"><Gem className="size-5" /></span>
             <div>
               <h2 className="font-display text-2xl">No active membership</h2>
-              <p className="mt-1 text-sm leading-relaxed text-muted">Become a member to see full photos and unlock the contact details of people you&apos;d like to meet.</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted">Become a member to browse more profiles and unlock the contact details of people you&apos;d like to meet.</p>
             </div>
           </div>
           <Button asChild className="shrink-0"><Link href="/plans"><Gem /> View memberships</Link></Button>

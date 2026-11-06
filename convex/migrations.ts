@@ -116,3 +116,27 @@ export const backfillMembershipTiers = internalMutation({
     return `${name}: updated ${res.changed}; continuing in the background.`;
   },
 });
+
+/**
+ * Faces are now blurred for everyone at every membership level, so plans must
+ * no longer advertise full or unblurred photos. Removes such features from the
+ * stored plans (admins can edit the rest in /admin/plans). Safe to re-run.
+ *
+ *   npx convex run [--prod] migrations:removeUnblurredPhotoClaims
+ */
+const UNBLURRED_CLAIM = /unblurred|full[ ,-]*(size )?photos?|original photos?|see (their )?faces?/i;
+
+export const removeUnblurredPhotoClaims = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const changed: { plan: string; removed: string[] }[] = [];
+    for (const plan of await ctx.db.query("plans").collect()) {
+      const removed = plan.features.filter((f) => UNBLURRED_CLAIM.test(f));
+      if (!removed.length) continue;
+      await ctx.db.patch(plan._id, { features: plan.features.filter((f) => !UNBLURRED_CLAIM.test(f)), updatedAt: Date.now() });
+      changed.push({ plan: plan.name, removed });
+    }
+    if (changed.length) await logAudit(ctx, { action: "migration.remove_unblurred_photo_claims", targetType: "plan", metadata: { changed } });
+    return changed;
+  },
+});

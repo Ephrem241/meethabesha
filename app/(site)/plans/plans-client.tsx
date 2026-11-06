@@ -54,7 +54,7 @@ export function PlansClient() {
       {premiumRedirect && (
         <div className="mx-auto mb-8 flex max-w-2xl items-start gap-3 rounded-2xl bg-rose/10 p-4 text-sm ring-1 ring-rose/30">
           <Lock className="mt-0.5 size-4 shrink-0 text-rose" />
-          <p>That profile is for members. Choose a membership that includes it to see full photos and unlock contact details.</p>
+          <p>That profile is for members. Choose a membership that includes it to view the profile and unlock contact details.</p>
         </div>
       )}
 

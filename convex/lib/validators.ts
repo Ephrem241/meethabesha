@@ -78,6 +78,19 @@ export const reportReason = v.union(
   v.literal("other"),
 );
 
+/**
+ * Server face-blur state of a photo:
+ *  - processing:   queued or running; any earlier derivative stays live meanwhile.
+ *  - ready:        a server-made derivative is live.
+ *  - needs_review: no head was found; quarantined (hidden) until an admin places the blur.
+ *  - failed:       the image could not be processed; quarantined until retried.
+ */
+export const photoStatus = v.union(v.literal("processing"), v.literal("ready"), v.literal("needs_review"), v.literal("failed"));
+export type PhotoStatus = Infer<typeof photoStatus>;
+
+/** A head placed by hand, in fractions of the image (see lib/head-region.ts ManualHead). */
+export const manualHead = v.object({ x: v.number(), y: v.number(), size: v.number() });
+
 export const reportStatus = v.union(
   v.literal("open"),
   v.literal("reviewing"),

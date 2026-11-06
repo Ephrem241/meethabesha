@@ -73,7 +73,7 @@ export default function AdminSubscriptionsPage() {
           ))}
         </Table>
       )}
-      <ConfirmDialog open={!!target} onOpenChange={(o) => !o && close()} title="Cancel this membership?" description="The customer immediately loses access to premium profiles, full photos and unlocked contacts. Issue any refund from the Payments page." tone="danger" confirmLabel="Cancel membership" loading={busy}
+      <ConfirmDialog open={!!target} onOpenChange={(o) => !o && close()} title="Cancel this membership?" description="The customer immediately loses access to premium profiles and unlocked contacts. Issue any refund from the Payments page." tone="danger" confirmLabel="Cancel membership" loading={busy}
         onConfirm={async () => {
           if (!target) return;
           setBusy(true);

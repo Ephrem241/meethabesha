@@ -2,6 +2,7 @@ import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { ageFromDob } from "./dates";
 import { previewImageUrl } from "./imageTokens";
+import { isPublishable } from "./photos";
 import { DEFAULT_CATEGORY, parseTier, type MembershipTier } from "./tiers";
 
 /**
@@ -33,8 +34,8 @@ export async function toPublicProfile(ctx: QueryCtx, p: Doc<"profiles">) {
     languages: p.languages,
     datingIntentions: p.datingIntentions,
     category: categoryOf(p),
-    // Face-blurred previews. Members whose plan covers the category get the
-    // originals separately, from `images.originals`.
+    // Face-blurred derivatives only, for everyone at every membership level.
+    // Originals are never sent to customers.
     photoUrls,
     verified: p.verificationStatus === "verified",
     featured: p.featured,
@@ -44,11 +45,12 @@ export async function toPublicProfile(ctx: QueryCtx, p: Doc<"profiles">) {
 export type PublicProfile = Awaited<ReturnType<typeof toPublicProfile>>;
 
 /**
- * Signed preview URLs of the face-blurred copies, in display order. A photo
- * that has not been blurred yet is left out. Never returns a storage URL.
+ * Signed preview URLs of the server-made face-blurred derivatives, in display
+ * order. Photos still processing for the first time, or quarantined, are left
+ * out (see `isPublishable`). Never returns a storage URL or an original.
  */
-export async function publicPhotoUrls(_ctx: QueryCtx, p: Doc<"profiles">, limit = p.photos.length) {
-  const blurred = p.photos.flatMap((ph) => (ph.blurredStorageId ? [ph.blurredStorageId] : [])).slice(0, limit);
+export async function publicPhotoUrls(_ctx: QueryCtx, p: Doc<"profiles">, limit = p.photos.length): Promise<string[]> {
+  const blurred = p.photos.filter(isPublishable).map((ph) => ph.blurredStorageId).slice(0, limit);
   return await Promise.all(blurred.map((id) => previewImageUrl(p._id, id)));
 }
 

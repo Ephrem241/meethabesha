@@ -1,16 +1,15 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
-import { AlertTriangle, ArrowLeft, ArrowRight, Crosshair, ExternalLink, Eye, EyeOff, ImagePlus, Pencil, ScanFace, Star, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Crosshair, ExternalLink, Eye, EyeOff, ImagePlus, Loader2, Pencil, RefreshCcw, ScanFace, ShieldAlert, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConsentFields, type ConsentValue } from "@/components/admin/consent-fields";
 import { HeadPicker } from "@/components/admin/head-picker";
-import { blurLabel, fetchAndBlur, type BlurResult, type ManualHead } from "@/lib/face-blur";
-import { preparePhoto, releasePhoto, uploadPreparedPhotos, type PreparedPhoto } from "@/lib/profile-photos";
-import { ACCEPTED_IMAGES, uploadBlob } from "@/lib/upload";
+import type { ManualHead } from "@/lib/head-region";
+import { ACCEPTED_IMAGES, uploadImages } from "@/lib/upload";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { TierBadge } from "@/components/profile/tier-badge";
 import { Button } from "@/components/ui/button";
@@ -62,7 +61,7 @@ export default function AdminProfileDetail() {
   const removePhoto = useMutation(api.adminProfiles.removePhoto);
   const reorderPhotos = useMutation(api.adminProfiles.reorderPhotos);
   const getUploadUrl = useMutation(api.adminProfiles.generateUploadUrl);
-  const setBlurredPhoto = useMutation(api.adminProfiles.setBlurredPhoto);
+  const requestReprocess = useMutation(api.adminProfiles.requestReprocess);
   const remove = useMutation(api.adminProfiles.remove);
   const [showOriginal, setShowOriginal] = useState<Id<"_storage"> | null>(null);
   /** The photo whose blur is being placed by hand. */
@@ -106,33 +105,19 @@ export default function AdminProfileDetail() {
     run("reorder", () => reorderPhotos({ id, storageIds: next }));
   };
 
-  /** Blurs faces in the browser, then uploads each original with its blurred copy. */
+  /** Uploads the originals; the server blurs every face and publishes each photo when it's done. */
   const uploadNewPhotos = (files: File[]) =>
     run("upload", async () => {
-      const prepared: PreparedPhoto[] = [];
-      try {
-        for (const f of files) prepared.push(await preparePhoto(f));
-        await addPhotos({ id, photos: await uploadPreparedPhotos(prepared, () => getUploadUrl()) });
-        const manual = prepared.filter((x) => x.blurred.needsManual).length;
-        if (manual) toast.warning(`${manual} photo${manual === 1 ? "" : "s"}: no head found, so the whole photo was blurred. Use “Place” to blur just the head.`);
-      } finally {
-        prepared.forEach(releasePhoto);
-      }
-    }, "Photos added with heads blurred");
+      const ids = await uploadImages(files, () => getUploadUrl());
+      await addPhotos({ id, photos: ids.map((storageId) => ({ storageId })) });
+    }, "Photos uploaded. Faces are being blurred on the server.");
 
-  /** Regenerates the customer-facing copy of an existing photo (detected, whole, or at hand-placed heads). */
-  const reblur = (storageId: Id<"_storage">, url: string | null, opts: { whole?: boolean; heads?: ManualHead[] }) =>
-    run(`blur:${storageId}`, async () => {
-      if (!url) throw new Error("The original photo is missing.");
-      const r: BlurResult = await fetchAndBlur(url, opts);
-      const blurredStorageId = await uploadBlob(r.blob, () => getUploadUrl(), "blurred photo");
-      await setBlurredPhoto({ id, storageId, blurredStorageId });
-      if (r.needsManual) toast.warning(`${blurLabel(r)}. Use “Place” to blur just the head.`);
-      else toast.success(blurLabel(r));
-    });
+  /** Asks the server to re-make the customer photo: detect again, blur everything, or blur where placed. */
+  const reprocess = (storageId: Id<"_storage">, mode: "auto" | "whole" | "manual", manualHeads?: ManualHead[]) =>
+    run(`blur:${storageId}`, () => requestReprocess({ id, storageId, mode, manualHeads }), "Re-blurring on the server…");
 
   const placeHeads = async (heads: ManualHead[]) => {
-    if (picking && (await reblur(picking.storageId, picking.url, { heads }))) setPicking(null);
+    if (picking && (await reprocess(picking.storageId, "manual", heads))) setPicking(null);
   };
 
   const pubActions: { status: PubStatus; label: string; variant: "primary" | "secondary" | "danger" }[] = [];
@@ -182,7 +167,7 @@ export default function AdminProfileDetail() {
           )}
           {p.publicationStatus === "published" && (
             <div className="mt-4 rounded-xl bg-midnight/40 p-4 ring-1 ring-line">
-              <Switch checked={p.featured} disabled={busy === "feature"} onCheckedChange={(v) => run("feature", () => setFeatured({ id, featured: v }), v ? "Now a free sample" : "No longer a free sample")} label="Free sample on homepage" description="Exactly 4 profiles at most. Anyone can preview them (faces blurred) without a membership; full photos and unlocking still need a membership that covers the profile's category." />
+              <Switch checked={p.featured} disabled={busy === "feature"} onCheckedChange={(v) => run("feature", () => setFeatured({ id, featured: v }), v ? "Now a free sample" : "No longer a free sample")} label="Free sample on homepage" description="Exactly 4 profiles at most. Anyone can preview them without a membership; unlocking still needs a membership that covers the profile's category. Faces are blurred for everyone." />
             </div>
           )}
         </Card>
@@ -193,7 +178,7 @@ export default function AdminProfileDetail() {
           <h2 className="font-display text-xl">Photographs</h2>
           {can.canEdit && photos.length < 12 && (
             <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-ivory/8 px-3.5 text-sm ring-1 ring-line hover:bg-ivory/12">
-              <ImagePlus className="size-4" /> {busy === "upload" ? "Blurring & uploading…" : "Add photos"}
+              <ImagePlus className="size-4" /> {busy === "upload" ? "Uploading…" : "Add photos"}
               <input type="file" accept={ACCEPTED_IMAGES} multiple className="sr-only" disabled={busy === "upload"} onChange={(e) => {
                 const files = Array.from(e.target.files ?? []).slice(0, 12 - photos.length);
                 e.target.value = "";
@@ -203,30 +188,29 @@ export default function AdminProfileDetail() {
           )}
         </div>
         <p className="mt-1 text-sm text-muted">
-          Visitors and members outside this profile&apos;s category see the blurred preview: the head is blurred from the hair to the chin, the body stays visible.
-          Members whose membership covers the category see the originals through short-lived private links. Check every preview before publishing — use the eye icon to compare, and “Place” to choose the blur spot yourself.
+          Every customer, at every membership level, sees only the server-blurred photo: each head is blurred from the hair to the chin and the body stays visible.
+          Originals are never shown to customers. A photo stays hidden until the server has blurred it; if no face is found it&apos;s held for review. Use the eye icon to compare, and “Place” to choose the blur spot yourself.
         </p>
         {photos.length === 0 ? <p className="mt-3 text-sm text-muted">No photos yet. A monogram is shown publicly instead.</p> : (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {photos.map((ph, i) => (
-              <div key={ph.storageId} className="relative overflow-hidden rounded-xl ring-1 ring-line">
-                <ProfilePhoto src={showOriginal === ph.storageId || !ph.blurredUrl ? ph.url : ph.blurredUrl} unoptimized name={p.displayName} sizes="200px" className="aspect-[3/4] w-full" />
+            {photos.map((ph, i) => {
+              const showingOriginal = !!ph.url && (showOriginal === ph.storageId || !ph.blurredUrl);
+              return (
+              <div key={ph.storageId} className={`relative overflow-hidden rounded-xl ring-1 ${ph.state === "live" ? "ring-line" : ph.state === "processing" ? "ring-gold/40" : "ring-error/50"}`}>
+                <ProfilePhoto src={showingOriginal ? ph.url : ph.blurredUrl} unoptimized name={p.displayName} sizes="200px" className="aspect-[3/4] w-full" />
                 {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-gold px-2 py-0.5 text-[10px] font-semibold text-midnight">Main</span>}
-                {ph.blurredUrl && can.canViewOriginals && (
+                {ph.blurredUrl && ph.url && (
                   <button onClick={() => setShowOriginal(showOriginal === ph.storageId ? null : ph.storageId)} className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-black/60" aria-label={showOriginal === ph.storageId ? "Show customer view" : "Show original"} title={showOriginal === ph.storageId ? "Show customer view" : "Show original"}>
                     {showOriginal === ph.storageId ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                   </button>
                 )}
-                {!ph.hasBlurred ? (
-                  <div className="absolute inset-x-0 top-1/3 mx-2 rounded-lg bg-black/75 p-2 text-center text-[11px] text-warning">
-                    No public preview yet — not blurred
-                    {can.canEdit && <button onClick={() => reblur(ph.storageId, ph.url, {})} disabled={!!busy} className="mt-1 block w-full rounded-md bg-rose px-2 py-1 text-ivory disabled:opacity-50">{busy === `blur:${ph.storageId}` ? "Blurring…" : "Blur heads"}</button>}
-                  </div>
-                ) : can.canEdit && (
-                  <div className="absolute inset-x-0 bottom-10 flex flex-wrap justify-between gap-x-2 gap-y-0.5 bg-black/60 px-2 py-1 text-[11px]">
-                    <button onClick={() => reblur(ph.storageId, ph.url, {})} disabled={!!busy} className="inline-flex items-center gap-1 hover:underline disabled:opacity-50" title="Detect heads again"><ScanFace className="size-3" /> Re-blur</button>
-                    <button onClick={() => ph.url && setPicking({ storageId: ph.storageId, url: ph.url })} disabled={!!busy || !ph.url} className="inline-flex items-center gap-1 hover:underline disabled:opacity-50" title="Tap the head to choose exactly where to blur"><Crosshair className="size-3" /> Place</button>
-                    <button onClick={() => reblur(ph.storageId, ph.url, { whole: true })} disabled={!!busy} className="hover:underline disabled:opacity-50" title="Blur the entire photo">{busy === `blur:${ph.storageId}` ? "Blurring…" : "Blur all"}</button>
+                {showingOriginal && <span className="absolute right-1.5 top-10 rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-ivory/90">Original · staff only</span>}
+                <PhotoStatus state={ph.state} heads={ph.heads} mode={ph.blurMode} outdated={ph.outdated} error={ph.error} />
+                {can.canEdit && (
+                  <div className="absolute inset-x-0 bottom-10 flex flex-wrap justify-between gap-x-2 gap-y-0.5 bg-black/70 px-2 py-1 text-[11px]">
+                    <button onClick={() => reprocess(ph.storageId, "auto")} disabled={!!busy || ph.state === "processing"} className="inline-flex items-center gap-1 hover:underline disabled:opacity-50" title="Detect faces again on the server"><ScanFace className="size-3" /> Re-detect</button>
+                    <button onClick={() => ph.url && setPicking({ storageId: ph.storageId, url: ph.url })} disabled={!!busy || !ph.url || ph.state === "processing"} className="inline-flex items-center gap-1 hover:underline disabled:opacity-50" title="Tap each head to choose exactly where to blur"><Crosshair className="size-3" /> Place</button>
+                    <button onClick={() => reprocess(ph.storageId, "whole")} disabled={!!busy || ph.state === "processing"} className="hover:underline disabled:opacity-50" title="Blur the entire photo">{busy === `blur:${ph.storageId}` ? "Sending…" : "Blur all"}</button>
                   </div>
                 )}
                 {can.canEdit && (
@@ -238,7 +222,8 @@ export default function AdminProfileDetail() {
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Card>
@@ -336,5 +321,46 @@ export default function AdminProfileDetail() {
         <Input value={deleteName} onChange={(e) => setDeleteName(e.target.value)} placeholder={p.displayName} aria-label="Display name to confirm" />
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** What customers get for this photo, from the server face-blur pipeline. */
+function PhotoStatus({
+  state,
+  heads,
+  mode,
+  outdated,
+  error,
+}: {
+  state: "processing" | "live" | "needs_review" | "failed";
+  heads: number | null;
+  mode: "auto" | "whole" | "manual";
+  outdated: boolean;
+  error: string | null;
+}) {
+  if (state === "processing") {
+    return (
+      <div className="absolute inset-x-2 top-1/3 rounded-lg bg-black/75 p-2 text-center text-[11px] text-gold">
+        <Loader2 className="mx-auto mb-1 size-4 animate-spin" />
+        Blurring faces on the server…
+      </div>
+    );
+  }
+  if (state === "needs_review" || state === "failed") {
+    return (
+      <div className="absolute inset-x-2 top-[22%] rounded-lg bg-black/80 p-2 text-center text-[11px] text-error">
+        <ShieldAlert className="mx-auto mb-1 size-4" />
+        <span className="font-semibold">{state === "needs_review" ? "Needs review" : "Processing failed"}</span> · hidden from customers
+        {error && <span className="mt-0.5 block text-ivory/75">{error}</span>}
+        <span className="mt-0.5 block text-ivory/75">Use Place or Blur all{state === "failed" ? ", or Re-detect to retry" : ""}.</span>
+      </div>
+    );
+  }
+  const label = mode === "whole" ? "whole photo blurred" : `${heads ?? 0} head${heads === 1 ? "" : "s"} blurred${mode === "manual" ? " (placed)" : ""}`;
+  return (
+    <span className="absolute left-1.5 top-8 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-success">
+      {outdated ? <RefreshCcw className="size-3" /> : <CheckCircle2 className="size-3" />} Live · {label}
+      {outdated && <span className="text-gold"> · update queued</span>}
+    </span>
   );
 }
