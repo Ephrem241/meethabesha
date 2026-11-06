@@ -2,7 +2,6 @@ import { BadgeCheck, MapPin } from "lucide-react";
 import Link from "next/link";
 import type { PublicProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { BlurBadge } from "./blur-badge";
 import { FavoriteButton } from "./favorite-button";
 import { ProfilePhoto } from "./profile-photo";
 import { TierBadge } from "./tier-badge";
@@ -19,7 +18,6 @@ export function ProfileCard({
   className?: string;
 }) {
   // Every customer-facing photo is the server's face-blurred derivative.
-  const blurred = profile.photoUrls.length > 0;
   return (
     <Link
       href={`/profiles/${profile._id}`}
@@ -48,7 +46,6 @@ export function ProfileCard({
         )}
       </div>
       <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4">
-        {blurred && <BlurBadge className="mb-2" />}
         <div className="flex items-center gap-1.5">
           <h3 className="truncate font-display text-lg leading-tight sm:text-[1.35rem]">
             {profile.displayName}<span className="font-sans font-light text-ivory/85">, {profile.age}</span>

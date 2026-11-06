@@ -5,7 +5,6 @@ import { ArrowLeft, BadgeCheck, ChevronLeft, ChevronRight, EyeOff, Heart, Lock, 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BlurBadge } from "@/components/profile/blur-badge";
 import { FavoriteButton } from "@/components/profile/favorite-button";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { TierBadge } from "@/components/profile/tier-badge";
@@ -169,7 +168,6 @@ function Gallery({ photos, name, favorite }: { photos: string[]; name: string; f
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/60 to-transparent sm:rounded-b-[1.75rem]" aria-hidden />
         <div className="absolute right-4 top-4">{favorite}</div>
         <div className="pointer-events-none absolute left-4 top-4 flex flex-col items-start gap-2">
-          {photos.length > 0 && <BlurBadge size="md" />}
           {many && (
             <span className="rounded-full bg-midnight/65 px-3 py-1 text-xs font-medium tabular-nums text-ivory/90 ring-1 ring-ivory/15 backdrop-blur-md">
               {active + 1} / {photos.length}

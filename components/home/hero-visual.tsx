@@ -4,7 +4,6 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { motion } from "framer-motion";
 import { BadgeCheck, Lock } from "lucide-react";
-import { BlurBadge } from "@/components/profile/blur-badge";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { TierBadge } from "@/components/profile/tier-badge";
 import { api } from "@/convex/_generated/api";
@@ -44,7 +43,6 @@ export function HeroCollage({ cards, loading = false }: { cards: FeaturedCard[] 
               <ProfilePhoto src={p.photoUrls[0]} name={p.displayName} sizes="300px" priority={i === 1} className="aspect-[3/4] w-full" />
               <div className="absolute left-2.5 top-2.5"><TierBadge tier={p.category} /></div>
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-3 pt-10">
-                {p.photoUrls.length > 0 && <BlurBadge className="mb-1.5" />}
                 <div className="flex items-center gap-1 font-display text-lg">
                   {p.displayName}, {p.age} {p.verified && <BadgeCheck className="size-4 text-success" />}
                 </div>

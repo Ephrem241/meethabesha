@@ -10,7 +10,6 @@ import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import { useViewer } from "@/hooks/use-viewer";
 import type { PublicProfile } from "@/lib/types";
-import { BlurBadge } from "./blur-badge";
 import { ProfilePhoto } from "./profile-photo";
 import { TierBadge } from "./tier-badge";
 
@@ -116,7 +115,6 @@ function SwipeCard({ profile, direction, onSwipe }: { profile: PublicProfile; di
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/55 to-transparent p-5 pt-28">
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
           <TierBadge tier={profile.category} size="md" />
-          {profile.photoUrls.length > 0 && <BlurBadge size="md" />}
         </div>
         <div className="flex items-center gap-2">
           <h3 className="font-display text-3xl">{profile.displayName}, <span className="font-sans font-light">{profile.age}</span></h3>

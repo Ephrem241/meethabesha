@@ -23,7 +23,7 @@ export function SiteHeader() {
   return (
     <header className="glass sticky top-0 z-40 pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6 lg:h-[4.5rem]">
-        {/* Smaller wordmark on phones so it fits beside Sign in + Join free; on the narrowest screens it wraps to two lines. */}
+        {/* Smaller wordmark on phones so it fits beside Sign in + Join now; on the narrowest screens it wraps to two lines. */}
         <Logo className="gap-2 max-sm:min-w-0 sm:gap-2.5 [&>span]:leading-tight [&>span]:text-[15px] sm:[&>span]:text-xl [&>svg]:size-7 [&>svg]:shrink-0 sm:[&>svg]:size-8" />
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
           {NAV.map((n) => {
@@ -70,8 +70,9 @@ export function SiteHeader() {
               <Button asChild variant="ghost" size="sm" className="px-2.5 sm:px-4">
                 <Link href="/login">Sign in</Link>
               </Button>
+              {/* Sign up first, then straight on to choosing a membership. */}
               <Button asChild size="sm" className="px-3.5 sm:px-5">
-                <Link href="/register">Join free</Link>
+                <Link href={`/register?next=${encodeURIComponent("/plans")}`}>Join now</Link>
               </Button>
             </>
           )}

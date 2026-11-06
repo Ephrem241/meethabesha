@@ -90,7 +90,7 @@ export default function HomePage() {
               description="Hand-picked by our team and free to view. Choose a plan to see everyone."
               action={
                 <Button asChild variant="link" className="text-sm">
-                  <Link href="/profiles">See all profiles <ArrowRight /></Link>
+                  <Link href="/plans">See all profiles <ArrowRight /></Link>
                 </Button>
               }
             />
