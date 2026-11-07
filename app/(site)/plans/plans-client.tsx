@@ -3,7 +3,6 @@
 import { useQuery } from "convex/react";
 import { Check, Info, Landmark, Lock, RefreshCcw, ShieldCheck } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { PlanCard } from "@/components/profile/plan-card";
 import { TierBadge } from "@/components/profile/tier-badge";
 import { Button } from "@/components/ui/button";
@@ -15,14 +14,21 @@ import { planActionLabel } from "@/lib/membership";
 import type { PublicPlan } from "@/lib/types";
 import { cn, formatDate, formatMoney, intervalLabel } from "@/lib/utils";
 
-export function PlansClient() {
-  const plans = useQuery(api.plans.listActive, {});
+export function PlansClient({
+  highlighted,
+  premiumRedirect,
+  next,
+  initialPlans,
+}: {
+  highlighted: string | null;
+  premiumRedirect: boolean;
+  next: string | null;
+  /** Server-fetched plans, shown until the live query connects. */
+  initialPlans?: PublicPlan[];
+}) {
+  const plans = useQuery(api.plans.listActive, {}) ?? initialPlans;
   const settings = useQuery(api.settings.publicSettings, {});
   const { viewer } = useViewer();
-  const params = useSearchParams();
-  const highlighted = params.get("plan");
-  const premiumRedirect = params.get("reason") === "premium";
-  const next = params.get("next");
   const current = viewer?.subscription;
   const paymentsClosed = settings?.paymentsOpen === false;
   const canOpenPayments = !!viewer?.permissions.includes("settings.manage");

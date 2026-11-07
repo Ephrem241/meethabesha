@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = r.ok ? r.value : null;
   if (!p) return { title: "Profile", robots: { index: false } };
   const title = `${p.displayName}, ${p.age} · ${p.city}`;
-  const description = `Meet ${p.displayName} from ${p.city} on ${siteConfig.name}.${p.verified ? " Verified profile." : ""}`;
+  const description = `Meet ${p.displayName}, ${p.age}, from ${p.city} on ${siteConfig.name}.${p.verified ? " Verified profile." : ""} Faces are blurred for privacy; contact details open with a membership.`;
   return {
     title,
     description,
@@ -44,5 +44,21 @@ export default async function ProfilePage({ params }: Props) {
   // A free sample is server-rendered into the HTML, then kept live on the client. Anything else
   // (members-only, missing, or Convex unreachable) is decided by the client's signed-in query;
   // generateMetadata marks those pages noindex.
-  return <ProfileDetail id={id} initialProfile={r.ok && r.value ? r.value : undefined} />;
+  const p = r.ok && r.value ? r.value : undefined;
+  // Structured data for public sample profiles only, with public fields only (never contacts or photos).
+  const jsonLd = p && {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    url: `${siteConfig.url}/profiles/${p._id}`,
+    name: `${p.displayName}, ${p.age} · ${p.city}`,
+    mainEntity: { "@type": "Person", name: p.displayName, homeLocation: { "@type": "Place", name: p.city } },
+  };
+  return (
+    <>
+      {jsonLd && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      )}
+      <ProfileDetail id={id} initialProfile={p} />
+    </>
+  );
 }

@@ -1,8 +1,13 @@
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { ProsePage } from "@/components/site/prose-page";
 import { siteConfig } from "@/lib/site";
 
-export const metadata = { title: "Safety & consent", description: "How we verify profiles, record consent and protect contact details.", alternates: { canonical: "/safety" } };
+export const metadata = pageMetadata({
+  title: "Safety & consent",
+  description: "How we verify every profile, record documented consent, keep faces blurred and protect contact details, plus how to report a profile or ask for its removal.",
+  path: "/safety",
+});
 
 export default function SafetyPage() {
   return (

@@ -4,7 +4,7 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useConvexAuth } from "convex/react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -29,11 +29,11 @@ const schema = z
   })
   .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "Passwords don't match" });
 
-export function RegisterForm() {
+export function RegisterForm({ nextParam = null }: { nextParam?: string | null }) {
   const { signIn } = useAuthActions();
   const { isAuthenticated } = useConvexAuth();
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const next = safeNext(nextParam);
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, formState } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema) });
   const e = formState.errors;

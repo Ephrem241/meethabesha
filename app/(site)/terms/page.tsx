@@ -1,7 +1,12 @@
+import { pageMetadata } from "@/lib/seo";
 import { ProsePage } from "@/components/site/prose-page";
 import { siteConfig } from "@/lib/site";
 
-export const metadata = { title: "Terms of service", description: "The rules for using our verified, consent-first profile directory.", alternates: { canonical: "/terms" } };
+export const metadata = pageMetadata({
+  title: "Terms of service",
+  description: "The rules for using our verified, consent-first profile directory: adults 21+ only, memberships and contact unlocks, respectful contact and account closure.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

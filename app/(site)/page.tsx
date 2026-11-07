@@ -10,9 +10,16 @@ import { Button } from "@/components/ui/button";
 import { SectionErrorBoundary } from "@/components/ui/error-boundary";
 import { Reveal } from "@/components/ui/reveal";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { pageMetadata } from "@/lib/seo";
 import { siteConfig } from "@/lib/site";
 
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+export const metadata: Metadata = pageMetadata({
+  title: `${siteConfig.name} — ${siteConfig.tagline}`,
+  description:
+    "Verified, consent-first Habesha dating profiles. Preview free samples, then choose a VIP, VVIP or Super VVIP membership to unlock contacts. Faces always blurred; adults 21+ only.",
+  path: "/",
+  absoluteTitle: true,
+});
 
 const STEPS = [
   { icon: Compass, title: "Preview for free", body: "Look through four hand-picked sample profiles — no account needed. Faces are blurred in every photo." },

@@ -1,7 +1,12 @@
+import { pageMetadata } from "@/lib/seo";
 import { ProsePage } from "@/components/site/prose-page";
 import { siteConfig } from "@/lib/site";
 
-export const metadata = { title: "Privacy policy", description: "What we collect, how contact details are protected, and how to request changes or removal.", alternates: { canonical: "/privacy" } };
+export const metadata = pageMetadata({
+  title: "Privacy policy",
+  description: "What we collect, how we use it, who can see contact details and photos, how long data is kept, and how to correct, remove or close your information.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

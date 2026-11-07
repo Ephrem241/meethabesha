@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { api } from "@/convex/_generated/api";
 import { tryFetchQuery } from "@/lib/convex-server";
+import { pageMetadata } from "@/lib/seo";
 import { DiscoverClient } from "./discover-client";
 import { type DiscoverInitialData, INITIAL_PAGE_SIZE } from "./shared";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Discover profiles",
-  description: "Browse verified profiles by city, age and interests.",
-  alternates: { canonical: "/profiles" },
-};
+  description:
+    "Browse verified, consent-first profiles by city, age and interests. Faces are blurred in every photo; preview free samples or choose a membership to see more.",
+  path: "/profiles",
+});
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
