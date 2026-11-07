@@ -201,3 +201,26 @@ describe("unlinking", () => {
     expect(await telegramSignIn(t, ABEBE)).toBeNull();
   });
 });
+
+describe("Mini App identity check", () => {
+  test("the signed-in session must belong to the Telegram user who opened the app", async () => {
+    const t = setup();
+    const a = await adultUser(t, "a@test.local");
+    const b = await adultUser(t, "b@test.local");
+    const identity = async (as: typeof a.as, tg: typeof ABEBE) => (await as.query(api.telegram.linking.miniAppIdentity, { initData: await signInitData(tg) })).status;
+
+    expect(await identity(a.as, ABEBE)).toBe("unlinked");
+    await linkTelegram(t, a.as, ABEBE);
+    expect(await identity(a.as, ABEBE)).toBe("match");
+    // Signed in as B (password) while Abebe's Telegram opened the app: sign out.
+    expect(await identity(b.as, ABEBE)).toBe("mismatch");
+    // A linked account opened from another Telegram user's app: sign out.
+    expect(await identity(a.as, MALLORY)).toBe("mismatch");
+    // Forged initData.
+    expect((await a.as.query(api.telegram.linking.miniAppIdentity, { initData: await signInitData(ABEBE, { botToken: "1:x" }) })).status).toBe("invalid");
+    // A revoked Telegram session reads as signed out instead of throwing.
+    const s = (await telegramSignIn(t, ABEBE))!;
+    await a.as.mutation(api.telegram.linking.unlink, {});
+    expect(await identity(s.as, ABEBE)).toBe("signedOut");
+  });
+});

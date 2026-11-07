@@ -90,7 +90,7 @@ function Gate({ children }: { children: ReactNode }) {
   // 2. Session must match the Telegram user; link a password session that isn't linked yet.
   useEffect(() => {
     if (!identity) return;
-    if (identity.status === "mismatch") {
+    if (identity.status === "mismatch" || identity.status === "signedOut") {
       void signOut().then(() => setAttempted(false));
     } else if (identity.status === "unlinked" && !linking.current) {
       linking.current = true;

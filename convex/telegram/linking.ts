@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "../_generated/server";
 import { logAudit } from "../lib/audit";
 import { getBotSettings } from "../lib/botConfig";
-import { requireUser } from "../lib/permissions";
+import { getViewer, requireUser } from "../lib/permissions";
 import { enforceRateLimit } from "../lib/rateLimit";
 import {
   accountByTelegramId,
@@ -237,13 +237,16 @@ export const updateTelegramSettings = mutation({
  *  - unlinked: signed in (e.g. with a password) but not linked yet
  *  - mismatch: signed in as an account linked to a different Telegram user -> sign out
  *  - invalid:  initData missing, forged or stale
+ *  - signedOut: the session was revoked (e.g. Telegram unlinked) or the account closed
  */
 export const miniAppIdentity = query({
   args: { initData: v.string() },
   handler: async (ctx, args) => {
     const res = await verifyInitData(args.initData, process.env.TELEGRAM_BOT_TOKEN, { maxAgeSeconds: SIGN_IN_MAX_AGE_S });
     if (!res.ok) return { status: "invalid" as const };
-    const user = await requireUser(ctx);
+    // A revoked or expired session reads as signed out (the shell then signs in again via Telegram).
+    const user = await getViewer(ctx);
+    if (!user) return { status: "signedOut" as const };
     const account = await accountByUser(ctx, user._id);
     if (!account) {
       const other = await accountByTelegramId(ctx, String(res.user.id));

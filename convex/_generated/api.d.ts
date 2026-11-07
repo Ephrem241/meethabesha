@@ -1,14 +1,15 @@
 /* eslint-disable */
-/**
- * Generated `api` utility.
- *
- * THIS CODE IS AUTOMATICALLY GENERATED.
- *
- * To regenerate, run `npx convex dev`.
- * @module
- */
-
-import type * as admin from "../admin.js";
+  /**
+   * Generated `api` utility.
+   *
+   * THIS CODE IS AUTOMATICALLY GENERATED.
+   *
+   * To regenerate, run `npx convex dev`.
+   * @module
+   */
+  
+  import type { ApiFromModules, FilterApi, FunctionReference } from "convex/server";
+  import type * as admin from "../admin.js";
 import type * as adminProfiles from "../adminProfiles.js";
 import type * as ai_assistant from "../ai/assistant.js";
 import type * as ai_data from "../ai/data.js";
@@ -77,107 +78,84 @@ import type * as telegramPayments from "../telegramPayments.js";
 import type * as unlocks from "../unlocks.js";
 import type * as users from "../users.js";
 
-import type {
-  ApiFromModules,
-  FilterApi,
-  FunctionReference,
-} from "convex/server";
-
-declare const fullApi: ApiFromModules<{
-  admin: typeof admin;
-  adminProfiles: typeof adminProfiles;
-  "ai/assistant": typeof ai_assistant;
-  "ai/data": typeof ai_data;
-  "ai/moderation": typeof ai_moderation;
-  "ai/prompt": typeof ai_prompt;
-  auth: typeof auth;
-  crons: typeof crons;
-  favorites: typeof favorites;
-  http: typeof http;
-  images: typeof images;
-  "imaging/engine": typeof imaging_engine;
-  "imaging/models/faceDetectorFull": typeof imaging_models_faceDetectorFull;
-  "imaging/models/movenetMultipose": typeof imaging_models_movenetMultipose;
-  "imaging/pipeline": typeof imaging_pipeline;
-  "lib/access": typeof lib_access;
-  "lib/audit": typeof lib_audit;
-  "lib/billing": typeof lib_billing;
-  "lib/botConfig": typeof lib_botConfig;
-  "lib/channel": typeof lib_channel;
-  "lib/dates": typeof lib_dates;
-  "lib/discovery": typeof lib_discovery;
-  "lib/email": typeof lib_email;
-  "lib/i18n/am": typeof lib_i18n_am;
-  "lib/i18n/en": typeof lib_i18n_en;
-  "lib/i18n/index": typeof lib_i18n_index;
-  "lib/imageTokens": typeof lib_imageTokens;
-  "lib/permissions": typeof lib_permissions;
-  "lib/photos": typeof lib_photos;
-  "lib/profiles": typeof lib_profiles;
-  "lib/rateLimit": typeof lib_rateLimit;
-  "lib/reportReasons": typeof lib_reportReasons;
-  "lib/settings": typeof lib_settings;
-  "lib/social": typeof lib_social;
-  "lib/storage": typeof lib_storage;
-  "lib/subscriptions": typeof lib_subscriptions;
-  "lib/telegram/accounts": typeof lib_telegram_accounts;
-  "lib/telegram/api": typeof lib_telegram_api;
-  "lib/telegram/callbacks": typeof lib_telegram_callbacks;
-  "lib/telegram/initData": typeof lib_telegram_initData;
-  "lib/telegram/stats": typeof lib_telegram_stats;
-  "lib/telegram/types": typeof lib_telegram_types;
-  "lib/tiers": typeof lib_tiers;
-  "lib/unlock": typeof lib_unlock;
-  "lib/validators": typeof lib_validators;
-  migrations: typeof migrations;
-  passwordReset: typeof passwordReset;
-  paymentAccounts: typeof paymentAccounts;
-  payments: typeof payments;
-  photos: typeof photos;
-  plans: typeof plans;
-  profiles: typeof profiles;
-  reports: typeof reports;
-  seed: typeof seed;
-  settings: typeof settings;
-  subscriptions: typeof subscriptions;
-  "telegram/admin": typeof telegram_admin;
-  "telegram/auth": typeof telegram_auth;
-  "telegram/bot": typeof telegram_bot;
-  "telegram/botData": typeof telegram_botData;
-  "telegram/linking": typeof telegram_linking;
-  "telegram/notify": typeof telegram_notify;
-  "telegram/updates": typeof telegram_updates;
-  "telegram/views": typeof telegram_views;
-  "telegram/webhook": typeof telegram_webhook;
-  telegramPayments: typeof telegramPayments;
-  unlocks: typeof unlocks;
-  users: typeof users;
-}>;
-
-/**
- * A utility for referencing Convex functions in your app's public API.
- *
- * Usage:
- * ```js
- * const myFunctionReference = api.myModule.myFunction;
- * ```
- */
-export declare const api: FilterApi<
-  typeof fullApi,
-  FunctionReference<any, "public">
->;
-
-/**
- * A utility for referencing Convex functions in your app's internal API.
- *
- * Usage:
- * ```js
- * const myFunctionReference = internal.myModule.myFunction;
- * ```
- */
-export declare const internal: FilterApi<
-  typeof fullApi,
-  FunctionReference<any, "internal">
->;
-
-export declare const components: {};
+  /**
+   * A utility for referencing Convex functions in your app's API.
+   *
+   * Usage:
+   * ```js
+   * const myFunctionReference = api.myModule.myFunction;
+   * ```
+   */
+  declare const fullApi: ApiFromModules<{
+    "admin": typeof admin,
+"adminProfiles": typeof adminProfiles,
+"ai/assistant": typeof ai_assistant,
+"ai/data": typeof ai_data,
+"ai/moderation": typeof ai_moderation,
+"ai/prompt": typeof ai_prompt,
+"auth": typeof auth,
+"crons": typeof crons,
+"favorites": typeof favorites,
+"http": typeof http,
+"images": typeof images,
+"imaging/engine": typeof imaging_engine,
+"imaging/models/faceDetectorFull": typeof imaging_models_faceDetectorFull,
+"imaging/models/movenetMultipose": typeof imaging_models_movenetMultipose,
+"imaging/pipeline": typeof imaging_pipeline,
+"lib/access": typeof lib_access,
+"lib/audit": typeof lib_audit,
+"lib/billing": typeof lib_billing,
+"lib/botConfig": typeof lib_botConfig,
+"lib/channel": typeof lib_channel,
+"lib/dates": typeof lib_dates,
+"lib/discovery": typeof lib_discovery,
+"lib/email": typeof lib_email,
+"lib/i18n/am": typeof lib_i18n_am,
+"lib/i18n/en": typeof lib_i18n_en,
+"lib/i18n/index": typeof lib_i18n_index,
+"lib/imageTokens": typeof lib_imageTokens,
+"lib/permissions": typeof lib_permissions,
+"lib/photos": typeof lib_photos,
+"lib/profiles": typeof lib_profiles,
+"lib/rateLimit": typeof lib_rateLimit,
+"lib/reportReasons": typeof lib_reportReasons,
+"lib/settings": typeof lib_settings,
+"lib/social": typeof lib_social,
+"lib/storage": typeof lib_storage,
+"lib/subscriptions": typeof lib_subscriptions,
+"lib/telegram/accounts": typeof lib_telegram_accounts,
+"lib/telegram/api": typeof lib_telegram_api,
+"lib/telegram/callbacks": typeof lib_telegram_callbacks,
+"lib/telegram/initData": typeof lib_telegram_initData,
+"lib/telegram/stats": typeof lib_telegram_stats,
+"lib/telegram/types": typeof lib_telegram_types,
+"lib/tiers": typeof lib_tiers,
+"lib/unlock": typeof lib_unlock,
+"lib/validators": typeof lib_validators,
+"migrations": typeof migrations,
+"passwordReset": typeof passwordReset,
+"paymentAccounts": typeof paymentAccounts,
+"payments": typeof payments,
+"photos": typeof photos,
+"plans": typeof plans,
+"profiles": typeof profiles,
+"reports": typeof reports,
+"seed": typeof seed,
+"settings": typeof settings,
+"subscriptions": typeof subscriptions,
+"telegram/admin": typeof telegram_admin,
+"telegram/auth": typeof telegram_auth,
+"telegram/bot": typeof telegram_bot,
+"telegram/botData": typeof telegram_botData,
+"telegram/linking": typeof telegram_linking,
+"telegram/notify": typeof telegram_notify,
+"telegram/updates": typeof telegram_updates,
+"telegram/views": typeof telegram_views,
+"telegram/webhook": typeof telegram_webhook,
+"telegramPayments": typeof telegramPayments,
+"unlocks": typeof unlocks,
+"users": typeof users,
+  }>;
+  export declare const api: FilterApi<typeof fullApi, FunctionReference<any, "public">>;
+  export declare const internal: FilterApi<typeof fullApi, FunctionReference<any, "internal">>;
+  

@@ -77,6 +77,27 @@ activates immediately) or rejects it with a reason the customer sees. Approval r
 its own. Renewing the same tier early extends from the current end date. A transaction ID can't be reused on another
 payment. Super admins manage the payment accounts in `/admin/settings`; plans can't be bought until one is active.
 
+Inside Telegram, plans are paid with **Telegram Stars** (Telegram requires Stars for digital goods sold in bots and Mini
+Apps). Stars payments use the same `payments`, `subscriptions` and `contactCredits` records and the same activation
+code, so tiers, allowances and billing periods are identical. Each Telegram charge id is processed once. A charge that
+doesn't match its invoice is refunded automatically. Super admins set a Stars price per plan in `/admin/plans`.
+
+## Telegram bot, Mini App and AI matchmaker
+
+The official bot, the Mini App (`/tg`) and the AI matchmaker run on the same accounts, memberships, credits, access
+rules and moderation as the website. A Telegram account is always linked to a website account (email + password, 18+
+confirmed), and is identified by its numeric Telegram id, never by username. See [`docs/telegram.md`](docs/telegram.md)
+for the architecture, security model, Telegram setup and the deployment checklist.
+
+- **Bot:** `/start`, `/discover`, `/ai`, `/membership`, `/unlocks`, `/report`, `/settings`, `/help`, in English and
+  Amharic. Profile and contact messages are sent as protected content.
+- **Mini App:** welcome, sign-in and linking, discover ("For you" and filters), swipe, profile details and contact
+  unlock, AI matchmaker, membership (Stars or website bank transfer), unlocked contacts, settings, safety and reporting.
+- **AI matchmaker:** Claude with server-side tools that can only return public fields of profiles the member may
+  already browse. It never sees contact details, and it can't present a profile its tools didn't return.
+- **Admin:** `/admin/telegram` has analytics, linked accounts, the AI safety queue, bot settings and webhook setup,
+  and AI configuration.
+
 ## Getting started
 
 Requires Node 20+ and a [Convex](https://convex.dev) account.
@@ -125,7 +146,11 @@ See [`.env.example`](.env.example).
 | Convex | `JWT_PRIVATE_KEY`, `JWKS` | Auth keys |
 | Convex | `IMAGE_SIGNING_SECRET` | HMAC key for signed image URLs (recommended: 32+ random characters). If unset, a key is derived from `JWT_PRIVATE_KEY`. |
 | Convex | `RESEND_API_KEY`, `EMAIL_FROM` | Email sending (payment confirmations; new-receipt alerts go to the support email set in `/admin/settings`) |
-| Convex | `SITE_NAME` | Brand name in emails (optional) |
+| Convex | `SITE_NAME` | Brand name in emails, bot messages and invoices (optional) |
+| Convex | `TELEGRAM_BOT_TOKEN` | Bot token from @BotFather. Without it the bot, Mini App sign-in and Stars are off. |
+| Convex | `TELEGRAM_BOT_USERNAME` | Bot username without `@`, for `t.me` deep links |
+| Convex | `TELEGRAM_WEBHOOK_SECRET` | 16–256 characters from `A–Z a–z 0–9 _ -`. Telegram sends it with every webhook call. Without it the webhook rejects everything. |
+| Convex | `ANTHROPIC_API_KEY` | AI matchmaker (Claude). Without it the matchmaker is off. |
 
 ## Deployment
 
@@ -143,3 +168,7 @@ See [`.env.example`](.env.example).
      them in batches). To start straight away, run `npx convex run --prod photos:reprocessAll`.
    - Afterwards, check `/admin/profiles` for photos marked "need review" (no face found). They stay hidden until you
      place the blur.
+6. **Telegram bot, Mini App and AI matchmaker:** follow the deployment checklist in
+   [`docs/telegram.md`](docs/telegram.md#deployment-checklist). In short: set the four Convex variables above, create
+   the bot and its Mini App in @BotFather (URL `https://<your-site>/tg`), press "Register webhook & commands" in
+   `/admin/telegram`, and set Stars prices in `/admin/plans`.
