@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { ArrowLeft, Check, CheckCheck, Crown, ImagePlus, Info, Lock, SendHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -79,7 +79,7 @@ export function InquiryConversation({
       <InquiryHeader data={data} perspective={perspective} backHref={backHref} showDetails={showDetails} onToggleDetails={() => setShowDetails((s) => !s)} />
       <AnimatePresence initial={false}>
         {showDetails && (
-          <motion.div
+          <m.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
@@ -91,7 +91,7 @@ export function InquiryConversation({
               <Detail label="Started" value={formatDate(data.createdAt)} />
               <Detail label="Last activity" value={formatDateTime(data.lastMessageAt)} />
             </dl>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
       <MessageThread messages={data.messages} perspective={perspective} />
@@ -240,7 +240,7 @@ function MessageThread({ messages, perspective }: { messages: Message[]; perspec
                 <span className="h-px flex-1 bg-gradient-to-l from-transparent to-line" />
               </div>
             )}
-            <Bubble m={m} perspective={perspective} groupEnd={groupEnd} />
+            <Bubble msg={m} perspective={perspective} groupEnd={groupEnd} />
           </div>
         );
       })}
@@ -249,13 +249,13 @@ function MessageThread({ messages, perspective }: { messages: Message[]; perspec
   );
 }
 
-function Bubble({ m, perspective, groupEnd }: { m: Message; perspective: Perspective; groupEnd: boolean }) {
-  const fromMember = m.senderRole === "member";
+function Bubble({ msg, perspective, groupEnd }: { msg: Message; perspective: Perspective; groupEnd: boolean }) {
+  const fromMember = msg.senderRole === "member";
   // Member on the right, admin on the left, from both perspectives.
   const right = fromMember;
-  const author = fromMember ? (perspective === "member" ? "You" : "Member") : (m.senderName ?? CONCIERGE_NAME);
+  const author = fromMember ? (perspective === "member" ? "You" : "Member") : (msg.senderName ?? CONCIERGE_NAME);
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 8, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 380, damping: 30 }}
@@ -271,18 +271,18 @@ function Bubble({ m, perspective, groupEnd }: { m: Message; perspective: Perspec
               : "rounded-bl-md bg-ivory/[0.06] text-ivory/95 ring-1 ring-inset ring-gold/15",
           )}
         >
-          {m.imageUrl && <Attachment url={m.imageUrl} />}
-          {m.content && <p className="whitespace-pre-wrap break-words px-4 py-2.5">{m.content}</p>}
+          {msg.imageUrl && <Attachment url={msg.imageUrl} />}
+          {msg.content && <p className="whitespace-pre-wrap break-words px-4 py-2.5">{msg.content}</p>}
         </div>
         {groupEnd && (
           <p className={cn("mt-1 flex items-center gap-1 px-1 text-[11px] text-muted", right && "flex-row-reverse")}>
             <span>{author}</span>
             <span aria-hidden>·</span>
-            <time dateTime={new Date(m.createdAt).toISOString()} title={formatDateTime(m.createdAt)}>
-              {timeOf(m.createdAt)}
+            <time dateTime={new Date(msg.createdAt).toISOString()} title={formatDateTime(msg.createdAt)}>
+              {timeOf(msg.createdAt)}
             </time>
-            {m.mine &&
-              (m.isRead ? (
+            {msg.mine &&
+              (msg.isRead ? (
                 <CheckCheck className="size-3.5 text-gold" aria-label="Read" />
               ) : (
                 <Check className="size-3.5" aria-label="Sent" />
@@ -290,7 +290,7 @@ function Bubble({ m, perspective, groupEnd }: { m: Message; perspective: Perspec
           </p>
         )}
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 

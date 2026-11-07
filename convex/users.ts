@@ -3,6 +3,7 @@ import { internalMutation, mutation, query } from "./_generated/server";
 import { logAudit } from "./lib/audit";
 import { subscriptionTier } from "./lib/access";
 import { purgeMemberInquiries } from "./lib/inquiries";
+import { purgePushSubscriptions } from "./lib/push";
 import { authUserId, getViewer, permissionsFor, requireUser, roleOf } from "./lib/permissions";
 import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
 import { accessibleCategories } from "./lib/tiers";
@@ -91,6 +92,8 @@ export const closeMyAccount = mutation({
     await removeLink(ctx, user._id, { adminId: user._id, reason: "account_closed" });
     for (const c of await ctx.db.query("aiConversations").withIndex("by_user_channel", (q) => q.eq("userId", user._id)).collect()) await ctx.db.delete(c._id);
     for (const p of await ctx.db.query("discoveryPreferences").withIndex("by_user", (q) => q.eq("userId", user._id)).collect()) await ctx.db.delete(p._id);
+    // Push subscriptions on every device.
+    await purgePushSubscriptions(ctx, user._id);
     // Profile inquiry conversations, messages and attachment files.
     const purged = await purgeMemberInquiries(ctx, user._id);
     if (purged.conversations) {

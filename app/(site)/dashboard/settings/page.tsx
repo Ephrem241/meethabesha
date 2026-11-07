@@ -12,21 +12,80 @@ import { Card, PageHeader, Switch } from "@/components/ui/misc";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { TelegramLinkCard } from "@/components/telegram/telegram-link-card";
 import { api } from "@/convex/_generated/api";
+import { Download } from "lucide-react";
+import { useCanInstall } from "@/components/pwa/pwa-provider";
 import { browserNotificationsEnabled, setBrowserNotificationsPref } from "@/hooks/use-inquiry-notifications";
+import { usePush } from "@/hooks/use-push";
+import { promptInstall } from "@/lib/pwa";
 import { useViewer } from "@/hooks/use-viewer";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, humanize } from "@/lib/utils";
 
-/** Opt-in browser notifications for concierge replies (Super VVIP inquiries). */
+/** Install-as-app action (Android/Chrome) when the browser offers it. */
+function InstallAppCard() {
+  const installable = useCanInstall();
+  if (!installable) return null;
+  return (
+    <Card className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h2 className="font-display text-xl">Install the app</h2>
+        <p className="mt-1 text-sm text-muted">Add it to your home screen for a faster, full-screen experience.</p>
+      </div>
+      <Button onClick={() => promptInstall()}>
+        <Download /> Install app
+      </Button>
+    </Card>
+  );
+}
+
+/**
+ * Concierge reply notifications (Super VVIP inquiries). Uses real Web Push
+ * when this device and the server support it (works with the app closed);
+ * otherwise falls back to notifications while a tab is open.
+ */
 function InquiryNotificationsCard() {
   const show = useQuery(api.profileInquiries.showMyProfileInquiries, {});
+  const push = usePush();
   const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [supported, setSupported] = useState(true);
   useEffect(() => {
     setSupported(typeof Notification !== "undefined");
     setOn(browserNotificationsEnabled());
   }, []);
   if (!show) return null;
+  if (push.available) {
+    return (
+      <Card className="mt-5">
+        <h2 className="font-display text-xl">Concierge notifications</h2>
+        <div className="mt-4">
+          <Switch
+            id="push-notifications"
+            checked={push.enabled}
+            disabled={busy || push.loading}
+            label="Push notifications on this device"
+            description="Get an alert when our admin team replies to a profile inquiry, even when the app is closed. Message text is never included."
+            onCheckedChange={async (next) => {
+              setBusy(true);
+              try {
+                if (next) {
+                  await push.enable();
+                  setBrowserNotificationsPref(false); // push replaces the in-tab fallback
+                  toast.success("Push notifications are on for this device.");
+                } else {
+                  await push.disable();
+                }
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : errorMessage(err));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        </div>
+      </Card>
+    );
+  }
   return (
     <Card className="mt-5">
       <h2 className="font-display text-xl">Concierge notifications</h2>
@@ -108,6 +167,8 @@ export default function SettingsPage() {
       <TelegramLinkCard />
 
       <InquiryNotificationsCard />
+
+      <InstallAppCard />
 
       <Card className="mt-5">
         <h2 className="font-display text-xl">My reports</h2>

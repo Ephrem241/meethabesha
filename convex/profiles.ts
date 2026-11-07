@@ -4,7 +4,7 @@ import { query } from "./_generated/server";
 import { canViewProfile, getAccess, getSampleProfiles, SAMPLE_LIMIT } from "./lib/access";
 import { discoverPage, filterOptionsFor, getPreferences, rankingCandidates, rankProfiles } from "./lib/discovery";
 import { getViewer } from "./lib/permissions";
-import { isPubliclyVisible, toPublicProfile } from "./lib/profiles";
+import { categoryOf, isPubliclyVisible, toPublicProfile } from "./lib/profiles";
 
 /**
  * Public (customer-facing) profile queries. These never touch
@@ -79,6 +79,32 @@ export const get = query({
     const viewer = await getViewer(ctx);
     if (!(await canViewProfile(ctx, await getAccess(ctx, viewer), p))) return null;
     return await toPublicProfile(ctx, p);
+  },
+});
+
+/**
+ * "More profiles like this" for a profile page: other profiles the viewer may
+ * already browse (same access rules as discovery, minus blocks), preferring
+ * the same city, then the same category. Empty when the viewer can't see the
+ * profile itself. Never widens access; photos are blurred previews only.
+ */
+export const related = query({
+  args: { id: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const id = ctx.db.normalizeId("profiles", args.id);
+    const base = id ? await ctx.db.get(id) : null;
+    if (!isPubliclyVisible(base)) return [];
+    const viewer = await getViewer(ctx);
+    if (!(await canViewProfile(ctx, await getAccess(ctx, viewer), base))) return [];
+    const limit = Math.min(Math.max(Math.floor(args.limit ?? 8), 1), 12);
+    const { profiles } = await rankingCandidates(ctx, viewer, { limit: 150 });
+    const cat = categoryOf(base);
+    const score = (p: (typeof profiles)[number]) => (p.city === base.city ? 2 : 0) + (categoryOf(p) === cat ? 1 : 0);
+    const picks = profiles
+      .filter((p) => p._id !== base._id)
+      .sort((a, b) => score(b) - score(a) || (b.publishedAt ?? b.createdAt) - (a.publishedAt ?? a.createdAt))
+      .slice(0, limit);
+    return await Promise.all(picks.map((p) => toPublicProfile(ctx, p)));
   },
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { ChevronRight, Crown, MessageCircleQuestion } from "lucide-react";
 import Link from "next/link";
 import { InquiryStatusPill, UnreadBadge } from "@/components/inquiries/inquiry-status";
@@ -63,7 +63,7 @@ export default function InquiriesPage() {
           )}
           <ul className="space-y-3">
             {data.items.map((c, i) => (
-              <motion.li key={c._id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.03 }}>
+              <m.li key={c._id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.03 }}>
                 <Link
                   href={`/dashboard/inquiries/${c._id}`}
                   className={cn(
@@ -101,7 +101,7 @@ export default function InquiriesPage() {
                   <UnreadBadge count={c.unread} />
                   <ChevronRight className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-gold" aria-hidden />
                 </Link>
-              </motion.li>
+              </m.li>
             ))}
           </ul>
         </>

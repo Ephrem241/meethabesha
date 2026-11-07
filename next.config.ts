@@ -1,12 +1,24 @@
 import type { NextConfig } from "next";
+import { convexUrl } from "./lib/site";
+
+/**
+ * Only this deployment's own Convex hosts may be proxied by the image
+ * optimizer, so it can't be used to fetch (or cache) images from anywhere
+ * else. Profile photos are signed, face-blurred /img URLs on <name>.convex.site.
+ */
+const convexHost = new URL(convexUrl).hostname; // <name>.convex.cloud
+const convexSiteHost = convexHost.replace(/\.convex\.cloud$/, ".convex.site");
+
+const noCache = [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }];
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     remotePatterns: [
-      { protocol: "https", hostname: "**.convex.cloud" },
-      { protocol: "https", hostname: "**.convex.site" },
+      { protocol: "https", hostname: convexHost },
+      { protocol: "https", hostname: convexSiteHost },
       { protocol: "http", hostname: "127.0.0.1", port: "3210" },
+      { protocol: "http", hostname: "127.0.0.1", port: "3211" },
     ],
   },
   // Old route names keep working (bookmarks, emails, search results).
@@ -25,6 +37,9 @@ const nextConfig: NextConfig = {
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), web-share=(), display-capture=()" },
     ];
     return [
+      // The service worker and its version stamp are always revalidated, so updates reach installed apps.
+      { source: "/sw.js", headers: [...noCache, { key: "Service-Worker-Allowed", value: "/" }, { key: "Content-Type", value: "application/javascript; charset=utf-8" }] },
+      { source: "/sw-version.js", headers: noCache },
       // Everything except the Telegram Mini App refuses to be framed.
       { source: "/((?!tg$|tg/).*)", headers: [...common, { key: "X-Frame-Options", value: "DENY" }] },
       // The Mini App (/tg) is embedded by Telegram Web and Telegram Desktop, and by nothing else.

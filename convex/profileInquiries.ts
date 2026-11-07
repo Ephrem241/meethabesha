@@ -194,6 +194,10 @@ export const sendProfileInquiryMessage = mutation({
       await logAudit(ctx, { adminId: user._id, action: "inquiry.attachment_sent", targetType: "profileInquiry", targetId: conv._id, metadata: { messageId } });
     }
     await ctx.scheduler.runAfter(REPLY_EMAIL_DELAY_MS, internal.profileInquiries.maybeEmailMember, { conversationId: conv._id });
+    // One push per burst: only when this is the first unread reply.
+    if (conv.memberUnread === 0) {
+      await ctx.scheduler.runAfter(0, internal.pushSend.notifyInquiryReply, { conversationId: conv._id });
+    }
     return messageId;
   },
 });

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AskAdminButton } from "@/components/inquiries/ask-admin-button";
 import { FavoriteButton } from "@/components/profile/favorite-button";
+import { ProfileCard } from "@/components/profile/profile-card";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { TierBadge } from "@/components/profile/tier-badge";
 import { Button } from "@/components/ui/button";
@@ -64,11 +65,11 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
       <div className="relative mx-auto max-w-6xl px-4 py-4 sm:px-6 sm:py-8">
         <button
           onClick={() => (window.history.length > 1 ? router.back() : router.push("/profiles"))}
-          className="mb-4 inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm text-muted transition hover:bg-ivory/6 hover:text-ivory"
+          className="-ml-2 mb-3 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm text-muted transition hover:bg-ivory/6 hover:text-ivory sm:mb-4"
         >
           <ArrowLeft className="size-4" /> Back to discovery
         </button>
-        <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
+        <div className="grid gap-6 sm:gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
           <div>
             <Gallery
               photos={profile.photoUrls}
@@ -94,7 +95,7 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
               )}
               {profile.featured && <span className="inline-flex items-center gap-1 rounded-full bg-rose/15 px-3 py-1 text-xs text-[#ff8db6] ring-1 ring-rose/30"><Sparkles className="size-3.5" /> Free preview</span>}
             </div>
-            <h1 className="mt-5 font-display text-[2.6rem] leading-[1.05] sm:text-[3.4rem]">
+            <h1 className="mt-4 break-words font-display text-[2.3rem] leading-[1.05] sm:mt-5 sm:text-[3.4rem]">
               {profile.displayName}<span className="font-sans font-extralight text-ivory/80">, {profile.age}</span>
             </h1>
             <p className="mt-3 flex items-center gap-1.5 text-ivory/70">
@@ -139,8 +140,41 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
             </div>
           </div>
         </div>
+        <RelatedProfiles id={profile._id} />
       </div>
+      <UnlockBarSpacer />
     </div>
+  );
+}
+
+/** Room for the sticky mobile unlock bar, so the end of the page isn't covered. */
+function UnlockBarSpacer() {
+  return <div className="h-20 md:hidden" aria-hidden />;
+}
+
+/** "More profiles like this": only profiles the viewer may already browse (server-checked), blurred previews. */
+function RelatedProfiles({ id }: { id: string }) {
+  const rows = useQuery(api.profiles.related, { id });
+  const favs = useQuery(api.favorites.myIds, {});
+  const favSet = new Set<string>(favs ?? []);
+  if (!rows || rows.length === 0) return null;
+  return (
+    <section className="mt-14 lg:mt-20" aria-labelledby="related-heading">
+      <div className="mb-4 flex items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">Keep exploring</p>
+          <h2 id="related-heading" className="mt-1.5 font-display text-2xl sm:text-3xl">More profiles like this</h2>
+        </div>
+        <Link href="/profiles" className="inline-flex min-h-11 shrink-0 items-center text-sm text-gold hover:underline">
+          See all
+        </Link>
+      </div>
+      <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+        {rows.slice(0, 8).map((p) => (
+          <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} className="w-[44vw] max-w-[220px] shrink-0 snap-start sm:w-auto sm:max-w-none" />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -148,40 +182,63 @@ function Gallery({ photos, name, favorite }: { photos: string[]; name: string; f
   const [active, setActive] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
   const goTo = (i: number) => {
-    setActive(i);
-    scroller.current?.children[i]?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+    const n = Math.max(0, Math.min(photos.length - 1, i));
+    setActive(n);
+    const el = scroller.current;
+    if (el) el.scrollTo({ left: n * el.clientWidth, behavior: "smooth" });
   };
   const many = photos.length > 1;
+
+  // Track the visible photo without a handler on every scroll event.
+  useEffect(() => {
+    const root = scroller.current;
+    if (!root || !many) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) setActive(Number((e.target as HTMLElement).dataset.index));
+      },
+      { root, threshold: 0.6 },
+    );
+    Array.from(root.children).forEach((c) => io.observe(c));
+    return () => io.disconnect();
+  }, [many, photos.length]);
+
   return (
     <div className="lg:sticky lg:top-24 lg:self-start">
       <div className="group relative -mx-4 sm:mx-0">
-        <div
-          ref={scroller}
-          className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto ring-gold/20 sm:rounded-[1.75rem] sm:ring-1"
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            setActive(Math.round(el.scrollLeft / el.clientWidth));
-          }}
-        >
+        <div ref={scroller} className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain ring-gold/20 sm:rounded-[1.75rem] sm:ring-1">
           {(photos.length ? photos : [null]).map((src, i) => (
-            <div key={i} className="w-full shrink-0 snap-start">
+            <div key={i} data-index={i} className="w-full shrink-0 snap-start">
+              {/* First photo eager (largest paint); the rest lazy-load. */}
               <ProfilePhoto src={src} name={name} sizes="(max-width: 1024px) 100vw, 600px" priority={i === 0} className="aspect-[4/5] w-full" monogramClassName="text-8xl" />
             </div>
           ))}
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/60 to-transparent sm:rounded-b-[1.75rem]" aria-hidden />
-        <div className="absolute right-4 top-4">{favorite}</div>
-        <div className="pointer-events-none absolute left-4 top-4 flex flex-col items-start gap-2">
+        {/* Phones: tap the left or right side to move between photos. */}
+        {many && (
+          <>
+            <button type="button" aria-label="Previous photo" onClick={() => goTo(active - 1)} className="absolute inset-y-16 left-0 w-1/3 sm:hidden" />
+            <button type="button" aria-label="Next photo" onClick={() => goTo(active + 1)} className="absolute inset-y-16 right-0 w-1/3 sm:hidden" />
+          </>
+        )}
+        <div className="absolute right-3 top-3 sm:right-4 sm:top-4">{favorite}</div>
+        <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-start gap-2 sm:left-4 sm:top-4">
           {many && (
-            <span className="rounded-full bg-midnight/65 px-3 py-1 text-xs font-medium tabular-nums text-ivory/90 ring-1 ring-ivory/15 backdrop-blur-md">
+            <span className="rounded-full bg-midnight/70 px-3 py-1 text-xs font-medium tabular-nums text-ivory/90 ring-1 ring-ivory/15">
               {active + 1} / {photos.length}
+            </span>
+          )}
+          {photos.length > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-midnight/70 px-3 py-1 text-[11px] font-medium text-gold-soft ring-1 ring-gold/25">
+              <EyeOff className="size-3.5" aria-hidden /> Faces blurred for privacy
             </span>
           )}
         </div>
         {many && (
           <>
             <button
-              onClick={() => goTo(Math.max(0, active - 1))}
+              onClick={() => goTo(active - 1)}
               disabled={active === 0}
               aria-label="Previous photo"
               className="absolute left-3 top-1/2 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-midnight/60 text-ivory ring-1 ring-ivory/15 backdrop-blur-md transition hover:bg-midnight/80 hover:ring-gold/40 disabled:opacity-0 sm:grid sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
@@ -189,16 +246,19 @@ function Gallery({ photos, name, favorite }: { photos: string[]; name: string; f
               <ChevronLeft className="size-5" />
             </button>
             <button
-              onClick={() => goTo(Math.min(photos.length - 1, active + 1))}
+              onClick={() => goTo(active + 1)}
               disabled={active === photos.length - 1}
               aria-label="Next photo"
               className="absolute right-3 top-1/2 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-midnight/60 text-ivory ring-1 ring-ivory/15 backdrop-blur-md transition hover:bg-midnight/80 hover:ring-gold/40 disabled:opacity-0 sm:grid sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
             >
               <ChevronRight className="size-5" />
             </button>
-            <div className="absolute inset-x-0 bottom-4 flex justify-center gap-1.5">
+            <div className="absolute inset-x-0 bottom-2 flex justify-center">
               {photos.map((_, i) => (
-                <button key={i} onClick={() => goTo(i)} aria-label={`Photo ${i + 1}`} className={cn("h-1.5 rounded-full transition-all", active === i ? "w-7 bg-gold" : "w-1.5 bg-ivory/50 hover:bg-ivory/80")} />
+                // 32px hit area around a small visual dot.
+                <button key={i} onClick={() => goTo(i)} aria-label={`Photo ${i + 1}`} aria-current={active === i || undefined} className="grid h-8 min-w-6 place-items-center px-1">
+                  <span className={cn("block h-1.5 rounded-full transition-all", active === i ? "w-7 bg-gold" : "w-1.5 bg-ivory/55")} />
+                </button>
               ))}
             </div>
           </>

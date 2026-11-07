@@ -17,8 +17,9 @@
   --color-error: #e05268;
   --color-line: rgb(255 248 247 / 0.08);
 
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  /* next/font variables (app/layout.tsx), with metric-matched fallbacks. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
 
   --radius-card: 1.25rem;
   --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 18px 40px -24px rgb(0 0 0 / 0.8);
@@ -67,10 +68,63 @@
   }
 }
 
+/* ---------------------------------------------------------------------------
+ * Phone shell. --nav-h is the space the floating bottom navigation takes
+ * (0 on tablets/desktop, and while the nav is hidden for the keyboard or a
+ * full-screen chat). Pages pad by it via `pb-nav`, so nothing hides behind it.
+ * ------------------------------------------------------------------------- */
+:root {
+  --nav-h: 0px;
+  --header-h: 4rem;
+}
+@media (max-width: 767.98px) {
+  :root {
+    --nav-h: 4.75rem;
+  }
+  html[data-nav="hidden"] {
+    --nav-h: 0px;
+  }
+  /* Cheaper effects on phones: lighter glass blur and smaller decorative blurs. */
+  :root {
+    --blur-3xl: 36px;
+    --blur-2xl: 28px;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --header-h: 4.5rem;
+  }
+}
+
+@utility pb-nav {
+  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+}
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* Space above the bottom navigation, for sticky bars and floating sheets. */
+@utility bottom-above-nav {
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+}
+
 @layer base {
   html {
     color-scheme: dark;
     -webkit-tap-highlight-color: transparent;
+  }
+  /* No double-tap zoom delay on controls. */
+  a,
+  button,
+  input,
+  label,
+  select,
+  textarea,
+  [role="button"],
+  [role="tab"] {
+    touch-action: manipulation;
   }
   body {
     background: var(--color-midnight);
@@ -119,6 +173,12 @@
   background: rgb(13 10 17 / 0.72);
   -webkit-backdrop-filter: saturate(160%) blur(18px);
   backdrop-filter: saturate(160%) blur(18px);
+  /* Phones: stacked backdrop blurs are expensive on low-end Android; use a denser, lighter blur. */
+  @media (max-width: 767.98px) {
+    background: rgb(13 10 17 / 0.88);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
 }
 
 /* Thin gold gradient border for premium panels (works with any border radius). */

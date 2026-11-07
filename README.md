@@ -121,6 +121,30 @@ real-time conversation with the admin team about that profile. It is member↔st
   inquiry. Emails never include message text.
 - **Privacy:** closing an account deletes that member's inquiries, messages and attachment files.
 
+## Installable app (PWA) and mobile layout
+
+The site installs as an Android app: manifest (`app/manifest.ts`), PNG and maskable icons (`app/icons/[name]`),
+standalone display, theme `#0d0a11`, and a service worker (`public/sw.js`, registered by
+`components/pwa/pwa-provider.tsx` in production only, never inside the Telegram Mini App).
+
+- **Caching is deliberately narrow.** The worker only caches hashed `/_next/static` files, the app icons and the
+  static `/offline` page. It never touches another origin (Convex data, signed photo and attachment URLs),
+  `/_next/image`, `/admin`, `/tg` or `/api`, and it never stores page HTML. So no profile, contact, payment or
+  account data is ever written to the device. Offline, page loads show `/offline`.
+- **Updates:** `/sw-version.js` changes with every build, so installed apps detect a new version and show a
+  "Reload" toast.
+- **Install:** Android/Chrome shows an install sheet from the second visit (dismissible for 30 days), and Settings
+  has an "Install app" button.
+- **Web push** (concierge replies only): members opt in per device under Settings. Payloads are generic ("New
+  concierge reply") and never include message text. One push per burst of replies; expired subscriptions are
+  removed automatically; sign-out and account closure remove the device. Needs the `VAPID_*` variables below.
+- **Phones:** a floating bottom navigation (Home, Discover, Saved, Plans, Account) whose height is the `--nav-h` CSS
+  variable. It hides while typing and on the full-screen concierge chat. Discover has a two-column grid and a
+  full-height swipe deck; search, filters and the view mode live in the URL, and scroll position is restored when
+  coming back from a profile. Profile pages have a sticky "Unlock" bar with remaining credits.
+- **Photo privacy:** `ProfilePhoto` only renders this deployment's signed `/img` URLs (`lib/profile-image.ts`), and the
+  image optimizer only proxies this deployment's own Convex hosts (`next.config.ts`).
+
 ## Getting started
 
 Requires Node 20+ and a [Convex](https://convex.dev) account.
@@ -174,6 +198,8 @@ See [`.env.example`](.env.example).
 | Convex | `TELEGRAM_BOT_USERNAME` | Bot username without `@`, for `t.me` deep links |
 | Convex | `TELEGRAM_WEBHOOK_SECRET` | 16–256 characters from `A–Z a–z 0–9 _ -`. Telegram sends it with every webhook call. Without it the webhook rejects everything. |
 | Convex | `ANTHROPIC_API_KEY` | AI matchmaker (Claude). Without it the matchmaker is off. |
+| Convex | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web push for concierge replies (`npx web-push generate-vapid-keys`). Without them the push option is hidden. |
+| Convex | `VAPID_SUBJECT` | `mailto:` contact for push services (optional; defaults to the `EMAIL_FROM` address) |
 
 ## Deployment
 
@@ -195,3 +221,6 @@ See [`.env.example`](.env.example).
    [`docs/telegram.md`](docs/telegram.md#deployment-checklist). In short: set the four Convex variables above, create
    the bot and its Mini App in @BotFather (URL `https://<your-site>/tg`), press "Register webhook & commands" in
    `/admin/telegram`, and set Stars prices in `/admin/plans`.
+7. **Web push (optional):** generate keys with `npx web-push generate-vapid-keys`, then
+   `npx convex env set --prod VAPID_PUBLIC_KEY <public>` and `npx convex env set --prod VAPID_PRIVATE_KEY <private>`
+   (optionally `VAPID_SUBJECT mailto:you@example.com`). Test the install prompt and a push on a real Android phone.

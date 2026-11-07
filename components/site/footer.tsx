@@ -13,7 +13,7 @@ const COLS = [
 
 export function SiteFooter() {
   return (
-    <footer className="relative overflow-hidden bg-midnight-2 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
+    <footer className="relative overflow-hidden bg-midnight-2 pb-nav">
       <div className="h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" aria-hidden />
       <div className="pointer-events-none absolute -left-32 top-0 size-80 rounded-full bg-rose/10 blur-3xl" aria-hidden />
       {/* Phones: brand on top, then link groups side by side (2 columns); md+: brand + 3 columns in one row. */}
@@ -36,10 +36,10 @@ export function SiteFooter() {
         {COLS.map((c) => (
           <div key={c.title} className={cn(c.wide && "col-span-2 sm:col-span-1")}>
             <h2 className="eyebrow">{c.title}</h2>
-            <ul className={cn("mt-4", c.wide ? "grid grid-cols-2 gap-x-6 gap-y-2 sm:block sm:space-y-2" : "space-y-2")}>
+            <ul className={cn("mt-3", c.wide ? "grid grid-cols-2 gap-x-6 sm:block sm:space-y-0.5" : "space-y-0.5")}>
               {c.links.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="inline-block py-0.5 text-sm text-ivory/70 transition hover:translate-x-0.5 hover:text-ivory">{l.label}</Link>
+                  <Link href={l.href} className="inline-flex min-h-10 items-center text-sm text-ivory/70 transition hover:translate-x-0.5 hover:text-ivory md:min-h-8">{l.label}</Link>
                 </li>
               ))}
             </ul>

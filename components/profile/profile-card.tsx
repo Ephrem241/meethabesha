@@ -36,13 +36,14 @@ export function ProfileCard({
       />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/55 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/4 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-      <div className="absolute right-2.5 top-2.5">
+      <div className="absolute right-2 top-2 sm:right-2.5 sm:top-2.5">
         <FavoriteButton profileId={profile._id} isFavorite={isFavorite} />
       </div>
-      <div className="absolute left-2.5 top-2.5 flex flex-col items-start gap-1">
+      {/* Badges never run under the heart on narrow cards. */}
+      <div className="absolute left-2 top-2 flex max-w-[calc(100%-3.5rem)] flex-col items-start gap-1 overflow-hidden sm:left-2.5 sm:top-2.5">
         <TierBadge tier={profile.category} />
         {profile.featured && (
-          <span className="rounded-full bg-rose/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ivory">Free preview</span>
+          <span className="max-w-full truncate whitespace-nowrap rounded-full bg-rose/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-ivory sm:tracking-[0.12em]">Free preview</span>
         )}
       </div>
       <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4">
@@ -56,9 +57,17 @@ export function ProfileCard({
           <MapPin className="size-3.5 shrink-0 text-gold" /> {profile.city}
         </p>
         {profile.interests.length > 0 && (
-          <div className="mt-2.5 hidden flex-wrap gap-1 sm:flex">
-            {profile.interests.slice(0, 3).map((i) => (
-              <span key={i} className="rounded-full bg-ivory/10 px-2 py-0.5 text-[11px] text-ivory/85 ring-1 ring-ivory/10 backdrop-blur">{i}</span>
+          <div className="mt-2 flex min-w-0 flex-wrap gap-1 sm:mt-2.5">
+            {profile.interests.slice(0, 3).map((i, n) => (
+              <span
+                key={i}
+                className={cn(
+                  "max-w-full truncate rounded-full bg-ivory/10 px-2 py-0.5 text-[11px] text-ivory/85 ring-1 ring-ivory/10",
+                  n > 0 && "hidden sm:inline-block",
+                )}
+              >
+                {i}
+              </span>
             ))}
           </div>
         )}

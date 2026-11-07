@@ -114,6 +114,7 @@ export function PlansClient() {
       )}
 
       {plans && plans.length > 1 && <ComparisonTable plans={plans} />}
+      {plans && plans.length > 1 && <MobileComparison plans={plans} />}
 
       <div className="mx-auto mt-14 grid max-w-4xl gap-4 sm:grid-cols-3">
         {[
@@ -184,6 +185,45 @@ function ComparisonTable({ plans }: { plans: PublicPlan[] }) {
             ))}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+/** Phones: the same comparison as a compact grid that fits a 360px screen. */
+function MobileComparison({ plans }: { plans: PublicPlan[] }) {
+  const cols = { gridTemplateColumns: `minmax(0,1.3fr) repeat(${plans.length}, minmax(0,1fr))` };
+  const rows: { label: string; cell: (p: PublicPlan) => React.ReactNode }[] = [
+    { label: "Price", cell: (p) => <span className="text-[13px]">{formatMoney(p.price, p.currency)}</span> },
+    { label: "Unlocks", cell: (p) => <span className="text-gradient-gold font-display text-lg">{p.contactAllowance}</span> },
+    ...MEMBERSHIP_TIERS.map((c) => ({
+      label: `${TIER_LABEL[c]} profiles`,
+      cell: (p: PublicPlan) =>
+        p.accessibleCategories.includes(c) ? <Check className="mx-auto size-4 text-success" aria-label="Included" /> : <Lock className="mx-auto size-3.5 text-muted/50" aria-label="Not included" />,
+    })),
+  ];
+  return (
+    <div className="mt-12 md:hidden">
+      <h2 className="text-center font-display text-2xl">Compare memberships</h2>
+      <div className="mt-5 overflow-hidden rounded-[1.25rem] text-sm ring-1 ring-line" role="table" aria-label="Compare memberships">
+        <div role="row" className="grid items-center bg-plum-2/70" style={cols}>
+          <span role="columnheader" className="sr-only">Feature</span>
+          {plans.map((p) => (
+            <span key={p._id} role="columnheader" className={cn("truncate px-1.5 py-3 text-center font-display text-[15px]", p.isPopular && "bg-rose/10")}>
+              {p.name}
+            </span>
+          ))}
+        </div>
+        {rows.map((r) => (
+          <div key={r.label} role="row" className="grid items-center border-t border-line bg-plum/40" style={cols}>
+            <span role="rowheader" className="px-3 py-3 text-[13px] leading-tight text-ivory/75">{r.label}</span>
+            {plans.map((p) => (
+              <span key={p._id} role="cell" className={cn("px-1 py-3 text-center text-ivory/90", p.isPopular && "bg-rose/[0.06]")}>
+                {r.cell(p)}
+              </span>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   );

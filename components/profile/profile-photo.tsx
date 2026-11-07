@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { isProtectedImageUrl } from "@/lib/profile-image";
 import { cn, initials } from "@/lib/utils";
 
 const GRADIENTS = [
@@ -30,7 +31,8 @@ export function ProfilePhoto({
    */
   unoptimized?: boolean;
 }) {
-  if (src) {
+  // Privacy guard: only signed, server-blurred /img URLs are ever rendered (see lib/profile-image.ts).
+  if (isProtectedImageUrl(src)) {
     return (
       <div data-protected className={cn("protected-media relative overflow-hidden bg-gradient-to-br from-plum-2 to-midnight-2", className)}>
         <Image

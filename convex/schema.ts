@@ -407,6 +407,20 @@ export default defineSchema({
     .index("by_conversation_unread", ["conversationId", "senderRole", "isRead"])
     .index("by_storage", ["storageId"]),
 
+  // Web Push subscriptions (one per browser/device). Used only for generic
+  // "you have a reply" alerts; payloads never contain message text.
+  pushSubscriptions: defineTable({
+    userId: v.id("users"),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    createdAt: v.number(),
+    lastSentAt: v.optional(v.number()),
+    failures: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_endpoint", ["endpoint"]),
+
   settings: defineTable({
     key: v.string(),
     value: v.any(),

@@ -2,7 +2,7 @@
 
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { BadgeCheck, Lock } from "lucide-react";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { TierBadge } from "@/components/profile/tier-badge";
@@ -27,11 +27,12 @@ export function HeroCollage({ cards, loading = false }: { cards: FeaturedCard[] 
     "right-[1%] top-[20%] w-[40%] rotate-[8deg] z-10",
   ];
   return (
-    <div className="relative mx-auto aspect-[5/4] w-full max-w-xl" aria-hidden={!cards}>
+    // Phones: a smaller collage so the featured profiles come into view sooner.
+    <div className="relative mx-auto aspect-[5/4] w-full max-w-[21rem] sm:max-w-md lg:max-w-xl" aria-hidden={!cards}>
       <div className="absolute inset-[10%] rounded-full bg-rose/25 blur-3xl" />
       <div className="absolute bottom-[8%] right-[8%] size-44 rounded-full bg-gold/15 blur-3xl" />
       {(cards ?? [null, null, null]).map((p, i) => (
-        <motion.div
+        <m.div
           key={p?._id ?? i}
           initial={{ opacity: 0, y: 28 }}
           animate={{ opacity: 1, y: 0 }}
@@ -43,18 +44,21 @@ export function HeroCollage({ cards, loading = false }: { cards: FeaturedCard[] 
               <ProfilePhoto src={p.photoUrls[0]} name={p.displayName} sizes="300px" priority={i === 1} className="aspect-[3/4] w-full" />
               <div className="absolute left-2.5 top-2.5"><TierBadge tier={p.category} /></div>
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-3 pt-10">
-                <div className="flex items-center gap-1 font-display text-lg">
-                  {p.displayName}, {p.age} {p.verified && <BadgeCheck className="size-4 text-success" />}
+                <div className="flex min-w-0 items-center gap-1 font-display text-base sm:text-lg">
+                  <span className="truncate">
+                    {p.displayName}, {p.age}
+                  </span>
+                  {p.verified && <BadgeCheck className="size-4 shrink-0 text-success" />}
                 </div>
-                <div className="text-xs text-ivory/70">{p.city}</div>
+                <div className="truncate text-xs text-ivory/70">{p.city}</div>
               </div>
             </>
           ) : (
             <div className={`aspect-[3/4] w-full bg-gradient-to-br from-plum-2 to-midnight-2 ${loading ? "shimmer" : ""}`} />
           )}
-        </motion.div>
+        </m.div>
       ))}
-      <motion.div
+      <m.div
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ delay: 0.65 }}
@@ -65,7 +69,7 @@ export function HeroCollage({ cards, loading = false }: { cards: FeaturedCard[] 
           <span className="block font-medium">Private by design</span>
           <span className="text-xs text-muted">Contacts shared only with consent</span>
         </span>
-      </motion.div>
+      </m.div>
     </div>
   );
 }

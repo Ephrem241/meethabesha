@@ -2,11 +2,11 @@
 
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { motion } from "framer-motion";
 import { Check, Gem, Lock, MessageCircle, Phone, ShieldCheck, Unlock } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ContactDetails, type Contact } from "@/components/profile/contact-details";
 import { PlanCard } from "@/components/profile/plan-card";
@@ -28,6 +28,18 @@ export function UnlockPanel({ profileId, profileName, status }: { profileId: Id<
   const [revealed, setRevealed] = useState<{ contact: Contact; remaining: number } | null>(null);
   const unlock = useMutation(api.unlocks.unlock);
   const pathname = usePathname();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [panelVisible, setPanelVisible] = useState(true);
+  const ready = status !== undefined && status !== null;
+
+  // The sticky phone bar shows only while the panel itself is off screen.
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setPanelVisible(!!e?.isIntersecting), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ready]);
 
   if (status === undefined) return <Skeleton className="h-48 rounded-[1.5rem]" />;
   if (status === null) return null;
@@ -65,14 +77,54 @@ export function UnlockPanel({ profileId, profileName, status }: { profileId: Id<
     }
   };
 
+  const credits = status.signedIn && status.subscription ? status.subscription : null;
+  const creditsLine = credits && (
+    <p className="mt-3 text-center text-xs text-muted">
+      {credits.planName} · <span className="text-ivory/90">{credits.remainingCredits}</span> of {credits.totalCredits} unlocks left · expires{" "}
+      {formatDate(credits.currentPeriodEnd)}
+    </p>
+  );
+  const scrollToPanel = () => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  // Phone action bar: the one next step for this profile, always in thumb reach. The server
+  // still decides everything (unlocks.unlock enforces tier, credits and consent).
+  const bar = contact
+    ? { label: "View contact", onClick: scrollToPanel, icon: <Unlock /> }
+    : !status.contactAvailable
+      ? null
+      : lockedUnlock
+        ? { label: status.subscription ? "Upgrade" : "Renew", onClick: () => setDialog(status.subscription ? "upgrade" : "subscribe"), icon: <Gem /> }
+        : { label: "Unlock", onClick: start, icon: <Unlock /> };
+
   return (
     <>
-      <div className="hairline-gold relative overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-plum-2 via-plum to-midnight-2 shadow-[var(--shadow-card)]">
+      {bar && !panelVisible && dialog === null && typeof document !== "undefined" && createPortal(
+        // Portaled: an animated (transformed) ancestor would otherwise break `position: fixed`.
+        <div className="fixed inset-x-3 bottom-above-nav z-30 mb-2 animate-sheet-up md:hidden">
+          <div className="mx-auto flex max-w-md items-center gap-3 rounded-[1.4rem] border border-gold/20 bg-plum-2/95 p-2 pl-4 shadow-lift">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{contact ? "Contact unlocked" : `${profileName}'s contact`}</p>
+              <p className="truncate text-xs text-muted">
+                {credits ? `${credits.remainingCredits} of ${credits.totalCredits} unlocks left` : status.signedIn ? "Membership required" : "Sign in to unlock"}
+              </p>
+            </div>
+            <Button className="shrink-0" onClick={bar.onClick}>
+              {bar.icon} {bar.label}
+            </Button>
+          </div>
+        </div>,
+        document.body,
+      )}
+      <div
+        ref={panelRef}
+        id="unlock"
+        className="hairline-gold relative scroll-mt-28 overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-plum-2 via-plum to-midnight-2 shadow-[var(--shadow-card)]"
+      >
         <div className="pointer-events-none absolute -right-14 -top-14 size-44 rounded-full bg-rose/15 blur-3xl" aria-hidden />
         {contact ? (
           <div className="relative p-5 sm:p-6">
             <div className="mb-4 flex items-center gap-2 text-sm font-medium text-success"><Unlock className="size-4" /> Contact unlocked{status.signedIn && status.unlockedAt ? ` · ${formatDate(status.unlockedAt)}` : ""}</div>
             <ContactDetails contact={contact} name={profileName} />
+            {creditsLine}
           </div>
         ) : !status.contactAvailable ? (
           <div className="relative p-5 sm:p-6">
@@ -95,6 +147,7 @@ export function UnlockPanel({ profileId, profileName, status }: { profileId: Id<
             <Button size="lg" className="mt-5 w-full" onClick={() => setDialog(status.subscription ? "upgrade" : "subscribe")}>
               <Gem /> {status.subscription ? "Upgrade membership" : "Renew membership"}
             </Button>
+            {creditsLine}
           </div>
         ) : (
           <div className="relative p-5 sm:p-6">
@@ -115,11 +168,7 @@ export function UnlockPanel({ profileId, profileName, status }: { profileId: Id<
             <Button size="lg" className="mt-5 w-full" onClick={start}>
               <Unlock /> Unlock contact
             </Button>
-            {status.signedIn && status.subscription && (
-              <p className="mt-3 text-center text-xs text-muted">
-                {status.subscription.planName} · {status.subscription.remainingCredits} of {status.subscription.totalCredits} unlocks left · expires {formatDate(status.subscription.currentPeriodEnd)}
-              </p>
-            )}
+            {creditsLine}
           </div>
         )}
       </div>
@@ -185,9 +234,9 @@ export function UnlockPanel({ profileId, profileName, status }: { profileId: Id<
       {/* Success */}
       <Dialog open={dialog === "success"} onOpenChange={(o) => !o && setDialog(null)}>
         <DialogContent title="Contact unlocked" description={`You can now reach ${profileName} directly.`}>
-          <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18 }} className="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-success/15 text-success ring-8 ring-success/5">
+          <div className="mx-auto mb-5 grid size-16 animate-fade-up place-items-center rounded-full bg-success/15 text-success ring-8 ring-success/5">
             <Check className="size-8" />
-          </motion.div>
+          </div>
           {revealed && <ContactDetails contact={revealed.contact} name={profileName} />}
           {revealed && <p className="mt-4 text-center text-sm text-muted">{revealed.remaining} contact unlock{revealed.remaining === 1 ? "" : "s"} remaining</p>}
         </DialogContent>

@@ -10,6 +10,7 @@ import { UnreadBadge } from "@/components/inquiries/inquiry-status";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import { useInquiryNotifications, useInquiryUnread } from "@/hooks/use-inquiry-notifications";
+import { useForgetPushDevice } from "@/hooks/use-push";
 import { useViewer } from "@/hooks/use-viewer";
 import { cn, initials } from "@/lib/utils";
 import { Logo } from "./logo";
@@ -17,7 +18,8 @@ import { Logo } from "./logo";
 const NAV = [
   { href: "/profiles", label: "Discover" },
   { href: "/plans", label: "Membership" },
-  { href: "/#how-it-works", label: "How it works" },
+  // Tablets: left out of the header (still in the footer and on the home page) so everything fits.
+  { href: "/#how-it-works", label: "How it works", wide: true },
   { href: "/safety", label: "Safety" },
 ];
 
@@ -39,15 +41,16 @@ export function SiteHeader() {
                 href={n.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative px-4 py-2 text-[13px] font-medium uppercase tracking-[0.12em] transition",
+                  "relative whitespace-nowrap px-2 py-2 text-[12px] font-medium uppercase tracking-[0.08em] transition lg:px-4 lg:text-[13px] lg:tracking-[0.12em]",
                   active ? "text-ivory" : "text-ivory/60 hover:text-ivory",
+                  "wide" in n && n.wide && "max-lg:hidden",
                 )}
               >
                 {n.label}
                 <span
                   aria-hidden
                   className={cn(
-                    "absolute inset-x-4 -bottom-0.5 h-px origin-center bg-gradient-to-r from-transparent via-gold to-transparent transition-transform duration-300",
+                    "absolute inset-x-2 -bottom-0.5 h-px origin-center bg-gradient-to-r from-transparent via-gold to-transparent transition-transform duration-300 lg:inset-x-4",
                     active ? "scale-x-100" : "scale-x-0",
                   )}
                 />
@@ -63,20 +66,22 @@ export function SiteHeader() {
               {viewer.subscription && (
                 <Link
                   href="/dashboard/subscription"
-                  className="hidden items-center gap-1.5 rounded-full bg-gold/10 px-3.5 py-1.5 text-xs font-medium text-gold ring-1 ring-gold/30 transition hover:bg-gold/15 sm:flex"
+                  aria-label={`${viewer.subscription.remainingCredits} contact credits left`}
+                  className="flex h-10 items-center gap-1.5 rounded-full bg-gold/10 px-3 text-xs font-medium text-gold ring-1 ring-gold/30 transition hover:bg-gold/15 sm:h-auto sm:px-3.5 sm:py-1.5"
                 >
-                  <Gem className="size-3.5" /> {viewer.subscription.remainingCredits} credits
+                  <Gem className="size-3.5" aria-hidden /> {viewer.subscription.remainingCredits}
+                  <span className="hidden sm:inline">credits</span>
                 </Link>
               )}
               <AccountMenu name={viewer.name ?? viewer.email ?? "Account"} isStaff={viewer.isStaff} />
             </>
           ) : (
             <>
-              <Button asChild variant="ghost" size="sm" className="px-2.5 sm:px-4">
+              <Button asChild variant="ghost" size="sm" className="h-11 px-2.5 sm:h-9 sm:px-4">
                 <Link href="/login">Sign in</Link>
               </Button>
               {/* Sign up first, then straight on to choosing a membership. */}
-              <Button asChild size="sm" className="px-3.5 sm:px-5">
+              <Button asChild size="sm" className="h-11 px-3.5 sm:h-9 sm:px-5">
                 <Link href={`/register?next=${encodeURIComponent("/plans")}`}>Join now</Link>
               </Button>
             </>
@@ -90,6 +95,7 @@ export function SiteHeader() {
 
 function AccountMenu({ name, isStaff }: { name: string; isStaff: boolean }) {
   const { signOut } = useAuthActions();
+  const forgetPushDevice = useForgetPushDevice();
   const router = useRouter();
   const unread = useInquiryUnread();
   const showInquiries = useQuery(api.profileInquiries.showMyProfileInquiries, {}) ?? false;
@@ -97,7 +103,7 @@ function AccountMenu({ name, isStaff }: { name: string; isStaff: boolean }) {
   return (
     <DM.Root>
       <DM.Trigger
-        className="relative grid size-10 place-items-center rounded-full bg-gradient-to-br from-rose to-plum-2 text-sm font-semibold ring-2 ring-gold/30 transition hover:ring-gold/60"
+        className="relative grid size-11 place-items-center rounded-full bg-gradient-to-br sm:size-10 from-rose to-plum-2 text-sm font-semibold ring-2 ring-gold/30 transition hover:ring-gold/60"
         aria-label="Account menu"
       >
         {initials(name) || <User className="size-4" />}
@@ -134,6 +140,7 @@ function AccountMenu({ name, isStaff }: { name: string; isStaff: boolean }) {
           <DM.Item
             className={item}
             onSelect={async () => {
+              await forgetPushDevice();
               await signOut();
               router.push("/");
             }}

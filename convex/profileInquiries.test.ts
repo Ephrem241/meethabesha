@@ -371,7 +371,12 @@ describe("profile inquiries: attachments", () => {
     // Expired, tampered and wrong-route tokens.
     const expired = await inquiryAttachmentUrl(member.id, msg._id, img, Date.now() - 1);
     expect((await fetchImage(t, expired)).status).toBe(403);
-    expect((await fetchImage(t, msg.imageUrl!.replace(/.(?=$)/, (c) => (c === "A" ? "B" : "A")))).status).toBe(403);
+    // Tamper with a signature character in the middle (the last base64 character only carries padding bits).
+    const tampered = new URL(msg.imageUrl!);
+    const [payloadPart, sigPart] = tampered.searchParams.get("t")!.split(".");
+    const flipped = sigPart.slice(0, 10) + (sigPart[10] === "A" ? "B" : "A") + sigPart.slice(11);
+    tampered.searchParams.set("t", `${payloadPart}.${flipped}`);
+    expect((await fetchImage(t, tampered.toString())).status).toBe(403);
     const asImg = msg.imageUrl!.replace("/inquiry-attachment?", "/img?");
     expect((await fetchImage(t, asImg)).status).toBe(403);
     // Profile-image tokens are not accepted for attachments.

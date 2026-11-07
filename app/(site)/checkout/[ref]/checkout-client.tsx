@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { CheckCircle2, Clock, Compass, Copy, ImageUp, Landmark, Loader2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -35,7 +35,7 @@ export function ManualCheckout() {
     return (
       <Shell
         step={3}
-        icon={<motion.div initial={{ scale: 0.5 }} animate={{ scale: 1 }} transition={{ type: "spring" }}><CheckCircle2 className="size-14 text-success" /></motion.div>}
+        icon={<m.div initial={{ scale: 0.5 }} animate={{ scale: 1 }} transition={{ type: "spring" }}><CheckCircle2 className="size-14 text-success" /></m.div>}
         title={`Welcome to ${payment.planName}`}
         body={`Your payment of ${formatMoney(payment.amount, payment.currency)} was confirmed. Your membership opens ${describeAccess(payment.tier)} profiles, and ${payment.credits} contact unlocks are ready to use.`}
       >
