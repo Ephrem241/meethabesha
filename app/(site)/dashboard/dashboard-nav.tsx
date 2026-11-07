@@ -1,9 +1,13 @@
 "use client";
 
-import { Gem, Heart, Settings, Unlock, User } from "lucide-react";
+import { useQuery } from "convex/react";
+import { Gem, Heart, MessageCircleQuestion, Settings, Unlock, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { UnreadBadge } from "@/components/inquiries/inquiry-status";
 import { TierBadge } from "@/components/profile/tier-badge";
+import { api } from "@/convex/_generated/api";
+import { useInquiryUnread } from "@/hooks/use-inquiry-notifications";
 import { useViewer } from "@/hooks/use-viewer";
 import { cn, initials } from "@/lib/utils";
 
@@ -11,6 +15,7 @@ const LINKS = [
   { href: "/dashboard", label: "Overview", icon: User },
   { href: "/dashboard/subscription", label: "Subscription", icon: Gem },
   { href: "/dashboard/unlocked-contacts", label: "Unlocked contacts", icon: Unlock },
+  { href: "/dashboard/inquiries", label: "Inquiries", icon: MessageCircleQuestion, inquiries: true },
   { href: "/dashboard/favorites", label: "Favorites", icon: Heart },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
@@ -19,6 +24,8 @@ export function DashboardNav() {
   const pathname = usePathname();
   const { viewer } = useViewer();
   const name = viewer?.name ?? viewer?.email ?? "";
+  const showInquiries = useQuery(api.profileInquiries.showMyProfileInquiries, viewer ? {} : "skip") ?? false;
+  const unread = useInquiryUnread(!!viewer);
   return (
     <div className="lg:sticky lg:top-28 lg:self-start">
       {/* Member card (desktop sidebar only). */}
@@ -43,8 +50,8 @@ export function DashboardNav() {
         aria-label="Account"
         className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:surface lg:mx-0 lg:flex-col lg:gap-0.5 lg:p-2"
       >
-        {LINKS.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href;
+        {LINKS.filter((l) => !l.inquiries || showInquiries).map(({ href, label, icon: Icon, inquiries }) => {
+          const active = pathname === href || (!!inquiries && pathname.startsWith(`${href}/`));
           return (
             <Link
               key={href}
@@ -59,6 +66,7 @@ export function DashboardNav() {
             >
               {active && <span className="absolute inset-y-2 left-0 hidden w-0.5 rounded-full bg-gradient-to-b from-gold-soft to-gold lg:block" aria-hidden />}
               <Icon className={cn("size-4", active && "text-gold")} /> {label}
+              {inquiries && <UnreadBadge count={unread} className="lg:ml-auto" />}
             </Link>
           );
         })}

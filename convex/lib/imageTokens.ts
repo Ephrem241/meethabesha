@@ -25,7 +25,9 @@ const VERSION = "1";
 
 export type ImageGrant =
   | { kind: "p"; profileId: string; storageId: string }
-  | { kind: "s"; profileId: string; storageId: string; userId: string; expiresAt: number };
+  | { kind: "s"; profileId: string; storageId: string; userId: string; expiresAt: number }
+  /** Profile inquiry attachment, bound to (message, file, viewer). `profileId` holds the message id. */
+  | { kind: "a"; profileId: string; storageId: string; userId: string; expiresAt: number };
 
 const enc = new TextEncoder();
 
@@ -101,7 +103,7 @@ export async function verifyImageToken(token: string, now = Date.now()): Promise
   const [version, kind, profileId, storageId, userId, exp] = new TextDecoder().decode(payload).split(":");
   if (version !== VERSION || !profileId || !storageId) return null;
   if (kind === "p") return { kind, profileId, storageId };
-  if (kind !== "s") return null;
+  if (kind !== "s" && kind !== "a") return null;
   const expiresAt = Number(exp);
   if (!userId || !Number.isFinite(expiresAt) || expiresAt <= now) return null;
   return { kind, profileId, storageId, userId, expiresAt };
@@ -124,6 +126,16 @@ export function imageUrl(token: string): string {
 
 export async function previewImageUrl(profileId: string, blurredStorageId: string) {
   return imageUrl(await signImageGrant({ kind: "p", profileId, storageId: blurredStorageId }));
+}
+
+/**
+ * Profile inquiry attachment URL for one viewer (the conversation owner or
+ * inquiry staff). Served by /inquiry-attachment, never by /img.
+ */
+export async function inquiryAttachmentUrl(userId: string, messageId: string, storageId: string, expiresAt: number) {
+  const token = await signImageGrant({ kind: "a", userId, profileId: messageId, storageId, expiresAt });
+  const base = (process.env.CONVEX_SITE_URL ?? "").replace(/\/$/, "");
+  return `${base}/inquiry-attachment?t=${encodeURIComponent(token)}`;
 }
 
 /** Staff-only image URL (admin panel). Customers never receive these. */

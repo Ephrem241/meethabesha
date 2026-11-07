@@ -10,6 +10,8 @@ import {
   photoStatus,
   publicationStatus,
   channel,
+  inquirySenderRole,
+  inquiryStatus,
   locale,
   reportReason,
   reportStatus,
@@ -364,6 +366,46 @@ export default defineSchema({
     .index("by_timestamp", ["timestamp"])
     .index("by_target", ["targetType", "targetId", "timestamp"])
     .index("by_admin", ["adminId", "timestamp"]),
+
+  // Super VVIP "Ask Admin About This Profile" concierge conversations (member <-> staff only).
+  // Never touches contact credits or unlocks; never reveals contact details on its own.
+  profileInquiries: defineTable({
+    userId: v.id("users"),
+    profileId: v.id("profiles"),
+    assignedAdminId: v.optional(v.id("users")),
+    status: inquiryStatus,
+    lastMessage: v.string(), // short preview
+    lastMessageAt: v.number(),
+    lastSenderRole: inquirySenderRole,
+    memberUnread: v.number(), // staff messages the member has not read
+    adminUnread: v.number(), // member messages staff have not read
+    memberEmailedAt: v.optional(v.number()),
+    resolvedAt: v.optional(v.number()),
+    resolvedBy: v.optional(v.id("users")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId", "lastMessageAt"])
+    .index("by_user_profile", ["userId", "profileId"])
+    .index("by_profile", ["profileId"])
+    .index("by_status", ["status", "lastMessageAt"])
+    .index("by_last_message", ["lastMessageAt"])
+    .index("by_assignee", ["assignedAdminId", "lastMessageAt"]),
+
+  profileInquiryMessages: defineTable({
+    conversationId: v.id("profileInquiries"),
+    senderId: v.id("users"),
+    senderRole: inquirySenderRole,
+    messageType: v.union(v.literal("text"), v.literal("image")),
+    content: v.optional(v.string()),
+    // Private; only served through signed, re-authorized /inquiry-attachment URLs.
+    storageId: v.optional(v.id("_storage")),
+    isRead: v.boolean(),
+    createdAt: v.number(),
+  })
+    .index("by_conversation", ["conversationId", "createdAt"])
+    .index("by_conversation_unread", ["conversationId", "senderRole", "isRead"])
+    .index("by_storage", ["storageId"]),
 
   settings: defineTable({
     key: v.string(),

@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { logAudit } from "./lib/audit";
 import { subscriptionTier } from "./lib/access";
+import { purgeMemberInquiries } from "./lib/inquiries";
 import { authUserId, getViewer, permissionsFor, requireUser, roleOf } from "./lib/permissions";
 import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
 import { accessibleCategories } from "./lib/tiers";
@@ -90,6 +91,11 @@ export const closeMyAccount = mutation({
     await removeLink(ctx, user._id, { adminId: user._id, reason: "account_closed" });
     for (const c of await ctx.db.query("aiConversations").withIndex("by_user_channel", (q) => q.eq("userId", user._id)).collect()) await ctx.db.delete(c._id);
     for (const p of await ctx.db.query("discoveryPreferences").withIndex("by_user", (q) => q.eq("userId", user._id)).collect()) await ctx.db.delete(p._id);
+    // Profile inquiry conversations, messages and attachment files.
+    const purged = await purgeMemberInquiries(ctx, user._id);
+    if (purged.conversations) {
+      await logAudit(ctx, { adminId: user._id, action: "inquiry.account_purged", targetType: "user", targetId: user._id, metadata: purged });
+    }
     const accounts = await ctx.db
       .query("authAccounts")
       .withIndex("userIdAndProvider", (q) => q.eq("userId", user._id))

@@ -90,7 +90,8 @@ export const serve = httpAction(async (ctx, req) => {
     console.error("Image token verification unavailable", err instanceof Error ? err.message : "unknown");
     return deny(503);
   }
-  if (!grant) return deny(403);
+  // Inquiry attachment tokens are only valid on /inquiry-attachment.
+  if (!grant || grant.kind === "a") return deny(403);
 
   const storageId = await ctx.runQuery(internal.images.authorize, {
     kind: grant.kind,

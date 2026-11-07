@@ -20,6 +20,7 @@ import type * as crons from "../crons.js";
 import type * as favorites from "../favorites.js";
 import type * as http from "../http.js";
 import type * as images from "../images.js";
+import type * as inquiryAttachments from "../inquiryAttachments.js";
 import type * as imaging_engine from "../imaging/engine.js";
 import type * as imaging_models_faceDetectorFull from "../imaging/models/faceDetectorFull.js";
 import type * as imaging_models_movenetMultipose from "../imaging/models/movenetMultipose.js";
@@ -36,6 +37,7 @@ import type * as lib_i18n_am from "../lib/i18n/am.js";
 import type * as lib_i18n_en from "../lib/i18n/en.js";
 import type * as lib_i18n_index from "../lib/i18n/index.js";
 import type * as lib_imageTokens from "../lib/imageTokens.js";
+import type * as lib_inquiries from "../lib/inquiries.js";
 import type * as lib_permissions from "../lib/permissions.js";
 import type * as lib_photos from "../lib/photos.js";
 import type * as lib_profiles from "../lib/profiles.js";
@@ -60,6 +62,7 @@ import type * as paymentAccounts from "../paymentAccounts.js";
 import type * as payments from "../payments.js";
 import type * as photos from "../photos.js";
 import type * as plans from "../plans.js";
+import type * as profileInquiries from "../profileInquiries.js";
 import type * as profiles from "../profiles.js";
 import type * as reports from "../reports.js";
 import type * as seed from "../seed.js";
@@ -98,6 +101,7 @@ import type * as users from "../users.js";
 "favorites": typeof favorites,
 "http": typeof http,
 "images": typeof images,
+"inquiryAttachments": typeof inquiryAttachments,
 "imaging/engine": typeof imaging_engine,
 "imaging/models/faceDetectorFull": typeof imaging_models_faceDetectorFull,
 "imaging/models/movenetMultipose": typeof imaging_models_movenetMultipose,
@@ -114,6 +118,7 @@ import type * as users from "../users.js";
 "lib/i18n/en": typeof lib_i18n_en,
 "lib/i18n/index": typeof lib_i18n_index,
 "lib/imageTokens": typeof lib_imageTokens,
+"lib/inquiries": typeof lib_inquiries,
 "lib/permissions": typeof lib_permissions,
 "lib/photos": typeof lib_photos,
 "lib/profiles": typeof lib_profiles,
@@ -138,6 +143,7 @@ import type * as users from "../users.js";
 "payments": typeof payments,
 "photos": typeof photos,
 "plans": typeof plans,
+"profileInquiries": typeof profileInquiries,
 "profiles": typeof profiles,
 "reports": typeof reports,
 "seed": typeof seed,

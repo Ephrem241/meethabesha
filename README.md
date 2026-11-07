@@ -98,6 +98,29 @@ for the architecture, security model, Telegram setup and the deployment checklis
 - **Admin:** `/admin/telegram` has analytics, linked accounts, the AI safety queue, bot settings and webhook setup,
   and AI configuration.
 
+## Profile inquiries (Super VVIP concierge)
+
+Active **Super VVIP** members can tap **Ask Admin About This Profile** on any profile they may view and open a private,
+real-time conversation with the admin team about that profile. It is member↔staff only, never member↔member.
+
+- **Who:** members need an active Super VVIP subscription, checked on the server for every create, send and upload.
+  VIP and VVIP members see a short exclusivity note instead of the button. After expiry or cancellation the history
+  stays readable at `/dashboard/inquiries`, but sending is disabled until the membership is active again. Staff need
+  the `inquiries.manage` permission (admin and super admin, not moderators) to use `/admin/inquiries`.
+- **Contacts:** inquiries never use contact credits and never unlock a profile. If a staff reply looks like it
+  contains contact details and the member hasn't unlocked that profile, it is blocked unless the admin records an
+  override reason. Every override (and every contact share to a member who did unlock) is audit-logged.
+- **Images:** profile thumbnails are the usual face-blurred previews. Attachments are JPEG, PNG or WebP up to 5 MB,
+  each used once, and served only through signed, per-viewer, expiring `/inquiry-attachment` URLs that are
+  re-authorized on every request.
+- **Limits:** messages can be at most 2000 characters. Rate limits are 10 new inquiries a day, 20 member messages per
+  10 minutes and 20 uploads an hour per user.
+- **Notifications:** live unread badges in the dashboard, header and admin nav, a toast when a reply arrives, and
+  optional browser notifications (opt-in under Settings). Members get at most one email per conversation every 6
+  hours, and only if a reply is still unread after 10 minutes. The `supportEmail` setting gets one email per new
+  inquiry. Emails never include message text.
+- **Privacy:** closing an account deletes that member's inquiries, messages and attachment files.
+
 ## Getting started
 
 Requires Node 20+ and a [Convex](https://convex.dev) account.

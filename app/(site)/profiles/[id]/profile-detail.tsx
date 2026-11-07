@@ -5,6 +5,7 @@ import { ArrowLeft, BadgeCheck, ChevronLeft, ChevronRight, EyeOff, Heart, Lock, 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AskAdminButton } from "@/components/inquiries/ask-admin-button";
 import { FavoriteButton } from "@/components/profile/favorite-button";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { TierBadge } from "@/components/profile/tier-badge";
@@ -102,6 +103,9 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
 
             <div className="mt-7">
               <UnlockPanel profileId={profile._id} profileName={profile.displayName} status={status} />
+            </div>
+            <div className="mt-3">
+              <AskAdminButton profileId={profile._id} profileName={profile.displayName} />
             </div>
 
             <Section title="Quick facts">

@@ -2,10 +2,14 @@
 
 import { useAuthActions } from "@convex-dev/auth/react";
 import * as DM from "@radix-ui/react-dropdown-menu";
-import { Gem, Heart, LayoutDashboard, LogOut, Settings, Shield, Unlock, User } from "lucide-react";
+import { useQuery } from "convex/react";
+import { Gem, Heart, LayoutDashboard, LogOut, MessageCircleQuestion, Settings, Shield, Unlock, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { UnreadBadge } from "@/components/inquiries/inquiry-status";
 import { Button } from "@/components/ui/button";
+import { api } from "@/convex/_generated/api";
+import { useInquiryNotifications, useInquiryUnread } from "@/hooks/use-inquiry-notifications";
 import { useViewer } from "@/hooks/use-viewer";
 import { cn, initials } from "@/lib/utils";
 import { Logo } from "./logo";
@@ -20,6 +24,7 @@ const NAV = [
 export function SiteHeader() {
   const pathname = usePathname();
   const { viewer, isLoading } = useViewer();
+  useInquiryNotifications(!!viewer);
   return (
     <header className="glass sticky top-0 z-40 pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6 lg:h-[4.5rem]">
@@ -86,14 +91,17 @@ export function SiteHeader() {
 function AccountMenu({ name, isStaff }: { name: string; isStaff: boolean }) {
   const { signOut } = useAuthActions();
   const router = useRouter();
+  const unread = useInquiryUnread();
+  const showInquiries = useQuery(api.profileInquiries.showMyProfileInquiries, {}) ?? false;
   const item = "flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm outline-none transition data-[highlighted]:bg-ivory/8 [&_svg]:size-4 [&_svg]:text-muted data-[highlighted]:[&_svg]:text-gold";
   return (
     <DM.Root>
       <DM.Trigger
-        className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-rose to-plum-2 text-sm font-semibold ring-2 ring-gold/30 transition hover:ring-gold/60"
+        className="relative grid size-10 place-items-center rounded-full bg-gradient-to-br from-rose to-plum-2 text-sm font-semibold ring-2 ring-gold/30 transition hover:ring-gold/60"
         aria-label="Account menu"
       >
         {initials(name) || <User className="size-4" />}
+        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-rose ring-2 ring-midnight" aria-label={`${unread} unread inquiry replies`} />}
       </DM.Trigger>
       <DM.Portal>
         <DM.Content
@@ -108,6 +116,11 @@ function AccountMenu({ name, isStaff }: { name: string; isStaff: boolean }) {
           <DM.Item className={item} onSelect={() => router.push("/dashboard")}><User /> My account</DM.Item>
           <DM.Item className={item} onSelect={() => router.push("/dashboard/subscription")}><Gem /> Subscription</DM.Item>
           <DM.Item className={item} onSelect={() => router.push("/dashboard/unlocked-contacts")}><Unlock /> Unlocked contacts</DM.Item>
+          {showInquiries && (
+            <DM.Item className={item} onSelect={() => router.push("/dashboard/inquiries")}>
+              <MessageCircleQuestion /> Inquiries <UnreadBadge count={unread} className="ml-auto" />
+            </DM.Item>
+          )}
           <DM.Item className={item} onSelect={() => router.push("/dashboard/favorites")}><Heart /> Favorites</DM.Item>
           <DM.Item className={item} onSelect={() => router.push("/dashboard/settings")}><Settings /> Settings</DM.Item>
           {isStaff && (

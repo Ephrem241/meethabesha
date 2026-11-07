@@ -8,13 +8,53 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
-import { Card, PageHeader } from "@/components/ui/misc";
+import { Card, PageHeader, Switch } from "@/components/ui/misc";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { TelegramLinkCard } from "@/components/telegram/telegram-link-card";
 import { api } from "@/convex/_generated/api";
+import { browserNotificationsEnabled, setBrowserNotificationsPref } from "@/hooks/use-inquiry-notifications";
 import { useViewer } from "@/hooks/use-viewer";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, humanize } from "@/lib/utils";
+
+/** Opt-in browser notifications for concierge replies (Super VVIP inquiries). */
+function InquiryNotificationsCard() {
+  const show = useQuery(api.profileInquiries.showMyProfileInquiries, {});
+  const [on, setOn] = useState(false);
+  const [supported, setSupported] = useState(true);
+  useEffect(() => {
+    setSupported(typeof Notification !== "undefined");
+    setOn(browserNotificationsEnabled());
+  }, []);
+  if (!show) return null;
+  return (
+    <Card className="mt-5">
+      <h2 className="font-display text-xl">Concierge notifications</h2>
+      <div className="mt-4">
+        <Switch
+          id="inquiry-notifications"
+          checked={on}
+          disabled={!supported}
+          label="Browser notifications for concierge replies"
+          description={supported ? "Get notified on this device when our admin team replies to a profile inquiry. Message text is never shown." : "This browser does not support notifications."}
+          onCheckedChange={async (next) => {
+            if (!next) {
+              setBrowserNotificationsPref(false);
+              return setOn(false);
+            }
+            const permission = await Notification.requestPermission();
+            if (permission !== "granted") {
+              toast.error("Notifications are blocked for this site in your browser settings.");
+              return setOn(false);
+            }
+            setBrowserNotificationsPref(true);
+            setOn(true);
+          }}
+        />
+      </div>
+    </Card>
+  );
+}
 
 export default function SettingsPage() {
   const { viewer } = useViewer();
@@ -67,6 +107,8 @@ export default function SettingsPage() {
 
       <TelegramLinkCard />
 
+      <InquiryNotificationsCard />
+
       <Card className="mt-5">
         <h2 className="font-display text-xl">My reports</h2>
         {!reports || reports.length === 0 ? (
@@ -85,7 +127,7 @@ export default function SettingsPage() {
 
       <Card className="mt-5 ring-1 ring-error/20">
         <h2 className="font-display text-xl">Close account</h2>
-        <p className="mt-2 text-sm text-muted">Closing your account cancels any active subscription immediately, removes your login, name, email and favorites. Payment records are kept for accounting as required by law.</p>
+        <p className="mt-2 text-sm text-muted">Closing your account cancels any active subscription immediately, removes your login, name, email, favorites and profile inquiry conversations. Payment records are kept for accounting as required by law.</p>
         <Button variant="danger" className="mt-4" onClick={() => setCloseOpen(true)}>Close my account</Button>
       </Card>
 

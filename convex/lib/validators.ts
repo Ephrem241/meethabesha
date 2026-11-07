@@ -105,3 +105,10 @@ export type Channel = Infer<typeof channel>;
 /** Interface languages for the bot and Mini App. */
 export const locale = v.union(v.literal("en"), v.literal("am"));
 export type Locale = Infer<typeof locale>;
+
+/** Profile inquiry (Super VVIP concierge) conversation state. open: awaiting staff; pending: awaiting member. */
+export const inquiryStatus = v.union(v.literal("open"), v.literal("pending"), v.literal("resolved"));
+export type InquiryStatus = Infer<typeof inquiryStatus>;
+
+export const inquirySenderRole = v.union(v.literal("member"), v.literal("admin"));
+export type InquirySenderRole = Infer<typeof inquirySenderRole>;
