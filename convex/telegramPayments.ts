@@ -44,7 +44,7 @@ type Prepared = {
 };
 
 async function prepare(ctx: MutationCtx, user: Doc<"users">, planId: Id<"plans">): Promise<Prepared> {
-  if (!user.adultConfirmedAt) throw new ConvexError({ code: "ADULT_REQUIRED", message: "Please confirm you are 18 or older first." });
+  if (!user.adultConfirmedAt) throw new ConvexError({ code: "ADULT_REQUIRED", message: "Please confirm you are 21 or older first." });
   const account = await accountByUser(ctx, user._id);
   if (!account) throw new ConvexError({ code: "TELEGRAM_REQUIRED", message: "Link your Telegram account to pay with Stars." });
   const plan = await ctx.db.get(planId);

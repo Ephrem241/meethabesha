@@ -9,7 +9,7 @@ export type ConsentValue = {
   consentDate: string;
   consentNotes: string;
   photoConsent: boolean;
-  /** Staff attest the subject's age (18+) was checked against a document. */
+  /** Staff attest the subject's age (21+) was checked against a document. */
   ageVerified: boolean;
   ageVerificationMethod: string;
 };
@@ -34,8 +34,8 @@ export function ConsentFields({ value, onChange }: { value: ConsentValue; onChan
           id="c-age"
           checked={value.ageVerified}
           onCheckedChange={(v) => onChange({ ...value, ageVerified: v, ageVerificationMethod: v ? value.ageVerificationMethod || "National ID" : "" })}
-          label="Age verified (18+)"
-          description="I checked an identity document and the person is 18 or older. Required before the profile can be published."
+          label="Age verified (21+)"
+          description="I checked an identity document and the person is 21 or older. Required before the profile can be published."
         />
         {value.ageVerified && (
           <Field label="How was age verified?" htmlFor="c-age-method" className="mt-3">

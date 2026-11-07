@@ -21,7 +21,7 @@ export function SiteFooter() {
         <div className="col-span-2 sm:col-span-3 md:col-span-1">
           <Logo />
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted md:max-w-xs">
-            Verified, consent-first profiles. Adults only (18+). Every profile is created by our team with the permission of the person shown.
+            Verified, consent-first profiles. Adults only (21+). Every profile is created by our team with the permission of the person shown.
           </p>
           <ul className="mt-5 flex flex-wrap gap-2 text-xs">
             <li className="inline-flex items-center gap-1.5 rounded-full bg-ivory/[0.05] px-3 py-1.5 text-ivory/80 ring-1 ring-line">
@@ -30,7 +30,7 @@ export function SiteFooter() {
             <li className="inline-flex items-center gap-1.5 rounded-full bg-ivory/[0.05] px-3 py-1.5 text-ivory/80 ring-1 ring-line">
               <EyeOff className="size-3.5 text-gold" /> Faces always blurred
             </li>
-            <li className="inline-flex items-center rounded-full bg-rose/15 px-3 py-1.5 font-semibold text-[#ff8db6] ring-1 ring-rose/30">18+</li>
+            <li className="inline-flex items-center rounded-full bg-rose/15 px-3 py-1.5 font-semibold text-[#ff8db6] ring-1 ring-rose/30">21+</li>
           </ul>
         </div>
         {COLS.map((c) => (
@@ -49,7 +49,7 @@ export function SiteFooter() {
       <div className="relative border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-col items-center gap-1.5 px-4 py-5 text-center text-xs text-muted sm:flex-row sm:justify-between sm:px-6 sm:py-6 sm:text-left">
           <p>© {new Date().getFullYear()} {siteConfig.name}. All rights reserved.</p>
-          <p>18+ only · Prices in Ethiopian Birr (ETB)</p>
+          <p>21+ only · Prices in Ethiopian Birr (ETB)</p>
         </div>
       </div>
     </footer>

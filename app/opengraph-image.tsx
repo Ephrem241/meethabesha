@@ -26,7 +26,7 @@ export default function OpengraphImage() {
         <div style={{ fontSize: 44, fontWeight: 600 }}>{siteConfig.name}</div>
       </div>
       <div style={{ marginTop: 40, fontSize: 76, lineHeight: 1.05, fontWeight: 600, color: "#e8b76a" }}>{siteConfig.tagline}</div>
-      <div style={{ marginTop: 28, fontSize: 30, color: "#a9a0ae", maxWidth: 900 }}>Verified, consent-first profiles · 18+</div>
+      <div style={{ marginTop: 28, fontSize: 30, color: "#a9a0ae", maxWidth: 900 }}>Verified, consent-first profiles · 21+</div>
     </div>,
     size,
   );

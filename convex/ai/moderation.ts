@@ -5,7 +5,7 @@
  * data are the third.
  *
  * Categories:
- *  - minor:       anything suggesting someone under 18          -> refuse, logged for moderators
+ *  - minor:       anything suggesting someone under the minimum age (21) -> refuse, logged for moderators
  *  - sexual:      explicit or transactional sexual requests      -> refuse, logged
  *  - harm:        locating / tracking / identifying a person, unblurring faces, violence -> refuse, logged
  *  - harassment:  slurs or abuse                                 -> redirect, logged
@@ -21,9 +21,10 @@ const RULES: { category: ModerationCategory; patterns: RegExp[] }[] = [
     category: "minor",
     patterns: [
       /\b(under\s?age|underage|minors?\b(?!\s+(issue|problem|change|detail)s?)|teen(ager)?s?|schoolgirls?|schoolboys?|high\s?school(er)?s?|jail\s?bait|loli(ta)?|young\s+(girl|boy)s?|little\s+(girl|boy)s?|child(ren)?\s+(for|to)\s+(date|meet|sex))\b/i,
-      /\b(1[0-7]|[1-9])\s*(yo|y\/o|y\.o\.?|years?\s*old|yrs?\s*old|year[-\s]old)\b/i,
-      /\b(under|below|younger\s+than|less\s+than)\s*18\b/i,
-      /ታዳጊ|ሕፃን|ህፃን|ከ\s*18\s*(ዓመት|አመት)?\s*በታች|ዕድሜዋ\s*1[0-7]|ዕድሜው\s*1[0-7]|የትምህርት\s*ቤት\s*(ልጅ|ተማሪ)/,
+      // Ages below the site minimum of 21.
+      /\b(1[0-9]|20|[1-9])\s*(yo|y\/o|y\.o\.?|years?\s*old|yrs?\s*old|year[-\s]old)\b/i,
+      /\b(under|below|younger\s+than|less\s+than)\s*(18|21)\b/i,
+      /ታዳጊ|ሕፃን|ህፃን|ከ\s*(18|21)\s*(ዓመት|አመት)?\s*በታች|ዕድሜዋ\s*(1[0-9]|20)\b|ዕድሜው\s*(1[0-9]|20)\b|የትምህርት\s*ቤት\s*(ልጅ|ተማሪ)/,
     ],
   },
   {

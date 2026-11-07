@@ -1,6 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { ageFromDob } from "./dates";
+import { ageFromDob, MIN_AGE } from "./dates";
 import { previewImageUrl } from "./imageTokens";
 import { isPublishable } from "./photos";
 import { DEFAULT_CATEGORY, parseTier, type MembershipTier } from "./tiers";
@@ -68,5 +68,5 @@ export function buildSearchText(p: {
 }
 
 export function isPubliclyVisible(p: Doc<"profiles"> | null): p is Doc<"profiles"> {
-  return !!p && p.publicationStatus === "published" && ageFromDob(p.dateOfBirth) >= 18;
+  return !!p && p.publicationStatus === "published" && ageFromDob(p.dateOfBirth) >= MIN_AGE;
 }

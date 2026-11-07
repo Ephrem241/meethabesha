@@ -1,6 +1,7 @@
 "use client";
 
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { MIN_AGE } from "@/convex/lib/dates";
 import { canAccessCategory, MEMBERSHIP_TIERS, TIER_LABEL, type MembershipTier } from "@/convex/lib/tiers";
 import { TagInput } from "./tag-input";
 
@@ -38,7 +39,7 @@ export function validateBasics(v: ProfileBasics): string | null {
   if (v.displayName.trim().length < 2) return "Display name must be at least 2 characters.";
   const age = ageOf(v.dateOfBirth);
   if (age === null) return "Enter a valid date of birth.";
-  if (age < 18) return "Profiles must belong to adults aged 18 or over.";
+  if (age < MIN_AGE) return `Profiles must belong to adults aged ${MIN_AGE} or over.`;
   if (v.city.trim().length < 2) return "City is required.";
   return null;
 }
@@ -54,7 +55,7 @@ export function ProfileBasicsFields({ value, onChange }: { value: ProfileBasics;
           {MEMBERSHIP_TIERS.map((t) => <option key={t} value={t}>{TIER_LABEL[t]}</option>)}
         </Select>
       </Field>
-      <Field label="Date of birth" htmlFor="pb-dob" hint={age !== null ? `Age ${age}${age < 18 ? " — must be 18+" : ""}` : "Private. Only the age is shown publicly."} error={age !== null && age < 18 ? "Must be 18 or older" : undefined}>
+      <Field label="Date of birth" htmlFor="pb-dob" hint={age !== null ? `Age ${age}${age < MIN_AGE ? ` — must be ${MIN_AGE}+` : ""}` : "Private. Only the age is shown publicly."} error={age !== null && age < MIN_AGE ? `Must be ${MIN_AGE} or older` : undefined}>
         <Input id="pb-dob" type="date" required value={value.dateOfBirth} onChange={(e) => set("dateOfBirth", e.target.value)} max={new Date().toISOString().slice(0, 10)} />
       </Field>
       <Field label="Gender (optional)" htmlFor="pb-gender">

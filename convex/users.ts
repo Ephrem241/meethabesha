@@ -128,7 +128,7 @@ export const closeMyAccount = mutation({
 });
 
 /**
- * Records the 18+ confirmation for accounts created before it was collected
+ * Records the 21+ confirmation for accounts created before it was collected
  * at sign-up. Required before using the Telegram bot, Mini App or AI matchmaker.
  */
 export const confirmAdult = mutation({

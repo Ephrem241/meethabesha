@@ -115,7 +115,7 @@ describe("Telegram account linking (website-initiated)", () => {
     expect(await errorCode(a.as.mutation(api.telegram.linking.linkFromMiniApp, { initData: await signInitData(MALLORY) }))).toBe("USER_TAKEN");
   });
 
-  test("accounts must confirm they are 18+ before linking", async () => {
+  test("accounts must confirm they are 21+ before linking", async () => {
     const t = setup();
     const u = await createUser(t, { email: "young@test.local" });
     expect(await errorCode(u.as.mutation(api.telegram.linking.createLinkToken, {}))).toBe("ADULT_REQUIRED");
@@ -139,7 +139,7 @@ describe("Telegram account linking (Mini App)", () => {
 });
 
 describe("Telegram sign-in (Mini App)", () => {
-  test("signs in only a linked, active, 18+ account, identified by Telegram id", async () => {
+  test("signs in only a linked, active, 21+ account, identified by Telegram id", async () => {
     const t = setup();
     const u = await adultUser(t, "u@test.local");
     expect(await telegramSignIn(t, ABEBE)).toBeNull(); // not linked yet

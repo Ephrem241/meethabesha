@@ -48,11 +48,11 @@ async function ensureState(ctx: MutationCtx, telegramUserId: string, languageCod
   return (await ctx.db.get(id))!;
 }
 
-/** The linked user, also requiring the 18+ confirmation. Throws coded errors the bot turns into messages. */
+/** The linked user, also requiring the 21+ confirmation. Throws coded errors the bot turns into messages. */
 async function requireLinked(ctx: QueryCtx, telegramUserId: string) {
   const linked = await linkedUser(ctx, telegramUserId);
   if (!linked) throw new ConvexError({ code: "LINK_REQUIRED", message: "Link your account first." });
-  if (!linked.user.adultConfirmedAt) throw new ConvexError({ code: "ADULT_REQUIRED", message: "Please confirm you are 18 or older." });
+  if (!linked.user.adultConfirmedAt) throw new ConvexError({ code: "ADULT_REQUIRED", message: "Please confirm you are 21 or older." });
   return linked;
 }
 

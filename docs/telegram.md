@@ -31,7 +31,7 @@ sessions are recorded in `telegramSessions`. It is stored for audit and analytic
 
 ## Accounts and linking
 
-- There are no Telegram-only accounts. A Telegram account links to a website account (email + password, 18+ confirmed).
+- There are no Telegram-only accounts. A Telegram account links to a website account (email + password, 21+ confirmed).
   The Mini App can sign in or register with the existing password provider.
 - A Telegram account is identified by its numeric id, taken from the authenticated webhook or from initData verified
   on the server. The username is only shown, never used to find or sign in anyone.
@@ -47,7 +47,7 @@ sessions are recorded in `telegramSessions`. It is stored for audit and analytic
   Telegram, and emailed to the account owner.
 - **Mini App sign-in:** the `telegram` credentials provider (`convex/auth.ts` → `telegram/auth.ts`).
   - initData must have a valid HMAC for our bot and be at most 24 hours old.
-  - The account must be linked, active and 18+ confirmed.
+  - The account must be linked, active and 21+ confirmed.
   - The session is created by our code, lasts 7 days, and is tracked so it can be revoked.
 - **Unlinking** (website, bot, Mini App or admin) deletes the link, every Telegram session and refresh token, the chat
   state and any unused codes. `authUserId` (`convex/lib/permissions.ts`) rejects a token whose session was deleted, so
@@ -104,7 +104,7 @@ customers still pay by manual bank / Telebirr transfer.
 `convex/ai/`. Claude via `@anthropic-ai/sdk`. The default is `claude-opus-5-5` at `low` effort, with the server-side
 refusal fallback on. The model, effort, daily limit and extra guidance are set in `/admin/telegram` → AI matchmaker.
 
-1. **Kill switch and limits:** a kill switch, the 18+ check, 6 messages a minute, a daily limit set by admins, and
+1. **Kill switch and limits:** a kill switch, the 21+ check, 6 messages a minute, a daily limit set by admins, and
    1,000 characters per message.
 2. **Pre-moderation** (`moderation.ts`, English and Amharic) declines any of the following, logs them in
    `aiSafetyEvents` for moderators, and never sends them to the model:
@@ -254,7 +254,7 @@ There are no new `NEXT_PUBLIC_*` variables: the website reads the bot username f
 - [ ] Open the Mini App from the menu button. It signs in automatically, and Discover, profile and unlock work.
 - [ ] Buy a plan with Stars (use a low test price) and check that the membership is active on the website. Refund it in
       `/admin/payments` and check that the membership is cancelled.
-- [ ] `/ai`: ask in English and in Amharic. A request mentioning someone under 18 is declined and shows in
+- [ ] `/ai`: ask in English and in Amharic. A request mentioning someone under 21 is declined and shows in
       `/admin/telegram` → AI safety.
 - [ ] Unlink from the website. The Mini App signs out the next time it loads data.
 
@@ -269,7 +269,7 @@ unaffected.
 | File | Covers |
 | --- | --- |
 | `convex/lib/telegram/initData.test.ts` | Signature, tampering, wrong bot, expiry, duplicate keys, callback codec |
-| `convex/telegram/linking.test.ts` | Pairing codes, takeover attempts, duplicates, 18+, Mini App linking and sign-in, username never used, unlink revocation, identity check, account closure |
+| `convex/telegram/linking.test.ts` | Pairing codes, takeover attempts, duplicates, 21+, Mini App linking and sign-in, username never used, unlink revocation, identity check, account closure |
 | `convex/telegram/webhook.test.ts` | Secret token, fail-closed, dedupe, size limits, rate limits, synchronous pre-checkout answers |
 | `convex/telegram/bot.test.ts` | Commands, samples for unlinked users, confirmed unlocks with protected content, forged callbacks, maintenance mode, Stars payment in chat |
 | `convex/telegramPayments.test.ts` | 3/10/30 allowances, duplicate charges, mismatches, pre-checkout rules, renewals, shared records with manual payments, refunds and their permissions, expiry |

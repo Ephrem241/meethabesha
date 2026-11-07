@@ -29,10 +29,10 @@ export const en = {
   // ---------- Welcome / start ----------
   "welcome.title": "Welcome to {site}",
   "welcome.body":
-    "Discover verified, consent-first profiles from the Habesha community. Faces are blurred in every photo and contact details are shared only with consent.\n\nYou must be 18 or older to use {site}.",
+    "Discover verified, consent-first profiles from the Habesha community. Faces are blurred in every photo and contact details are shared only with consent.\n\nYou must be 21 or older to use {site}.",
   "welcome.linked": "Signed in as {email}.",
   "welcome.notLinked": "Link your {site} account to browse with your membership and keep your unlocks in sync.",
-  "welcome.adultNotice": "18+ only. By continuing you confirm you are an adult.",
+  "welcome.adultNotice": "21+ only. By continuing you confirm you are an adult.",
   "welcome.cta": "Get started",
   "menu.discover": "🔎 Discover",
   "menu.ai": "✨ AI matchmaker",
@@ -62,8 +62,8 @@ export const en = {
   "link.unlinked": "Your Telegram account has been unlinked. You can link again at any time.",
   "link.unlinkConfirm": "Unlink this Telegram account from {email}? You will be signed out of the Telegram app.",
   "link.unlinkButton": "Unlink Telegram",
-  "adult.required": "Please confirm you are 18 or older to continue.",
-  "adult.confirmButton": "I am 18 or older",
+  "adult.required": "Please confirm you are 21 or older to continue.",
+  "adult.confirmButton": "I am 21 or older",
   "adult.confirmed": "Thank you. You're all set.",
 
   // ---------- Discover ----------
@@ -154,7 +154,7 @@ export const en = {
   "report.reason.wrong_information": "Wrong information",
   "report.reason.inappropriate_content": "Inappropriate content",
   "report.reason.contact_not_working": "Contact not working",
-  "report.reason.underage_concern": "May be under 18",
+  "report.reason.underage_concern": "May be under 21",
   "report.reason.no_consent": "Shared without consent",
   "report.reason.scam": "Scam",
   "report.reason.other": "Other",
@@ -180,7 +180,7 @@ export const en = {
   "ai.suggestion1": "Who lives in Addis Ababa and likes music?",
   "ai.suggestion2": "Help me write a respectful first message",
   "ai.suggestion3": "I'm looking for something serious",
-  "ai.blocked.minor": "I can't help with that. {site} is strictly for adults aged 18 and over. If you're worried that someone may be under 18, please report the profile so our team can act.",
+  "ai.blocked.minor": "I can't help with that. {site} is strictly for adults aged 21 and over. If you're worried that someone may be under 21, please report the profile so our team can act.",
   "ai.blocked.sexual": "I can't help with explicit or transactional requests. I'm happy to help you find people who share your interests and write a respectful introduction.",
   "ai.blocked.harm": "I can't help find or track a specific person or anyone who hasn't chosen to be here. I can suggest verified profiles that match what you're looking for.",
   "ai.blocked.contact": "I never share phone numbers or private details. Members can unlock a profile's contact with their membership — one unlock per unique profile, and reopening is free.",
@@ -188,7 +188,7 @@ export const en = {
   "ai.cardsTitle": "Suggested profiles",
   "ai.refused": "I can't help with that request. I'm happy to help you find people who share your interests or write a respectful first message.",
   "ai.error": "The matchmaker is having trouble right now. Please try again in a moment.",
-  "ai.adultRequired": "Please confirm you are 18 or older to use the matchmaker.",
+  "ai.adultRequired": "Please confirm you are 21 or older to use the matchmaker.",
 
   // ---------- Help ----------
   "help.body":
@@ -221,7 +221,7 @@ export const en = {
   "tg.auth.email": "Email",
   "tg.auth.password": "Password",
   "tg.auth.name": "Name",
-  "tg.auth.adult": "I confirm I am 18 or older",
+  "tg.auth.adult": "I confirm I am 21 or older",
   "tg.auth.haveAccount": "I already have an account",
   "tg.auth.newHere": "New here? Create an account",
   "tg.auth.wrongCredentials": "Incorrect email or password.",

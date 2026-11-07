@@ -10,6 +10,7 @@ import { TierBadge } from "@/components/profile/tier-badge";
 import { useTelegram } from "@/components/tg/telegram-provider";
 import { TgButton, TgCard, TgChip, TgEyebrow, TgHeader, TgInput, TgLabel, TgSheet, TgSkeleton, TgSwitch } from "@/components/tg/ui";
 import { api } from "@/convex/_generated/api";
+import { MIN_AGE } from "@/convex/lib/dates";
 import { useViewer } from "@/hooks/use-viewer";
 import { errorMessage } from "@/lib/errors";
 
@@ -175,9 +176,9 @@ function Preferences() {
       <div>
         <TgLabel>{t("discover.filterAge")}</TgLabel>
         <div className="flex items-center gap-2">
-          <TgInput type="number" inputMode="numeric" min={18} max={99} placeholder="18" aria-label={t("tg.discover.minAge")} value={state.minAge} onChange={(e) => setState((s) => ({ ...s, minAge: e.target.value }))} />
+          <TgInput type="number" inputMode="numeric" min={MIN_AGE} max={99} placeholder={String(MIN_AGE)} aria-label={t("tg.discover.minAge")} value={state.minAge} onChange={(e) => setState((s) => ({ ...s, minAge: e.target.value }))} />
           <span className="text-tg-muted">–</span>
-          <TgInput type="number" inputMode="numeric" min={18} max={99} placeholder={t("tg.discover.maxAge")} aria-label={t("tg.discover.maxAge")} value={state.maxAge} onChange={(e) => setState((s) => ({ ...s, maxAge: e.target.value }))} />
+          <TgInput type="number" inputMode="numeric" min={MIN_AGE} max={99} placeholder={t("tg.discover.maxAge")} aria-label={t("tg.discover.maxAge")} value={state.maxAge} onChange={(e) => setState((s) => ({ ...s, maxAge: e.target.value }))} />
         </div>
       </div>
       {([["interests", "tg.discover.interests", options?.interests], ["intentions", "discover.filterIntention", options?.datingIntentions], ["languages", "tg.discover.languages", options?.languages]] as const).map(([key, label, values]) =>

@@ -24,7 +24,7 @@ const schema = z
       .regex(/[A-Za-z]/, "Include a letter")
       .regex(/\d/, "Include a number"),
     confirm: z.string(),
-    adult: z.literal(true, { errorMap: () => ({ message: "You must be 18 or older" }) }),
+    adult: z.literal(true, { errorMap: () => ({ message: "You must be 21 or older" }) }),
     terms: z.literal(true, { errorMap: () => ({ message: "Please accept the terms" }) }),
   })
   .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "Passwords don't match" });
@@ -70,7 +70,7 @@ export function RegisterForm() {
         </Field>
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[#c82d69]" {...register("adult")} />
-          <span>I confirm I am 18 years of age or older.{e.adult && <span className="block text-xs text-error">{e.adult.message}</span>}</span>
+          <span>I confirm I am 21 years of age or older.{e.adult && <span className="block text-xs text-error">{e.adult.message}</span>}</span>
         </label>
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[#c82d69]" {...register("terms")} />

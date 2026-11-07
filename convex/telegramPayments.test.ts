@@ -126,7 +126,7 @@ describe("Telegram Stars payments", () => {
     expect((await check()).ok).toBe(false); // already paid
   });
 
-  test("Stars needs a linked Telegram account, an 18+ confirmation and a Stars price", async () => {
+  test("Stars needs a linked Telegram account, an 21+ confirmation and a Stars price", async () => {
     const t = setup();
     const plans = await seedPlans(t);
     const u = await createUser(t, { email: "u@test.local" });

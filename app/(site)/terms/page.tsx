@@ -8,7 +8,7 @@ export default function TermsPage() {
     <ProsePage eyebrow="Legal" title="Terms of service" updated="31 October 2026">
       <p className="rounded-xl bg-warning/10 p-4 text-sm text-warning ring-1 ring-warning/30">These terms are a starting template and must be reviewed by a qualified lawyer before launch.</p>
       <h2>Eligibility</h2>
-      <p>You must be at least 18 years old to use {siteConfig.name}.</p>
+      <p>You must be at least 21 years old to use {siteConfig.name}.</p>
       <h2>Subscriptions & credits</h2>
       <ul>
         <li>Plans are billed per period at the price shown at checkout. Plans do not renew automatically; you renew by purchasing again.</li>

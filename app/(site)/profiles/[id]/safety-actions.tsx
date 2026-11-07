@@ -18,7 +18,7 @@ const REASONS = [
   ["contact_not_working", "Contact details don't work"],
   ["inappropriate_content", "Inappropriate content"],
   ["no_consent", "Shared without permission"],
-  ["underage_concern", "May be under 18"],
+  ["underage_concern", "May be under 21"],
   ["scam", "Scam or fraud"],
   ["other", "Something else"],
 ] as const;

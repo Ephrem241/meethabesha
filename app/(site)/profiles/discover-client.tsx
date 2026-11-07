@@ -12,6 +12,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input, Label, Select } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
+import { MIN_AGE } from "@/convex/lib/dates";
 import { describeAccess } from "@/convex/lib/tiers";
 import { useViewer } from "@/hooks/use-viewer";
 import {
@@ -477,9 +478,9 @@ function FilterPanel({
       <div>
         <Label>Age</Label>
         <div className="flex items-center gap-2">
-          <Input type="number" inputMode="numeric" min={18} max={99} placeholder="18" aria-label="Minimum age" value={filters.minAge} onChange={(e) => setFilters((f) => ({ ...f, minAge: e.target.value }))} />
+          <Input type="number" inputMode="numeric" min={MIN_AGE} max={99} placeholder={String(MIN_AGE)} aria-label="Minimum age" value={filters.minAge} onChange={(e) => setFilters((f) => ({ ...f, minAge: e.target.value }))} />
           <span className="text-muted">–</span>
-          <Input type="number" inputMode="numeric" min={18} max={99} placeholder="Any" aria-label="Maximum age" value={filters.maxAge} onChange={(e) => setFilters((f) => ({ ...f, maxAge: e.target.value }))} />
+          <Input type="number" inputMode="numeric" min={MIN_AGE} max={99} placeholder="Any" aria-label="Maximum age" value={filters.maxAge} onChange={(e) => setFilters((f) => ({ ...f, maxAge: e.target.value }))} />
         </div>
       </div>
       <label className="flex min-h-12 cursor-pointer items-center justify-between rounded-xl bg-midnight/40 px-3.5 ring-1 ring-line">

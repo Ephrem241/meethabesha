@@ -1,6 +1,7 @@
 import type { BillingInterval } from "./validators";
 
-export const MIN_AGE = 18;
+/** Minimum age for members and for every profile subject (21+). */
+export const MIN_AGE = 21;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 

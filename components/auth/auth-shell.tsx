@@ -48,7 +48,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
             {children}
           </div>
           {footer && <div className="mt-6 text-center text-sm text-muted">{footer}</div>}
-          <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-muted"><ShieldCheck className="size-3.5" /> Adults 18+ only. Your details are never shown publicly.</p>
+          <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-muted"><ShieldCheck className="size-3.5" /> Adults 21+ only. Your details are never shown publicly.</p>
         </div>
       </div>
     </div>

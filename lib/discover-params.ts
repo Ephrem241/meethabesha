@@ -1,3 +1,5 @@
+import { MIN_AGE } from "../convex/lib/dates";
+
 /**
  * Discover page state <-> URL query string, so search, filters and the view
  * mode survive navigating to a profile and back (and can be shared).
@@ -31,7 +33,7 @@ const MAX_ITEMS = 20;
 
 function age(v: string | null) {
   const n = Number(v);
-  return v && Number.isInteger(n) && n >= 18 && n <= 99 ? String(n) : "";
+  return v && Number.isInteger(n) && n >= MIN_AGE && n <= 99 ? String(n) : "";
 }
 
 function list(v: string | null) {

@@ -12,7 +12,7 @@ export default function SafetyPage() {
       <ul>
         <li>Only our administrators create and edit profiles. Members cannot upload or publish profiles.</li>
         <li>Before publication we record the person&apos;s consent — how it was given and when — for both their photos and their contact details.</li>
-        <li>Every person featured is age-checked. We never publish anyone under 18.</li>
+        <li>Every person featured is age-checked. We never publish anyone under 21.</li>
         <li>A <strong>verified</strong> badge means a moderator has checked the person&apos;s identity and profile details.</li>
       </ul>
       <h2>How contact details are protected</h2>

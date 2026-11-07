@@ -42,7 +42,7 @@ const listOf = (desc: string) => ({ type: "array" as const, items: { type: "stri
 
 const CRITERIA_PROPERTIES = {
   city: { type: "string", description: "City or area the member wants, e.g. Addis Ababa." },
-  minAge: { type: "integer", description: "Minimum age (18 or more)." },
+  minAge: { type: "integer", description: "Minimum age (21 or more)." },
   maxAge: { type: "integer", description: "Maximum age." },
   gender: { type: "string", description: "Gender of people to show, if the member said." },
   interests: listOf("Interests or hobbies, e.g. music, travel, coffee."),

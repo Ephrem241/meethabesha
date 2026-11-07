@@ -8,6 +8,7 @@ import { TgProfileTile, TgProfileTileSkeleton } from "@/components/tg/profile-ti
 import { useTelegram } from "@/components/tg/telegram-provider";
 import { TgButton, TgChip, TgEmpty, TgHeader, TgInput, TgLabel, TgSheet } from "@/components/tg/ui";
 import { api } from "@/convex/_generated/api";
+import { MIN_AGE } from "@/convex/lib/dates";
 import { useViewer } from "@/hooks/use-viewer";
 import { cn } from "@/lib/utils";
 
@@ -181,9 +182,9 @@ export default function TgDiscover() {
           <div>
             <TgLabel>{t("discover.filterAge")}</TgLabel>
             <div className="flex items-center gap-2">
-              <TgInput type="number" inputMode="numeric" min={18} max={99} placeholder="18" aria-label={t("tg.discover.minAge")} value={filters.minAge} onChange={(e) => setFilters((f) => ({ ...f, minAge: e.target.value }))} />
+              <TgInput type="number" inputMode="numeric" min={MIN_AGE} max={99} placeholder={String(MIN_AGE)} aria-label={t("tg.discover.minAge")} value={filters.minAge} onChange={(e) => setFilters((f) => ({ ...f, minAge: e.target.value }))} />
               <span className="text-tg-muted">–</span>
-              <TgInput type="number" inputMode="numeric" min={18} max={99} placeholder={t("tg.discover.maxAge")} aria-label={t("tg.discover.maxAge")} value={filters.maxAge} onChange={(e) => setFilters((f) => ({ ...f, maxAge: e.target.value }))} />
+              <TgInput type="number" inputMode="numeric" min={MIN_AGE} max={99} placeholder={t("tg.discover.maxAge")} aria-label={t("tg.discover.maxAge")} value={filters.maxAge} onChange={(e) => setFilters((f) => ({ ...f, maxAge: e.target.value }))} />
             </div>
           </div>
           <label className="flex items-center justify-between rounded-2xl bg-tg-surface px-4 py-3 ring-1 ring-tg-line">

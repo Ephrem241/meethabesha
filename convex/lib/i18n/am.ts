@@ -31,10 +31,10 @@ export const am: Record<MessageKey, string> = {
   // ---------- Welcome / start ----------
   "welcome.title": "እንኳን ወደ {site} በደህና መጡ",
   "welcome.body":
-    "ከሐበሻ ማህበረሰብ የተረጋገጡ እና በፈቃድ ላይ የተመሰረቱ መገለጫዎችን ያግኙ። በእያንዳንዱ ፎቶ ፊቶች ይደበዝዛሉ፤ የመገናኛ መረጃም የሚጋራው በፈቃድ ብቻ ነው።\n\n{site}ን ለመጠቀም ዕድሜዎ 18 ዓመት ወይም ከዚያ በላይ መሆን አለበት።",
+    "ከሐበሻ ማህበረሰብ የተረጋገጡ እና በፈቃድ ላይ የተመሰረቱ መገለጫዎችን ያግኙ። በእያንዳንዱ ፎቶ ፊቶች ይደበዝዛሉ፤ የመገናኛ መረጃም የሚጋራው በፈቃድ ብቻ ነው።\n\n{site}ን ለመጠቀም ዕድሜዎ 21 ዓመት ወይም ከዚያ በላይ መሆን አለበት።",
   "welcome.linked": "እንደ {email} ገብተዋል።",
   "welcome.notLinked": "በአባልነትዎ ለማሰስ እና የከፈቷቸውን መረጃዎች ለማመሳሰል የ{site} መለያዎን ያገናኙ።",
-  "welcome.adultNotice": "ለ18+ ብቻ። በመቀጠልዎ አዋቂ መሆንዎን ያረጋግጣሉ።",
+  "welcome.adultNotice": "ለ21+ ብቻ። በመቀጠልዎ አዋቂ መሆንዎን ያረጋግጣሉ።",
   "welcome.cta": "ይጀምሩ",
   "menu.discover": "🔎 ያስሱ",
   "menu.ai": "✨ AI አገናኝ",
@@ -64,8 +64,8 @@ export const am: Record<MessageKey, string> = {
   "link.unlinked": "የቴሌግራም መለያዎ ተላቋል። በማንኛውም ጊዜ እንደገና ማገናኘት ይችላሉ።",
   "link.unlinkConfirm": "ይህን የቴሌግራም መለያ ከ{email} ማላቀቅ ይፈልጋሉ? ከቴሌግራም መተግበሪያው ይወጣሉ።",
   "link.unlinkButton": "ቴሌግራምን አላቅቅ",
-  "adult.required": "ለመቀጠል እባክዎ ዕድሜዎ 18 ወይም ከዚያ በላይ መሆኑን ያረጋግጡ።",
-  "adult.confirmButton": "ዕድሜዬ 18 ወይም ከዚያ በላይ ነው",
+  "adult.required": "ለመቀጠል እባክዎ ዕድሜዎ 21 ወይም ከዚያ በላይ መሆኑን ያረጋግጡ።",
+  "adult.confirmButton": "ዕድሜዬ 21 ወይም ከዚያ በላይ ነው",
   "adult.confirmed": "እናመሰግናለን። ሁሉም ዝግጁ ነው።",
 
   // ---------- Discover ----------
@@ -156,7 +156,7 @@ export const am: Record<MessageKey, string> = {
   "report.reason.wrong_information": "የተሳሳተ መረጃ",
   "report.reason.inappropriate_content": "ተገቢ ያልሆነ ይዘት",
   "report.reason.contact_not_working": "መገናኛው አይሰራም",
-  "report.reason.underage_concern": "ከ18 በታች ሊሆን ይችላል",
+  "report.reason.underage_concern": "ከ21 በታች ሊሆን ይችላል",
   "report.reason.no_consent": "ያለ ፈቃድ የተጋራ",
   "report.reason.scam": "ማጭበርበር",
   "report.reason.other": "ሌላ",
@@ -182,7 +182,7 @@ export const am: Record<MessageKey, string> = {
   "ai.suggestion1": "አዲስ አበባ የሚኖር እና ሙዚቃ የሚወድ ማን አለ?",
   "ai.suggestion2": "አክብሮት ያለው የመጀመሪያ መልእክት እንድጽፍ እርዳኝ",
   "ai.suggestion3": "ቁም ነገር ያለው ግንኙነት እፈልጋለሁ",
-  "ai.blocked.minor": "በዚህ መርዳት አልችልም። {site} ዕድሜያቸው 18 እና ከዚያ በላይ ለሆኑ አዋቂዎች ብቻ ነው። አንድ ሰው ከ18 በታች ሊሆን ይችላል ብለው ካሰቡ፣ ቡድናችን እርምጃ እንዲወስድ እባክዎ መገለጫውን ሪፖርት ያድርጉ።",
+  "ai.blocked.minor": "በዚህ መርዳት አልችልም። {site} ዕድሜያቸው 21 እና ከዚያ በላይ ለሆኑ አዋቂዎች ብቻ ነው። አንድ ሰው ከ21 በታች ሊሆን ይችላል ብለው ካሰቡ፣ ቡድናችን እርምጃ እንዲወስድ እባክዎ መገለጫውን ሪፖርት ያድርጉ።",
   "ai.blocked.sexual": "ግልጽ ወሲባዊ ወይም የገንዘብ ልውውጥ ጥያቄዎችን መርዳት አልችልም። ፍላጎትዎን የሚጋሩ ሰዎችን እንዲያገኙ እና አክብሮት ያለው መግቢያ እንዲጽፉ ደስ ብሎኝ እረዳለሁ።",
   "ai.blocked.harm": "አንድን የተለየ ሰው ወይም እዚህ ለመሆን ያልመረጠን ሰው ለማግኘት ወይም ለመከታተል መርዳት አልችልም። ከሚፈልጉት ጋር የሚዛመዱ የተረጋገጡ መገለጫዎችን መጠቆም እችላለሁ።",
   "ai.blocked.contact": "የስልክ ቁጥሮችን ወይም የግል መረጃዎችን በጭራሽ አላጋራም። አባላት በአባልነታቸው የመገለጫን መገናኛ መክፈት ይችላሉ — ለእያንዳንዱ ልዩ መገለጫ አንድ መክፈቻ፤ እንደገና መክፈት ነጻ ነው።",
@@ -190,7 +190,7 @@ export const am: Record<MessageKey, string> = {
   "ai.cardsTitle": "የተጠቆሙ መገለጫዎች",
   "ai.refused": "በዚህ ጥያቄ መርዳት አልችልም። ፍላጎትዎን የሚጋሩ ሰዎችን እንዲያገኙ ወይም አክብሮት ያለው የመጀመሪያ መልእክት እንዲጽፉ ደስ ብሎኝ እረዳለሁ።",
   "ai.error": "አገናኙ አሁን ችግር ገጥሞታል። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።",
-  "ai.adultRequired": "አገናኙን ለመጠቀም እባክዎ ዕድሜዎ 18 ወይም ከዚያ በላይ መሆኑን ያረጋግጡ።",
+  "ai.adultRequired": "አገናኙን ለመጠቀም እባክዎ ዕድሜዎ 21 ወይም ከዚያ በላይ መሆኑን ያረጋግጡ።",
 
   // ---------- Help ----------
   "help.body":
@@ -223,7 +223,7 @@ export const am: Record<MessageKey, string> = {
   "tg.auth.email": "ኢሜይል",
   "tg.auth.password": "የይለፍ ቃል",
   "tg.auth.name": "ስም",
-  "tg.auth.adult": "ዕድሜዬ 18 ወይም ከዚያ በላይ መሆኑን አረጋግጣለሁ",
+  "tg.auth.adult": "ዕድሜዬ 21 ወይም ከዚያ በላይ መሆኑን አረጋግጣለሁ",
   "tg.auth.haveAccount": "መለያ አለኝ",
   "tg.auth.newHere": "አዲስ ነዎት? መለያ ይፍጠሩ",
   "tg.auth.wrongCredentials": "ኢሜይል ወይም የይለፍ ቃል ትክክል አይደለም።",

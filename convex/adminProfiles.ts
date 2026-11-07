@@ -40,7 +40,7 @@ const consentFields = {
   consentDate: v.optional(v.string()),
   consentNotes: v.optional(v.string()),
   photoConsent: v.boolean(),
-  // Staff attest that the subject's age (18+) was checked against a document.
+  // Staff attest that the subject's age (21+) was checked against a document.
   // Omitted on update = unchanged.
   ageVerified: v.optional(v.boolean()),
   ageVerificationMethod: v.optional(v.string()),
@@ -79,7 +79,7 @@ function validateProfile(args: {
   if (displayName.length < 2 || displayName.length > 60) throw new ConvexError("Display name must be 2–60 characters.");
   if (!isValidIsoDate(args.dateOfBirth)) throw new ConvexError("Date of birth must be a valid date (YYYY-MM-DD).");
   const age = ageFromDob(args.dateOfBirth);
-  if (age < MIN_AGE) throw new ConvexError("Profiles must belong to adults aged 18 or over.");
+  if (age < MIN_AGE) throw new ConvexError(`Profiles must belong to adults aged ${MIN_AGE} or over.`);
   if (age > 100) throw new ConvexError("Please check the date of birth.");
   const city = args.city.trim();
   if (city.length < 2 || city.length > 60) throw new ConvexError("City is required.");
@@ -176,11 +176,11 @@ async function loadProfile(ctx: QueryCtx, id: Id<"profiles">) {
 /** Reasons a profile cannot be published right now (empty = publishable). */
 export function publishBlockers(p: Doc<"profiles">, c: Doc<"privateContacts"> | null): string[] {
   const reasons: string[] = [];
-  if (ageFromDob(p.dateOfBirth) < MIN_AGE) reasons.push("Profile subject must be 18 or older.");
+  if (ageFromDob(p.dateOfBirth) < MIN_AGE) reasons.push(`Profile subject must be ${MIN_AGE} or older.`);
   if (!c || c.consentStatus !== "granted" || !c.consentSource || !c.consentDate)
     reasons.push("Documented consent (status granted, source and date) is required.");
   if (p.photos.length > 0 && !c?.photoConsent) reasons.push("Photo publication consent is required for profiles with photos.");
-  if (!c?.ageVerifiedAt) reasons.push("The subject's age (18+) must be verified from an ID document.");
+  if (!c?.ageVerifiedAt) reasons.push(`The subject's age (${MIN_AGE}+) must be verified from an ID document.`);
   if (p.verificationStatus === "rejected") reasons.push("Verification was rejected.");
   return reasons;
 }

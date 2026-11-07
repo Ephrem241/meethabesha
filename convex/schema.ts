@@ -47,7 +47,7 @@ export default defineSchema({
     status: v.optional(userStatus), // undefined === "active"
     closedAt: v.optional(v.number()),
     suspendedReason: v.optional(v.string()),
-    // Set server-side at sign-up when the person confirms they are 18 or older.
+    // Set server-side at sign-up when the person confirms they are 21 or older.
     adultConfirmedAt: v.optional(v.number()),
   })
     .index("email", ["email"])
@@ -136,7 +136,7 @@ export default defineSchema({
     consentReviewedBy: v.optional(v.id("users")),
     consentReviewedAt: v.optional(v.number()),
     photoConsent: v.boolean(),
-    // Staff attestation that the subject's age (18+) was checked against a document.
+    // Staff attestation that the subject's age (21+) was checked against a document.
     ageVerifiedAt: v.optional(v.number()),
     ageVerifiedBy: v.optional(v.id("users")),
     ageVerificationMethod: v.optional(v.string()),

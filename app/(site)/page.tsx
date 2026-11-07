@@ -32,7 +32,7 @@ const CONSENT = [
   { icon: FileCheck2, t: "Documented consent for every profile", d: "Source and date recorded before publication." },
   { icon: EyeOff, t: "Faces blurred in every photo", d: "Blurred automatically before publication, for every visitor and member alike." },
   { icon: Lock, t: "Contact details stay private", d: "Never shown publicly — only revealed after a member unlocks." },
-  { icon: ShieldCheck, t: "Adults only", d: "Every profile subject is age-checked as 18 or older." },
+  { icon: ShieldCheck, t: "Adults only", d: "Every profile subject is age-checked as 21 or older." },
   { icon: HeartHandshake, t: "Correction & removal on request", d: "Anyone featured can ask us to update or remove their profile." },
 ];
 
@@ -55,7 +55,7 @@ export default function HomePage() {
         <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-10 sm:px-6 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-8 lg:pb-24 lg:pt-20">
           <div className="max-w-xl animate-fade-up">
             <p className="inline-flex items-center gap-2 rounded-full bg-ivory/[0.05] px-3.5 py-1.5 text-xs font-medium text-ivory/85 ring-1 ring-gold/25">
-              <ShieldCheck className="size-3.5 text-success" /> Verified profiles · Consent first · 18+
+              <ShieldCheck className="size-3.5 text-success" /> Verified profiles · Consent first · 21+
             </p>
             <h1 className="mt-6 font-display text-[2.75rem] leading-[1.02] sm:text-6xl lg:text-[4.5rem]">
               Meet someone <span className="text-gradient-gold italic">worth knowing</span>

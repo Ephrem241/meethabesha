@@ -85,8 +85,8 @@ export function TelegramLinkCard() {
           </div>
         ) : !link.adultConfirmed ? (
           <div className="space-y-3">
-            <p className="text-sm text-muted">Telegram features are for adults only. Please confirm you are 18 or older.</p>
-            <Button onClick={() => run(() => confirmAdult({ confirm: true }), "Thank you.")} loading={busy}><ShieldCheck /> I am 18 or older</Button>
+            <p className="text-sm text-muted">Telegram features are for adults only. Please confirm you are 21 or older.</p>
+            <Button onClick={() => run(() => confirmAdult({ confirm: true }), "Thank you.")} loading={busy}><ShieldCheck /> I am 21 or older</Button>
           </div>
         ) : link.pending?.claimed ? (
           <div className="rounded-2xl bg-gold/10 p-4 ring-1 ring-gold/30">

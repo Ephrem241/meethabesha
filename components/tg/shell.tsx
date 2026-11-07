@@ -22,7 +22,7 @@ import { TgButton, TgNotice } from "./ui";
  *     (initData verified server-side). Unlinked: password sign-in, then link.
  *  2. A signed-in session must belong to the Telegram user who opened the app
  *     (telegram.linking.miniAppIdentity); otherwise it is signed out.
- *  3. The account must have confirmed it is 18 or older.
+ *  3. The account must have confirmed it is 21 or older.
  */
 export function TgShell({ children }: { children: ReactNode }) {
   return (

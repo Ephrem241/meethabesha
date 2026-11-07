@@ -85,7 +85,7 @@ doesn't match its invoice is refunded automatically. Super admins set a Stars pr
 ## Telegram bot, Mini App and AI matchmaker
 
 The official bot, the Mini App (`/tg`) and the AI matchmaker run on the same accounts, memberships, credits, access
-rules and moderation as the website. A Telegram account is always linked to a website account (email + password, 18+
+rules and moderation as the website. A Telegram account is always linked to a website account (email + password, 21+
 confirmed), and is identified by its numeric Telegram id, never by username. See [`docs/telegram.md`](docs/telegram.md)
 for the architecture, security model, Telegram setup and the deployment checklist.
 

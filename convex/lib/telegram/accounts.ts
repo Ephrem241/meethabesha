@@ -60,7 +60,7 @@ export async function createLink(
   if (byTelegram && byUser && byTelegram._id === byUser._id) return byTelegram; // already linked to each other
   if (byTelegram) throw new ConvexError({ code: "TELEGRAM_TAKEN", message: "This Telegram account is already linked to another account." });
   if (byUser) throw new ConvexError({ code: "USER_TAKEN", message: "Your account is already linked to another Telegram account." });
-  if (!user.adultConfirmedAt) throw new ConvexError({ code: "ADULT_REQUIRED", message: "Please confirm you are 18 or older first." });
+  if (!user.adultConfirmedAt) throw new ConvexError({ code: "ADULT_REQUIRED", message: "Please confirm you are 21 or older first." });
 
   const now = Date.now();
   const id = await ctx.db.insert("telegramAccounts", {

@@ -15,7 +15,7 @@ export const TELEGRAM_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
  * Signs a Mini App user in only when:
  *  - initData carries a valid HMAC for our bot token and is fresh,
  *  - the numeric Telegram id is linked to an account (never by username),
- *  - that account is active and has confirmed it is 18 or older.
+ *  - that account is active and has confirmed it is 21 or older.
  *
  * The session is created here (not by Convex Auth) so it can be recorded in
  * `telegramSessions` and revoked when Telegram is unlinked. Convex Auth's

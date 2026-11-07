@@ -156,8 +156,8 @@ describe("profile management rules", () => {
     const t = setup();
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const now = new Date();
-    const dob = `${now.getUTCFullYear() - 17}-01-01`;
-    await expect(admin.as.mutation(api.adminProfiles.create, { ...profileInput, dateOfBirth: dob })).rejects.toThrow(/18/);
+    const dob = `${now.getUTCFullYear() - 20}-01-01`; // 20 years old: under the 21+ minimum
+    await expect(admin.as.mutation(api.adminProfiles.create, { ...profileInput, dateOfBirth: dob })).rejects.toThrow(/21/);
   });
 
   test("publishing requires documented consent", async () => {

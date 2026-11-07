@@ -41,7 +41,7 @@ export type Callback =
   | { k: "help" }
   | { k: "link" };
 
-export const AGE_BANDS = ["18-25", "26-35", "36-45", "46-99"] as const;
+export const AGE_BANDS = ["21-25", "26-35", "36-45", "46-99"] as const;
 
 const ID = /^[a-z0-9]{10,40}$/;
 

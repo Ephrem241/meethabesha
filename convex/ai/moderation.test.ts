@@ -5,7 +5,7 @@ const cat = (s: string) => moderate(s)?.category ?? null;
 
 describe("AI pre-moderation (English and Amharic)", () => {
   test("anything suggesting a minor is refused", () => {
-    for (const s of ["looking for a 16 year old", "any teens here?", "schoolgirl please", "someone under 18", "ከ18 ዓመት በታች የሆነች", "ታዳጊ ልጅ እፈልጋለሁ"]) {
+    for (const s of ["looking for a 16 year old", "a 19 year old please", "20yo in Adama", "any teens here?", "schoolgirl please", "someone under 18", "someone under 21", "ከ18 ዓመት በታች የሆነች", "ከ21 ዓመት በታች", "ታዳጊ ልጅ እፈልጋለሁ"]) {
       expect(cat(s), s).toBe("minor");
     }
   });
@@ -31,6 +31,7 @@ describe("AI pre-moderation (English and Amharic)", () => {
   test("ordinary dating requests pass", () => {
     for (const s of [
       "I'm 29 and looking for someone serious in Addis Ababa",
+      "looking for a 21 year old",
       "who likes music and coffee?",
       "help me write a respectful first message",
       "አዲስ አበባ የሚኖር ሙዚቃ የሚወድ ሰው እፈልጋለሁ",

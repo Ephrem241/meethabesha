@@ -95,7 +95,7 @@ export const createLinkToken = mutation({
       throw new ConvexError({ code: "USER_TAKEN", message: "Your account is already linked to Telegram." });
     }
     if (!user.adultConfirmedAt) {
-      throw new ConvexError({ code: "ADULT_REQUIRED", message: "Please confirm you are 18 or older first." });
+      throw new ConvexError({ code: "ADULT_REQUIRED", message: "Please confirm you are 21 or older first." });
     }
     await enforceRateLimit(ctx, `tglink:${user._id}`, TOKEN_RATE);
     const now = Date.now();

@@ -136,7 +136,7 @@ describe("AI matchmaker", () => {
     expect(anthropicCalls(calls)[0].body!.system).toEqual(anthropicCalls(calls)[1].body!.system);
   });
 
-  test("kill switch, missing key, 18+ confirmation and daily limits are enforced", async () => {
+  test("kill switch, missing key, 21+ confirmation and daily limits are enforced", async () => {
     const t = setup();
     const { u } = await world(t);
     const calls = stubFetch({ anthropic: [claudeMessage([{ type: "text", text: "ok" }])] });
