@@ -1,7 +1,7 @@
 "use client";
 
 import { useAction, useMutation, useQuery } from "convex/react";
-import { Activity, Bot, CheckCircle2, Link2, MessageSquare, RefreshCw, ShieldAlert, Sparkles, Star, XCircle } from "lucide-react";
+import { Activity, CheckCircle2, Link2, RefreshCw, ShieldAlert, Sparkles, Star, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -11,8 +11,8 @@ import { SourceBadge } from "@/components/admin/source-badge";
 import { FilterBar, Table, TableSkeleton, Td } from "@/components/admin/table";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { Field, Input, Select, Textarea } from "@/components/ui/input";
-import { Badge, Card, EmptyState, PageHeader, Skeleton, Stat, Switch } from "@/components/ui/misc";
+import { Field, Input, Select } from "@/components/ui/input";
+import { Badge, Card, EmptyState, PageHeader, Skeleton, Stat } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useViewer } from "@/hooks/use-viewer";
@@ -23,8 +23,6 @@ const TABS = [
   { key: "overview", label: "Overview", perm: "telegram.read" },
   { key: "accounts", label: "Linked accounts", perm: "telegram.read" },
   { key: "safety", label: "AI safety", perm: "reports.manage" },
-  { key: "bot", label: "Bot settings", perm: "bot.manage" },
-  { key: "ai", label: "AI matchmaker", perm: "ai.manage" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -49,7 +47,7 @@ function TelegramAdmin() {
   if (!tab) return <EmptyState title="No access" description="Your role can't view Telegram settings." />;
   return (
     <>
-      <PageHeader eyebrow="Channels" title="Telegram & AI" description="The Telegram bot, the Mini App and the AI matchmaker share the website's accounts, memberships, credits and moderation." />
+      <PageHeader eyebrow="Channels" title="Telegram" description="Activity, linked accounts and AI safety flags for the Telegram bot and Mini App. They share the website's accounts, memberships, credits and moderation." />
       <div className="no-scrollbar -mx-4 mb-6 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist">
         {tabs.map((t) => (
           <button
@@ -66,17 +64,15 @@ function TelegramAdmin() {
       {tab === "overview" && <Overview />}
       {tab === "accounts" && <Accounts canManage={(perms as string[]).includes("telegram.manage")} />}
       {tab === "safety" && <Safety />}
-      {tab === "bot" && <BotSettings />}
-      {tab === "ai" && <AiSettings />}
     </>
   );
 }
 
-function Check({ ok, label, hint }: { ok: boolean; label: string; hint?: string }) {
+function Check({ ok, label, hint }: { ok: boolean; label: React.ReactNode; hint?: string }) {
   return (
     <li className="flex items-start gap-2.5 text-sm">
       {ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-error" />}
-      <span>
+      <span className="min-w-0">
         {label}
         {hint && <span className="block text-xs text-muted">{hint}</span>}
       </span>
@@ -118,7 +114,7 @@ function Overview() {
             <Check ok={s.config.botConfigured} label={s.config.botUsername ? `Bot token set (@${s.config.botUsername})` : "Bot token set"} hint={s.config.botConfigured ? undefined : "Set TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME in Convex."} />
             <Check ok={s.config.webhookSecretSet} label="Webhook secret set" hint={s.config.webhookSecretSet ? undefined : "Set TELEGRAM_WEBHOOK_SECRET (16+ characters) in Convex."} />
             <Check ok={s.config.aiKeyConfigured} label="AI key set" hint={s.config.aiKeyConfigured ? undefined : "Set ANTHROPIC_API_KEY in Convex."} />
-            <Check ok={s.config.miniAppUrlValid} label={`Mini App URL: ${s.config.miniAppUrl}`} hint={s.config.miniAppUrlValid ? undefined : "SITE_URL must be a public https URL."} />
+            <Check ok={s.config.miniAppUrlValid} label={<span className="break-all">Mini App URL: {s.config.miniAppUrl}</span>} hint={s.config.miniAppUrlValid ? undefined : "SITE_URL must be a public https URL."} />
           </ul>
           <WebhookStatus />
           {s.openSafetyEvents > 0 && <p className="mt-4 text-sm"><Badge tone="warning">{s.openSafetyEvents} open AI safety flags</Badge></p>}
@@ -144,9 +140,9 @@ function WebhookStatus() {
       </div>
       {state && (
         <div className="mt-2 space-y-1 text-xs text-muted">
-          <p>{state.configured ? `Registered: ${state.url}` : "Not registered"}</p>
+          <p className="break-all">{state.configured ? `Registered: ${state.url}` : "Not registered"}</p>
           <p>Pending updates: {state.pending}</p>
-          {state.lastError && <p className="text-error">Last error ({state.lastErrorAt ? formatDateTime(state.lastErrorAt) : ""}): {state.lastError}</p>}
+          {state.lastError && <p className="break-words text-error">Last error ({state.lastErrorAt ? formatDateTime(state.lastErrorAt) : ""}): {state.lastError}</p>}
         </div>
       )}
     </div>
@@ -257,93 +253,5 @@ function Safety() {
         </div>
       )}
     </>
-  );
-}
-
-function BotSettings() {
-  const s = useQuery(api.telegram.admin.botSettings, {});
-  const update = useMutation(api.telegram.admin.updateBotSettings);
-  const setup = useAction(api.telegram.admin.setup);
-  const [form, setForm] = useState<NonNullable<typeof s> | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [steps, setSteps] = useState<{ step: string; ok: boolean; detail?: string }[] | null>(null);
-  useEffect(() => {
-    if (s && !form) setForm(s);
-  }, [s, form]);
-  if (!form) return <Skeleton className="h-64" />;
-  return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-      <Card className="space-y-5">
-        <h2 className="flex items-center gap-2 font-display text-xl"><Bot className="size-5 text-gold" /> Bot behaviour</h2>
-        <Switch id="bot-maint" label="Maintenance mode" description="The bot replies with a short notice. Payments are still processed." checked={form.maintenance} onCheckedChange={(v) => setForm({ ...form, maintenance: v })} />
-        <Switch id="bot-photos" label="Send profile photos in chat" description="Only face-blurred photos are ever sent, as protected content. Telegram keeps copies of sent photos, so turn this off if you prefer text-only cards." checked={form.sendPhotos} onCheckedChange={(v) => setForm({ ...form, sendPhotos: v })} />
-        <Switch id="bot-mini" label="Mini App" description="Show “Open app” buttons and allow Telegram sign-in to the Mini App." checked={form.miniAppEnabled} onCheckedChange={(v) => setForm({ ...form, miniAppEnabled: v })} />
-        <Field label="Extra welcome line (English)" htmlFor="bot-wen" hint="Shown after /start. Up to 500 characters."><Textarea id="bot-wen" value={form.welcomeEn} maxLength={500} onChange={(e) => setForm({ ...form, welcomeEn: e.target.value })} /></Field>
-        <Field label="Extra welcome line (Amharic)" htmlFor="bot-wam"><Textarea id="bot-wam" value={form.welcomeAm} maxLength={500} onChange={(e) => setForm({ ...form, welcomeAm: e.target.value })} /></Field>
-        <Button loading={busy} onClick={async () => { setBusy(true); try { await update(form); toast.success("Saved"); } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); } }}>Save settings</Button>
-      </Card>
-      <Card className="h-fit space-y-4">
-        <h2 className="font-display text-xl">Webhook & commands</h2>
-        <p className="text-sm text-muted">Registers the webhook with its secret token, the bot commands in English and Amharic, and the Mini App menu button. Run it after deploying or changing the bot token.</p>
-        <Button
-          variant="gold"
-          loading={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              const r = await setup({});
-              setSteps(r.steps);
-              if (r.ok) toast.success("Telegram is set up");
-              else toast.error("Some steps failed");
-            } catch (e) {
-              toast.error(errorMessage(e));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <MessageSquare /> Register webhook & commands
-        </Button>
-        {steps && <ul className="space-y-2">{steps.map((st) => <Check key={st.step} ok={st.ok} label={st.step} hint={st.detail} />)}</ul>}
-      </Card>
-    </div>
-  );
-}
-
-function AiSettings() {
-  const c = useQuery(api.telegram.admin.aiConfig, {});
-  const update = useMutation(api.telegram.admin.updateAiConfig);
-  const [form, setForm] = useState<{ enabled: boolean; model: string; effort: string; dailyLimit: number; guidance: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (c && !form) setForm({ enabled: c.enabled, model: c.model, effort: c.effort, dailyLimit: c.dailyLimit, guidance: c.guidance });
-  }, [c, form]);
-  if (!c || !form) return <Skeleton className="h-64" />;
-  return (
-    <Card className="max-w-2xl space-y-5">
-      <h2 className="flex items-center gap-2 font-display text-xl"><Sparkles className="size-5 text-gold" /> AI matchmaker</h2>
-      {!c.keyConfigured && <p className="rounded-xl bg-warning/10 p-3 text-sm text-warning ring-1 ring-warning/30">ANTHROPIC_API_KEY is not set in Convex, so the matchmaker is off.</p>}
-      <Switch id="ai-on" label="Enabled" description="Turn the matchmaker off everywhere (bot and Mini App) without redeploying." checked={form.enabled} onCheckedChange={(v) => setForm({ ...form, enabled: v })} />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Model" htmlFor="ai-model">
-          <Select id="ai-model" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>
-            {c.models.map((m) => <option key={m} value={m}>{m}</option>)}
-          </Select>
-        </Field>
-        <Field label="Effort" htmlFor="ai-effort" hint="Low suits chat.">
-          <Select id="ai-effort" value={form.effort} onChange={(e) => setForm({ ...form, effort: e.target.value })}>
-            {c.efforts.map((m) => <option key={m} value={m}>{humanize(m)}</option>)}
-          </Select>
-        </Field>
-        <Field label="Daily messages per member" htmlFor="ai-limit">
-          <Input id="ai-limit" type="number" min={1} max={500} value={form.dailyLimit} onChange={(e) => setForm({ ...form, dailyLimit: Number(e.target.value) })} />
-        </Field>
-      </div>
-      <Field label="Extra guidance" htmlFor="ai-guidance" hint="Appended to the assistant's rules for new conversations (it can't override safety, privacy or no-fake-profiles rules). Up to 2,000 characters.">
-        <Textarea id="ai-guidance" value={form.guidance} maxLength={2000} onChange={(e) => setForm({ ...form, guidance: e.target.value })} />
-      </Field>
-      <p className="text-xs text-muted">The assistant only sees public profile fields the member may already browse, never contact details. Changing the model starts fresh conversations.</p>
-      <Button loading={busy} onClick={async () => { setBusy(true); try { await update(form); toast.success("Saved"); } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); } }}>Save</Button>
-    </Card>
   );
 }

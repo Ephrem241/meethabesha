@@ -63,7 +63,8 @@ export async function getAiConfig(ctx: QueryCtx): Promise<AiConfig> {
   return cfg;
 }
 
-export async function writeConfigRow(ctx: MutationCtx, key: "telegram.bot" | "ai.config", value: unknown, userId: Id<"users">) {
+/** `userId` is omitted for command-line changes (internal functions in convex/telegram/admin.ts). */
+export async function writeConfigRow(ctx: MutationCtx, key: "telegram.bot" | "ai.config", value: unknown, userId?: Id<"users">) {
   const row = await readRow(ctx, key);
   const now = Date.now();
   if (row) await ctx.db.patch(row._id, { value, updatedAt: now, updatedBy: userId });

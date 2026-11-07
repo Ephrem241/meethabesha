@@ -37,7 +37,7 @@ export default function ModerationPage() {
         actions={<Button asChild variant="secondary" size="sm"><Link href="/admin/telegram?tab=safety">AI matchmaker flags</Link></Button>}
       />
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-full bg-plum p-1 ring-1 ring-line" role="tablist">
+        <div className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-full bg-plum p-1 ring-1 ring-line" role="tablist">
           {([["reports", "Reports", data?.reports.length], ["requests", "Removal requests", data?.removalRequests.length]] as const).map(([k, label, n]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-full px-4 py-2 text-sm", tab === k ? "bg-rose" : "text-muted")}>{label}{n !== undefined && ` (${n})`}</button>
           ))}
@@ -59,7 +59,7 @@ export default function ModerationPage() {
                       {r.profileStatus && <StatusBadge status={r.profileStatus} />}
                       <SourceBadge source={r.source} />
                     </div>
-                    <p className="mt-1 text-xs text-muted">by {r.reporterEmail} · {formatDateTime(r.createdAt)}</p>
+                    <p className="mt-1 break-all text-xs text-muted">by {r.reporterEmail} · {formatDateTime(r.createdAt)}</p>
                   </div>
                   <Button size="sm" variant="secondary" onClick={() => setTarget({ kind: "report", id: r._id, status: r.status === "open" ? "reviewing" : r.status, note: r.resolutionNote, hide: false })}>Review</Button>
                 </div>
@@ -79,7 +79,7 @@ export default function ModerationPage() {
                     <Badge tone={r.requestType === "consent_revocation" ? "error" : "gold"}>{humanize(r.requestType)}</Badge>
                     {r.profileId ? <Link href={`/admin/profiles/${r.profileId}`} className="font-medium hover:text-gold">Open matched profile</Link> : <span className="text-sm text-muted">Ref: {r.profileReference}</span>}
                   </div>
-                  <p className="mt-1 text-xs text-muted">{r.requesterName} · {r.requesterContact} · {formatDateTime(r.createdAt)}</p>
+                  <p className="mt-1 break-all text-xs text-muted">{r.requesterName} · {r.requesterContact} · {formatDateTime(r.createdAt)}</p>
                 </div>
                 <Button size="sm" variant="secondary" onClick={() => setTarget({ kind: "request", id: r._id, status: r.status === "open" ? "reviewing" : r.status, note: r.resolutionNote })}>Review</Button>
               </div>

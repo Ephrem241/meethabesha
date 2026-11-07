@@ -1,16 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Single-series bar chart (one hue, no legend — the card title names the series).
- * Hover/focus shows a tooltip; a data table is provided for accessibility.
+ * Hover/focus (or a tap on touch screens) shows a tooltip; a data table is provided for accessibility.
  */
 export function BarChart({ data, format, label }: { data: { date: string; value: number }[]; format: (v: number) => string; label: string }) {
   const [hover, setHover] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  // Observe the wrapper: for an <svg>, ResizeObserver reports its internal (viewBox) size, not its on-screen width.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(600);
+  // The SVG scales with its box, so scale label text back up to ~11px on narrow screens.
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    setWidth(el.getBoundingClientRect().width || 600); // right away, not only on the first observer callback
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => e && setWidth(e.contentRect.width || 600));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const W = 600;
   const H = 180;
-  const padB = 22;
+  const fontSize = Math.min(24, (11 * W) / Math.max(width, 1));
+  const padB = Math.max(22, fontSize + 10);
   const padT = 8;
   const max = Math.max(1, ...data.map((d) => d.value));
   const n = data.length || 1;
@@ -20,11 +35,28 @@ export function BarChart({ data, format, label }: { data: { date: string; value:
   const y = (v: number) => H - padB - ((H - padB - padT) * v) / max;
   const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const total = data.reduce((s, d) => s + d.value, 0);
+  // Touch: tap a bar to show its value (bars are only ~10px wide on a phone).
+  const pick = (clientX: number) => {
+    const el = svgRef.current;
+    if (!el || !data.length) return;
+    const box = el.getBoundingClientRect();
+    const i = Math.floor(((clientX - box.left) / box.width) * n);
+    setHover(Math.max(0, Math.min(n - 1, i)));
+  };
 
   return (
     <div>
-      <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} className="h-44 w-full" role="img" aria-label={`${label}: ${format(total)} over the last ${data.length} days`} onMouseLeave={() => setHover(null)}>
+      <div ref={boxRef} className="relative">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${W} ${H}`}
+          className="h-44 w-full touch-pan-y"
+          role="img"
+          aria-label={`${label}: ${format(total)} over the last ${data.length} days`}
+          onMouseLeave={() => setHover(null)}
+          onPointerDown={(e) => e.pointerType !== "mouse" && pick(e.clientX)}
+          onPointerMove={(e) => e.pointerType !== "mouse" && e.buttons > 0 && pick(e.clientX)}
+        >
           {[0.5, 1].map((f) => (
             <line key={f} x1={0} x2={W} y1={y(max * f)} y2={y(max * f)} stroke="rgb(255 248 247 / 0.07)" strokeDasharray="3 4" />
           ))}
@@ -52,7 +84,7 @@ export function BarChart({ data, format, label }: { data: { date: string; value:
             );
           })}
           {[0, Math.floor(n / 2), n - 1].map((i) => data[i] && (
-            <text key={i} x={i * slot + slot / 2} y={H - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="11" fill="#a9a0ae">{short(data[i].date)}</text>
+            <text key={i} x={i * slot + slot / 2} y={H - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize={fontSize} fill="#a9a0ae">{short(data[i].date)}</text>
           ))}
         </svg>
         {hover !== null && data[hover] && (

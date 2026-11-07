@@ -63,7 +63,7 @@ export default function AdminInquiriesPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search member or profile (name, email, HH-ref)" className="pl-9" aria-label="Search inquiries" />
         </div>
-        <div className="flex gap-5 sm:ml-2">
+        <div className="flex flex-wrap gap-x-5 gap-y-3 sm:ml-2">
           <Switch id="unread-only" checked={unreadOnly} onCheckedChange={setUnreadOnly} label="Unread only" />
           <Switch id="assigned-me" checked={mine} onCheckedChange={setMine} label="Assigned to me" />
         </div>

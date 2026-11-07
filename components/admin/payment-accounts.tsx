@@ -118,7 +118,7 @@ export function PaymentAccountsCard() {
               <Field label="Instructions (optional)" htmlFor="pa-instr" hint="Shown under the account, e.g. “Use Telebirr ‘Send money’, not merchant pay.”">
                 <Textarea id="pa-instr" maxLength={300} className="min-h-20" value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} />
               </Field>
-              <div className="grid grid-cols-2 items-end gap-4">
+              <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
                 <Field label="Display order" htmlFor="pa-order">
                   <Input id="pa-order" type="number" step={1} value={form.displayOrder} onChange={(e) => setForm({ ...form, displayOrder: e.target.value })} />
                 </Field>

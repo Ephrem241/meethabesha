@@ -192,7 +192,7 @@ export default function AdminProfileDetail() {
           Originals are never shown to customers. A photo stays hidden until the server has blurred it; if no face is found it&apos;s held for review. Use the eye icon to compare, and “Place” to choose the blur spot yourself.
         </p>
         {photos.length === 0 ? <p className="mt-3 text-sm text-muted">No photos yet. A monogram is shown publicly instead.</p> : (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-3 min-[440px]:grid-cols-2 sm:grid-cols-4">
             {photos.map((ph, i) => {
               const showingOriginal = !!ph.url && (showOriginal === ph.storageId || !ph.blurredUrl);
               return (
@@ -200,14 +200,14 @@ export default function AdminProfileDetail() {
                 <ProfilePhoto src={showingOriginal ? ph.url : ph.blurredUrl} unoptimized name={p.displayName} sizes="200px" className="aspect-[3/4] w-full" />
                 {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-gold px-2 py-0.5 text-[10px] font-semibold text-midnight">Main</span>}
                 {ph.blurredUrl && ph.url && (
-                  <button onClick={() => setShowOriginal(showOriginal === ph.storageId ? null : ph.storageId)} className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-black/60" aria-label={showOriginal === ph.storageId ? "Show customer view" : "Show original"} title={showOriginal === ph.storageId ? "Show customer view" : "Show original"}>
+                  <button onClick={() => setShowOriginal(showOriginal === ph.storageId ? null : ph.storageId)} className="absolute right-1.5 top-1.5 grid size-10 place-items-center rounded-full bg-black/60 sm:size-7" aria-label={showOriginal === ph.storageId ? "Show customer view" : "Show original"} title={showOriginal === ph.storageId ? "Show customer view" : "Show original"}>
                     {showOriginal === ph.storageId ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                   </button>
                 )}
-                {showingOriginal && <span className="absolute right-1.5 top-10 rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-ivory/90">Original · staff only</span>}
+                {showingOriginal && <span className="absolute right-1.5 top-[3.25rem] rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-ivory/90 sm:top-10">Original · staff only</span>}
                 <PhotoStatus state={ph.state} heads={ph.heads} mode={ph.blurMode} outdated={ph.outdated} error={ph.error} />
                 {can.canEdit && (
-                  <div className="absolute inset-x-0 bottom-10 flex flex-wrap justify-between gap-x-2 gap-y-0.5 bg-black/70 px-2 py-1 text-[11px]">
+                  <div className="absolute inset-x-0 bottom-12 flex flex-wrap justify-between gap-x-2 gap-y-0.5 bg-black/70 px-2 py-1 text-xs sm:bottom-10 sm:text-[11px] [&>button]:min-h-9 sm:[&>button]:min-h-0">
                     <button onClick={() => reprocess(ph.storageId, "auto")} disabled={!!busy || ph.state === "processing"} className="inline-flex items-center gap-1 hover:underline disabled:opacity-50" title="Detect faces again on the server"><ScanFace className="size-3" /> Re-detect</button>
                     <button onClick={() => ph.url && setPicking({ storageId: ph.storageId, url: ph.url })} disabled={!!busy || !ph.url || ph.state === "processing"} className="inline-flex items-center gap-1 hover:underline disabled:opacity-50" title="Tap each head to choose exactly where to blur"><Crosshair className="size-3" /> Place</button>
                     <button onClick={() => reprocess(ph.storageId, "whole")} disabled={!!busy || ph.state === "processing"} className="hover:underline disabled:opacity-50" title="Blur the entire photo">{busy === `blur:${ph.storageId}` ? "Sending…" : "Blur all"}</button>
@@ -215,10 +215,10 @@ export default function AdminProfileDetail() {
                 )}
                 {can.canEdit && (
                   <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/65 p-1">
-                    <button onClick={() => movePhoto(i, -1)} disabled={i === 0 || !!busy} className="grid size-8 place-items-center rounded-lg disabled:opacity-30" aria-label="Move earlier"><ArrowLeft className="size-4" /></button>
-                    {i !== 0 && <button onClick={() => run("reorder", () => reorderPhotos({ id, storageIds: [ph.storageId, ...order.filter((s) => s !== ph.storageId)] }), "Main photo updated")} disabled={!!busy} className="grid size-8 place-items-center rounded-lg" aria-label="Make main photo"><Star className="size-4" /></button>}
-                    <button onClick={() => setRemoveTarget(ph.storageId)} disabled={!!busy} className="grid size-8 place-items-center rounded-lg text-error" aria-label="Delete photo"><Trash2 className="size-4" /></button>
-                    <button onClick={() => movePhoto(i, 1)} disabled={i === photos.length - 1 || !!busy} className="grid size-8 place-items-center rounded-lg disabled:opacity-30" aria-label="Move later"><ArrowRight className="size-4" /></button>
+                    <button onClick={() => movePhoto(i, -1)} disabled={i === 0 || !!busy} className="grid size-10 place-items-center rounded-lg sm:size-8 disabled:opacity-30" aria-label="Move earlier"><ArrowLeft className="size-4" /></button>
+                    {i !== 0 && <button onClick={() => run("reorder", () => reorderPhotos({ id, storageIds: [ph.storageId, ...order.filter((s) => s !== ph.storageId)] }), "Main photo updated")} disabled={!!busy} className="grid size-10 place-items-center rounded-lg sm:size-8" aria-label="Make main photo"><Star className="size-4" /></button>}
+                    <button onClick={() => setRemoveTarget(ph.storageId)} disabled={!!busy} className="grid size-10 place-items-center rounded-lg sm:size-8 text-error" aria-label="Delete photo"><Trash2 className="size-4" /></button>
+                    <button onClick={() => movePhoto(i, 1)} disabled={i === photos.length - 1 || !!busy} className="grid size-10 place-items-center rounded-lg sm:size-8 disabled:opacity-30" aria-label="Move later"><ArrowRight className="size-4" /></button>
                   </div>
                 )}
               </div>
@@ -358,7 +358,7 @@ function PhotoStatus({
   }
   const label = mode === "whole" ? "whole photo blurred" : `${heads ?? 0} head${heads === 1 ? "" : "s"} blurred${mode === "manual" ? " (placed)" : ""}`;
   return (
-    <span className="absolute left-1.5 top-8 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-success">
+    <span className="absolute left-1.5 top-[3.25rem] inline-flex max-w-[calc(100%-0.75rem)] items-center gap-1 truncate rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-success sm:top-8">
       {outdated ? <RefreshCcw className="size-3" /> : <CheckCircle2 className="size-3" />} Live · {label}
       {outdated && <span className="text-gold"> · update queued</span>}
     </span>

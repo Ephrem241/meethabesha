@@ -86,7 +86,7 @@ export default function NewProfilePage() {
           <ScanFace className="mt-px size-4 shrink-0 text-gold" />
           After you save, our server finds and blurs every face (hair to chin; the body stays visible). Customers only ever see the blurred version, and each photo stays hidden until it&apos;s done. You can check each result, and place the blur by hand, on the profile page.
         </p>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-1 gap-3 min-[440px]:grid-cols-2 sm:grid-cols-4">
           {photos.map((p, i) => (
             <div key={p.previewUrl} className="relative overflow-hidden rounded-xl ring-1 ring-line">
               {/* Local preview of the admin's own file; it never leaves this browser except as the private original. */}
@@ -95,10 +95,10 @@ export default function NewProfilePage() {
               {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-gold px-2 py-0.5 text-[10px] font-semibold text-midnight">Main</span>}
               <span className="absolute right-1.5 top-1.5 rounded-full bg-black/65 px-2 py-0.5 text-[10px] text-ivory/90">Original · private</span>
               <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/60 p-1">
-                <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="grid size-8 place-items-center rounded-lg disabled:opacity-30" aria-label="Move earlier"><ArrowUp className="size-4 -rotate-90" /></button>
-                {i !== 0 && <button type="button" onClick={() => setPhotos((ps) => [ps[i], ...ps.filter((_, j) => j !== i)])} className="grid size-8 place-items-center rounded-lg" aria-label="Make main photo"><Star className="size-4" /></button>}
-                <button type="button" onClick={() => { URL.revokeObjectURL(p.previewUrl); setPhotos((ps) => ps.filter((_, j) => j !== i)); }} className="grid size-8 place-items-center rounded-lg text-error" aria-label="Remove photo"><Trash2 className="size-4" /></button>
-                <button type="button" onClick={() => move(i, 1)} disabled={i === photos.length - 1} className="grid size-8 place-items-center rounded-lg disabled:opacity-30" aria-label="Move later"><ArrowDown className="size-4 -rotate-90" /></button>
+                <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="grid size-10 place-items-center rounded-lg sm:size-8 disabled:opacity-30" aria-label="Move earlier"><ArrowUp className="size-4 -rotate-90" /></button>
+                {i !== 0 && <button type="button" onClick={() => setPhotos((ps) => [ps[i], ...ps.filter((_, j) => j !== i)])} className="grid size-10 place-items-center rounded-lg sm:size-8" aria-label="Make main photo"><Star className="size-4" /></button>}
+                <button type="button" onClick={() => { URL.revokeObjectURL(p.previewUrl); setPhotos((ps) => ps.filter((_, j) => j !== i)); }} className="grid size-10 place-items-center rounded-lg sm:size-8 text-error" aria-label="Remove photo"><Trash2 className="size-4" /></button>
+                <button type="button" onClick={() => move(i, 1)} disabled={i === photos.length - 1} className="grid size-10 place-items-center rounded-lg sm:size-8 disabled:opacity-30" aria-label="Move later"><ArrowDown className="size-4 -rotate-90" /></button>
               </div>
             </div>
           ))}

@@ -88,7 +88,7 @@ export function Stat({ label, value, hint, icon }: { label: string; value: React
         <span className="text-[11px] font-semibold uppercase tracking-[0.16em]">{label}</span>
         {icon && <span className="grid size-8 place-items-center rounded-xl bg-gold/10 text-gold ring-1 ring-gold/20 [&_svg]:size-4">{icon}</span>}
       </div>
-      <div className="mt-3 font-display text-3xl sm:text-4xl">{value}</div>
+      <div className="mt-3 break-words font-display text-3xl sm:text-4xl">{value}</div>
       {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
     </div>
   );

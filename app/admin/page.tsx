@@ -44,7 +44,12 @@ export default function AdminDashboard() {
         <Stat label="Published profiles" value={fmt(m.publishedProfiles)} hint={`${m.totalProfiles} total`} icon={<UserRound />} />
         <Stat label="Verified (published)" value={fmt(m.verifiedProfiles)} icon={<BadgeCheck />} />
         {m.successfulPayments !== null && <Stat label="Successful payments" value={fmt(m.successfulPayments)} icon={<CreditCard />} />}
-        {revenue && <Stat label="Total revenue" value={revenue.length ? revenue.map(([c, v]) => formatMoney(v, c)).join(" · ") : "ETB 0"} icon={<Wallet />} />}
+        {revenue && (
+          // Full width on phones: amounts like "ETB 1,234,567.00" don't fit a half-width card.
+          <div className="col-span-2 lg:col-span-1">
+            <Stat label="Total revenue" value={revenue.length ? revenue.map(([c, v]) => formatMoney(v, c)).join(" · ") : "ETB 0"} icon={<Wallet />} />
+          </div>
+        )}
         {m.totalUnlocks !== null && <Stat label="Contact unlocks" value={fmt(m.totalUnlocks)} icon={<Unlock />} />}
         <Link href="/admin/reports"><Stat label="Pending reports" value={fmt(m.pendingReports)} hint="Reports + removal requests" icon={<Flag />} /></Link>
       </div>
@@ -130,7 +135,7 @@ function Feed({ title, href, children }: { title: string; href: string; children
 function Row({ left, right }: { left: React.ReactNode; right: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-      <div className="min-w-0">{left}</div>
+      <div className="min-w-0 [&>*]:truncate">{left}</div>
       <div className="flex shrink-0 items-center gap-2">{right}</div>
     </div>
   );

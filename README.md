@@ -95,8 +95,9 @@ for the architecture, security model, Telegram setup and the deployment checklis
   unlock, AI matchmaker, membership (Stars or website bank transfer), unlocked contacts, settings, safety and reporting.
 - **AI matchmaker:** Claude with server-side tools that can only return public fields of profiles the member may
   already browse. It never sees contact details, and it can't present a profile its tools didn't return.
-- **Admin:** `/admin/telegram` has analytics, linked accounts, the AI safety queue, bot settings and webhook setup,
-  and AI configuration.
+- **Admin:** `/admin/telegram` has analytics, linked accounts and the AI safety queue. Bot settings, webhook setup
+  and AI configuration have no dashboard screen; change them from the command line (see
+  [`docs/telegram.md`](docs/telegram.md#changing-bot-and-ai-settings)).
 
 ## Profile inquiries (Super VVIP concierge)
 
@@ -219,8 +220,8 @@ See [`.env.example`](.env.example).
      place the blur.
 6. **Telegram bot, Mini App and AI matchmaker:** follow the deployment checklist in
    [`docs/telegram.md`](docs/telegram.md#deployment-checklist). In short: set the four Convex variables above, create
-   the bot and its Mini App in @BotFather (URL `https://<your-site>/tg`), press "Register webhook & commands" in
-   `/admin/telegram`, and set Stars prices in `/admin/plans`.
+   the bot and its Mini App in @BotFather (URL `https://<your-site>/tg`), run
+   `npx convex run --prod telegram/admin:cliRegisterWebhook`, and set Stars prices in `/admin/plans`.
 7. **Web push (optional):** generate keys with `npx web-push generate-vapid-keys`, then
    `npx convex env set --prod VAPID_PUBLIC_KEY <public>` and `npx convex env set --prod VAPID_PRIVATE_KEY <private>`
    (optionally `VAPID_SUBJECT mailto:you@example.com`). Test the install prompt and a push on a real Android phone.

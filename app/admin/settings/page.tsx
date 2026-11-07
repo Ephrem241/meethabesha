@@ -32,8 +32,8 @@ export default function AdminSettingsPage() {
   const i = data.integrations;
   const Check = ({ ok, label, detail }: { ok: boolean; label: string; detail?: string }) => (
     <li className="flex items-start gap-3 py-2.5 text-sm">
-      {ok ? <CheckCircle2 className="mt-0.5 size-4 text-success" /> : <XCircle className="mt-0.5 size-4 text-error" />}
-      <span><span className="font-medium">{label}</span>{detail && <span className="block text-xs text-muted">{detail}</span>}</span>
+      {ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-error" />}
+      <span className="min-w-0"><span className="font-medium">{label}</span>{detail && <span className="block break-all text-xs text-muted">{detail}</span>}</span>
     </li>
   );
 

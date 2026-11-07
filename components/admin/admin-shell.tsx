@@ -25,7 +25,7 @@ const NAV: { href: string; label: string; icon: typeof Users; perm: Perm }[] = [
   { href: "/admin/credits", label: "Credits", icon: BarChart3, perm: "subscriptions.read" },
   { href: "/admin/unlocks", label: "Unlocks", icon: Unlock, perm: "unlocks.read" },
   // Moderators see the AI safety queue there; analytics and settings need more (checked on the server).
-  { href: "/admin/telegram", label: "Telegram & AI", icon: Send, perm: "reports.manage" },
+  { href: "/admin/telegram", label: "Telegram", icon: Send, perm: "reports.manage" },
   { href: "/admin/plans", label: "Plans", icon: Gem, perm: "dashboard.read" },
   { href: "/admin/audit-logs", label: "Audit logs", icon: ScrollText, perm: "audit.read" },
   { href: "/admin/settings", label: "Settings", icon: Settings, perm: "settings.manage" },
@@ -48,7 +48,7 @@ function NavList({ perms, onNavigate }: { perms: string[]; onNavigate?: () => vo
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition",
+                "relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm transition lg:min-h-0 lg:py-2.5",
                 active ? "bg-ivory/[0.07] text-ivory ring-1 ring-gold/25" : "text-ivory/65 hover:bg-ivory/[0.04] hover:text-ivory",
               )}
             >
@@ -116,23 +116,24 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <nav className="flex-1 overflow-y-auto" aria-label="Admin"><NavList perms={viewer.permissions} /></nav>
         {footer}
       </aside>
-      <div className="glass sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line px-4 lg:hidden">
+      {/* Phones: clears the status bar / notch in the installed app (viewport-fit=cover). */}
+      <div className="glass sticky top-0 z-30 flex min-h-14 items-center justify-between border-b border-line pl-[max(1rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] lg:hidden">
         {header}
         <D.Root open={open} onOpenChange={setOpen}>
-          <D.Trigger className="grid size-10 place-items-center rounded-full hover:bg-ivory/8" aria-label="Open menu"><Menu className="size-5" /></D.Trigger>
+          <D.Trigger className="grid size-11 place-items-center rounded-full hover:bg-ivory/8" aria-label="Open menu"><Menu className="size-5" /></D.Trigger>
           <D.Portal>
             <D.Overlay className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm data-[state=open]:animate-fade-in" />
-            <D.Content className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-6 border-r border-line bg-midnight-2 p-4 shadow-2xl data-[state=open]:animate-fade-in">
+            <D.Content className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-5 border-r border-line bg-midnight-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl data-[state=open]:animate-drawer-in">
               <D.Title className="sr-only">Admin navigation</D.Title>
               <D.Description className="sr-only">Navigate admin sections</D.Description>
-              <div className="flex items-center justify-between">{header}<D.Close className="grid size-9 place-items-center rounded-full hover:bg-ivory/8" aria-label="Close menu"><X className="size-4" /></D.Close></div>
+              <div className="flex items-center justify-between">{header}<D.Close className="grid size-11 place-items-center rounded-full hover:bg-ivory/8" aria-label="Close menu"><X className="size-5" /></D.Close></div>
               <nav className="flex-1 overflow-y-auto" aria-label="Admin"><NavList perms={viewer.permissions} onNavigate={() => setOpen(false)} /></nav>
               {footer}
             </D.Content>
           </D.Portal>
         </D.Root>
       </div>
-      <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</main>
+      <main className="min-w-0 overflow-x-clip px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-6 sm:py-6 lg:px-10 lg:py-10">{children}</main>
     </div>
   );
 }

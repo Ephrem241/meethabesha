@@ -52,7 +52,7 @@ export default function AdminCreditsPage() {
                 <Td className="text-muted">{formatDateTime(a.createdAt)}</Td>
                 <Td>{a.customerEmail}</Td>
                 <Td className={a.delta > 0 ? "text-success" : "text-error"}>{a.delta > 0 ? `+${a.delta}` : a.delta}</Td>
-                <Td className="max-w-xs truncate">{a.reason}</Td>
+                <Td truncate="md">{a.reason}</Td>
                 <Td className="text-muted">{a.adminName}</Td>
               </tr>
             ))}

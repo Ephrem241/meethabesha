@@ -32,7 +32,7 @@ export default function AuditLogsPage() {
               <Td>{r.actor}</Td>
               <Td className="font-mono text-xs">{r.action}</Td>
               <Td className="text-xs text-muted">{r.targetType}{r.targetId ? ` · ${r.targetId.slice(-8)}` : ""}</Td>
-              <Td className="max-w-md truncate text-xs text-muted" >{r.metadata ? JSON.stringify(r.metadata) : ""}</Td>
+              <Td truncate="lg" className="text-xs text-muted">{r.metadata ? JSON.stringify(r.metadata) : ""}</Td>
             </tr>
           ))}
         </Table>

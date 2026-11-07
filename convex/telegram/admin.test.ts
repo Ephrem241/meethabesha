@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { api } from "../_generated/api";
+import { api, internal } from "../_generated/api";
 import { createUser, enableTelegram, errorCode, linkTelegram, markAdult, setup, stubFetch, telegramCalls, type T } from "../testHelpers.test-utils";
 
 const realFetch = globalThis.fetch;
@@ -83,5 +83,40 @@ describe("Telegram and AI admin permissions", () => {
     expect(telegramCalls(calls, "setWebhook")[0].body).toMatchObject({ url: "https://test-deployment.convex.site/telegram/webhook", secret_token: process.env.TELEGRAM_WEBHOOK_SECRET });
     expect(telegramCalls(calls, "setMyCommands").map((c) => c.body?.language_code ?? "default")).toEqual(["default", "am"]);
     expect(telegramCalls(calls, "setChatMenuButton")[0].body).toMatchObject({ menu_button: { type: "web_app", web_app: { url: "https://meethabesha.test/tg" } } });
+  });
+});
+
+describe("command-line bot and AI settings (no dashboard screens)", () => {
+  test("cliSetBotSettings changes only the given fields and is audit-logged", async () => {
+    const t = setup();
+    const result = await t.mutation(internal.telegram.admin.cliSetBotSettings, { maintenance: true, welcomeEn: "  Hello  " });
+    expect(result).toMatchObject({ maintenance: true, welcomeEn: "Hello", sendPhotos: true, miniAppEnabled: true });
+    const again = await t.mutation(internal.telegram.admin.cliSetBotSettings, { sendPhotos: false });
+    expect(again).toMatchObject({ maintenance: true, sendPhotos: false, welcomeEn: "Hello" });
+    const logs = await t.run((ctx) => ctx.db.query("auditLogs").collect());
+    expect(logs.filter((l) => l.action === "telegram.settings_updated").every((l) => !l.adminId && (l.metadata as { via: string }).via === "cli")).toBe(true);
+  });
+
+  test("cliSetAiConfig validates like the dashboard did", async () => {
+    const t = setup();
+    expect((await t.mutation(internal.telegram.admin.cliSetAiConfig, { enabled: false, dailyLimit: 10 })).enabled).toBe(false);
+    expect(await errorCode(t.mutation(internal.telegram.admin.cliSetAiConfig, { model: "gpt-4" }))).toMatch(/listed models/);
+    expect(await errorCode(t.mutation(internal.telegram.admin.cliSetAiConfig, { dailyLimit: 0 }))).toMatch(/1–500/);
+    expect(await errorCode(t.mutation(internal.telegram.admin.cliSetAiConfig, { guidance: "x".repeat(2001) }))).toMatch(/2,000/);
+    expect((await t.mutation(internal.telegram.admin.cliSetAiConfig, {})).dailyLimit).toBe(10);
+  });
+
+  test("cliRegisterWebhook registers the webhook without a signed-in admin", async () => {
+    const t = setup();
+    const r = await t.action(internal.telegram.admin.cliRegisterWebhook, {});
+    expect(r.ok).toBe(true);
+    expect(telegramCalls(calls, "setWebhook")).toHaveLength(1);
+  });
+
+  test("the public settings functions still require super admin", async () => {
+    const t = setup();
+    const { admin } = await staff(t);
+    expect(await errorCode(admin.mutation(api.telegram.admin.updateBotSettings, botSettings))).toBe("FORBIDDEN");
+    expect(await errorCode(admin.mutation(api.telegram.admin.updateAiConfig, aiSettings))).toBe("FORBIDDEN");
   });
 });

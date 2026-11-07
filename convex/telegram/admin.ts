@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { action, internalMutation, internalQuery, mutation, query } from "../_generated/server";
+import { action, internalAction, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx } from "../_generated/server";
 import { logAudit } from "../lib/audit";
 import { AI_EFFORTS, AI_MODELS, aiKeyConfigured, getAiConfig, getBotSettings, writeConfigRow } from "../lib/botConfig";
 import { requirePermission } from "../lib/permissions";
@@ -130,13 +130,39 @@ export const botSettings = query({
   },
 });
 
+type BotInput = { maintenance: boolean; sendPhotos: boolean; miniAppEnabled: boolean; welcomeEn: string; welcomeAm: string };
+
+async function saveBotSettings(ctx: MutationCtx, args: BotInput, adminId?: Id<"users">) {
+  const value = { ...args, welcomeEn: args.welcomeEn.trim().slice(0, 500), welcomeAm: args.welcomeAm.trim().slice(0, 500) };
+  await writeConfigRow(ctx, "telegram.bot", value, adminId);
+  await logAudit(ctx, {
+    adminId,
+    action: "telegram.settings_updated",
+    targetType: "settings",
+    metadata: { maintenance: value.maintenance, sendPhotos: value.sendPhotos, miniAppEnabled: value.miniAppEnabled, via: adminId ? "dashboard" : "cli" },
+  });
+}
+
 export const updateBotSettings = mutation({
   args: { maintenance: v.boolean(), sendPhotos: v.boolean(), miniAppEnabled: v.boolean(), welcomeEn: v.string(), welcomeAm: v.string() },
   handler: async (ctx, args) => {
     const admin = await requirePermission(ctx, "bot.manage");
-    const value = { ...args, welcomeEn: args.welcomeEn.trim().slice(0, 500), welcomeAm: args.welcomeAm.trim().slice(0, 500) };
-    await writeConfigRow(ctx, "telegram.bot", value, admin._id);
-    await logAudit(ctx, { adminId: admin._id, action: "telegram.settings_updated", targetType: "settings", metadata: { maintenance: value.maintenance, sendPhotos: value.sendPhotos, miniAppEnabled: value.miniAppEnabled } });
+    await saveBotSettings(ctx, args, admin._id);
+  },
+});
+
+/**
+ * Command-line only (there is no dashboard screen for this): change the bot
+ * settings. Omitted fields keep their current value. Example:
+ *   npx convex run --prod telegram/admin:cliSetBotSettings '{"maintenance":true}'
+ */
+export const cliSetBotSettings = internalMutation({
+  args: { maintenance: v.optional(v.boolean()), sendPhotos: v.optional(v.boolean()), miniAppEnabled: v.optional(v.boolean()), welcomeEn: v.optional(v.string()), welcomeAm: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const current = await getBotSettings(ctx);
+    const next = { ...current, ...Object.fromEntries(Object.entries(args).filter(([, x]) => x !== undefined)) } as BotInput;
+    await saveBotSettings(ctx, next);
+    return await getBotSettings(ctx);
   },
 });
 
@@ -150,17 +176,48 @@ export const aiConfig = query({
   },
 });
 
+type AiInput = { enabled: boolean; model: string; effort: string; dailyLimit: number; guidance: string };
+
+function cleanAiConfig(args: AiInput): AiInput {
+  if (!(AI_MODELS as readonly string[]).includes(args.model)) throw new ConvexError("Choose one of the listed models.");
+  if (!(AI_EFFORTS as readonly string[]).includes(args.effort)) throw new ConvexError("Choose low, medium or high effort.");
+  if (!Number.isInteger(args.dailyLimit) || args.dailyLimit < 1 || args.dailyLimit > 500) throw new ConvexError("Daily limit must be 1–500 messages.");
+  const guidance = args.guidance.trim();
+  if (guidance.length > 2000) throw new ConvexError("Guidance must be at most 2,000 characters.");
+  return { ...args, guidance };
+}
+
+async function saveAiConfig(ctx: MutationCtx, args: AiInput, adminId?: Id<"users">) {
+  const value = cleanAiConfig(args);
+  await writeConfigRow(ctx, "ai.config", value, adminId);
+  await logAudit(ctx, {
+    adminId,
+    action: "ai.config_updated",
+    targetType: "settings",
+    metadata: { enabled: value.enabled, model: value.model, effort: value.effort, dailyLimit: value.dailyLimit, guidanceChars: value.guidance.length, via: adminId ? "dashboard" : "cli" },
+  });
+}
+
 export const updateAiConfig = mutation({
   args: { enabled: v.boolean(), model: v.string(), effort: v.string(), dailyLimit: v.number(), guidance: v.string() },
   handler: async (ctx, args) => {
     const admin = await requirePermission(ctx, "ai.manage");
-    if (!(AI_MODELS as readonly string[]).includes(args.model)) throw new ConvexError("Choose one of the listed models.");
-    if (!(AI_EFFORTS as readonly string[]).includes(args.effort)) throw new ConvexError("Choose low, medium or high effort.");
-    if (!Number.isInteger(args.dailyLimit) || args.dailyLimit < 1 || args.dailyLimit > 500) throw new ConvexError("Daily limit must be 1–500 messages.");
-    const guidance = args.guidance.trim();
-    if (guidance.length > 2000) throw new ConvexError("Guidance must be at most 2,000 characters.");
-    await writeConfigRow(ctx, "ai.config", { ...args, guidance }, admin._id);
-    await logAudit(ctx, { adminId: admin._id, action: "ai.config_updated", targetType: "settings", metadata: { enabled: args.enabled, model: args.model, effort: args.effort, dailyLimit: args.dailyLimit, guidanceChars: guidance.length } });
+    await saveAiConfig(ctx, args, admin._id);
+  },
+});
+
+/**
+ * Command-line only (there is no dashboard screen for this): change the AI
+ * matchmaker settings. Omitted fields keep their current value. Example:
+ *   npx convex run --prod telegram/admin:cliSetAiConfig '{"enabled":false}'
+ */
+export const cliSetAiConfig = internalMutation({
+  args: { enabled: v.optional(v.boolean()), model: v.optional(v.string()), effort: v.optional(v.string()), dailyLimit: v.optional(v.number()), guidance: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const current = await getAiConfig(ctx);
+    const next = { ...current, ...Object.fromEntries(Object.entries(args).filter(([, x]) => x !== undefined)) } as AiInput;
+    await saveAiConfig(ctx, next);
+    return await getAiConfig(ctx);
   },
 });
 
@@ -208,8 +265,13 @@ export const setupCheck = internalQuery({
   },
 });
 
+export const cliSetupCheck = internalQuery({
+  args: {},
+  handler: async (ctx) => ({ settings: await getBotSettings(ctx) }),
+});
+
 export const recordSetup = internalMutation({
-  args: { adminId: v.id("users"), ok: v.boolean(), detail: v.string() },
+  args: { adminId: v.optional(v.id("users")), ok: v.boolean(), detail: v.string() },
   handler: async (ctx, a) => {
     await logAudit(ctx, { adminId: a.adminId, action: "telegram.webhook_setup", targetType: "settings", metadata: { ok: a.ok, detail: a.detail.slice(0, 200) } });
   },
@@ -238,11 +300,10 @@ const COMMANDS = {
   ],
 } as const;
 
+type SetupResult = { ok: boolean; steps: { step: string; ok: boolean; detail?: string }[] };
+
 /** Registers the webhook (with the secret token), bot commands (en + am) and the Mini App menu button. */
-export const setup = action({
-  args: {},
-  handler: async (ctx): Promise<{ ok: boolean; steps: { step: string; ok: boolean; detail?: string }[] }> => {
-    const { adminId, settings } = await ctx.runQuery(internal.telegram.admin.setupCheck, {});
+async function registerWebhook(ctx: ActionCtx, settings: { miniAppEnabled: boolean }, adminId?: Id<"users">): Promise<SetupResult> {
     const steps: { step: string; ok: boolean; detail?: string }[] = [];
     const secret = process.env.TELEGRAM_WEBHOOK_SECRET ?? "";
     const siteUrl = (process.env.CONVEX_SITE_URL ?? "").replace(/\/$/, "");
@@ -276,8 +337,28 @@ export const setup = action({
       await run("setChatMenuButton", () => callTelegram("setChatMenuButton", { menu_button: { type: "commands" } }));
     }
     const ok = steps.every((s) => s.ok);
-    await ctx.runMutation(internal.telegram.admin.recordSetup, { adminId: adminId as Id<"users">, ok, detail: steps.map((s) => `${s.step}:${s.ok ? "ok" : "fail"}`).join(",") });
+    await ctx.runMutation(internal.telegram.admin.recordSetup, { adminId, ok, detail: steps.map((s) => `${s.step}:${s.ok ? "ok" : "fail"}`).join(",") });
     return { ok, steps };
+}
+
+export const setup = action({
+  args: {},
+  handler: async (ctx): Promise<SetupResult> => {
+    const { adminId, settings } = await ctx.runQuery(internal.telegram.admin.setupCheck, {});
+    return await registerWebhook(ctx, settings, adminId as Id<"users">);
+  },
+});
+
+/**
+ * Command-line only: re-register the webhook, commands and Mini App button
+ * (after deploying or changing the bot token). Example:
+ *   npx convex run --prod telegram/admin:cliRegisterWebhook
+ */
+export const cliRegisterWebhook = internalAction({
+  args: {},
+  handler: async (ctx): Promise<SetupResult> => {
+    const { settings } = await ctx.runQuery(internal.telegram.admin.cliSetupCheck, {});
+    return await registerWebhook(ctx, settings);
   },
 });
 

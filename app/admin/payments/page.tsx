@@ -16,7 +16,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useViewer } from "@/hooks/use-viewer";
 import { errorMessage } from "@/lib/errors";
-import { formatDateTime, formatMoney, humanize } from "@/lib/utils";
+import { cn, formatDateTime, formatMoney, humanize } from "@/lib/utils";
 
 type P = "pending" | "success" | "failed" | "cancelled" | "refund_pending" | "refunded";
 type Filter = P | "review" | "";
@@ -240,8 +240,8 @@ function ReviewDialog({ payment, canReview, onClose }: { payment: Row | null; ca
 function Item({ k, v, mono, strong }: { k: string; v: string; mono?: boolean; strong?: boolean }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="text-muted">{k}</dt>
-      <dd className={mono ? "font-mono" : strong ? "font-semibold" : ""}>{v}</dd>
+      <dt className="shrink-0 text-muted">{k}</dt>
+      <dd className={cn("min-w-0 break-all text-right", mono ? "font-mono" : strong ? "font-semibold" : "")}>{v}</dd>
     </div>
   );
 }

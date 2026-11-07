@@ -38,8 +38,8 @@ export default function CustomerDetailPage() {
       <Link href="/admin/customers" className="mb-4 inline-flex items-center gap-2 text-sm text-muted hover:text-ivory"><ArrowLeft className="size-4" /> Customers</Link>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="font-display text-3xl">{u.name || u.email || "Closed account"}</h1>
-          <p className="mt-1 text-sm text-muted">{u.email} {u.phone && `· ${u.phone}`} · joined {formatDate(u.createdAt)}</p>
+          <h1 className="break-all font-display text-2xl sm:text-3xl">{u.name || u.email || "Closed account"}</h1>
+          <p className="mt-1 break-all text-sm text-muted">{u.email} {u.phone && `· ${u.phone}`} · joined {formatDate(u.createdAt)}</p>
           <div className="mt-2 flex gap-2"><StatusBadge status={u.status} />{u.role !== "customer" && <StatusBadge status={u.role} />}</div>
           {suspended && u.suspendedReason && <p className="mt-2 text-sm text-error">Suspended: {u.suspendedReason}</p>}
         </div>
@@ -98,5 +98,11 @@ function List({ title, empty, children }: { title: string; empty: boolean; child
   );
 }
 function Item({ l, r }: { l: React.ReactNode; r: React.ReactNode }) {
-  return <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm"><div className="min-w-0">{l}</div><div className="flex shrink-0 items-center gap-2">{r}</div></div>;
+  // Phones: the right side wraps under the left instead of squeezing it.
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-3 text-sm">
+      <div className="min-w-0 break-words [&_.font-mono]:break-all">{l}</div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">{r}</div>
+    </div>
+  );
 }

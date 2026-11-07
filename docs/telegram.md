@@ -102,7 +102,8 @@ customers still pay by manual bank / Telebirr transfer.
 ## AI matchmaker
 
 `convex/ai/`. Claude via `@anthropic-ai/sdk`. The default is `claude-opus-5-5` at `low` effort, with the server-side
-refusal fallback on. The model, effort, daily limit and extra guidance are set in `/admin/telegram` → AI matchmaker.
+refusal fallback on. The model, effort, daily limit and extra guidance are changed from the command line (see
+[Changing bot and AI settings](#changing-bot-and-ai-settings)).
 
 1. **Kill switch and limits:** a kill switch, the 21+ check, 6 messages a minute, a daily limit set by admins, and
    1,000 characters per message.
@@ -159,8 +160,8 @@ New permissions:
 | --- | --- | --- |
 | `telegram.read` | admin, super_admin | Telegram analytics and linked accounts |
 | `telegram.manage` | admin, super_admin | Unlinking an account |
-| `bot.manage` | super_admin | Bot settings and webhook setup |
-| `ai.manage` | super_admin | AI configuration |
+| `bot.manage` | super_admin | Webhook status check (settings themselves are changed from the command line) |
+| `ai.manage` | super_admin | AI configuration API (no dashboard screen; command line instead) |
 
 The AI safety queue uses the existing `reports.manage`.
 
@@ -201,11 +202,30 @@ Everything else is internal.
    npx convex env set --prod ANTHROPIC_API_KEY "sk-ant-..."
    npx convex env set --prod SITE_URL "https://<your-site>"   # must be public https for Mini App buttons
    ```
-3. Sign in as a super admin, open `/admin/telegram` → **Bot settings**, and press **Register webhook & commands**.
+3. Register the webhook: `npx convex run --prod telegram/admin:cliRegisterWebhook`.
    This calls `setWebhook` with the secret token, `setMyCommands` (English and Amharic) and `setChatMenuButton`.
    **Overview** → **Check** shows the webhook status.
 4. Set a Stars price on each plan in `/admin/plans`. A plan without one isn't sold with Stars.
-5. Review **AI matchmaker** settings, then test end to end (see below).
+5. Review the AI matchmaker settings if needed (see below), then test end to end.
+
+## Changing bot and AI settings
+
+The dashboard no longer has Bot settings or AI matchmaker screens; the bot and matchmaker keep their saved settings.
+To change them, run these internal functions from the project folder (omitted fields keep their current value; each
+change is audit-logged as a command-line change):
+
+```bash
+# Bot: maintenance mode, profile photos in chat, Mini App buttons, extra welcome lines
+npx convex run --prod telegram/admin:cliSetBotSettings '{"maintenance":true}'
+npx convex run --prod telegram/admin:cliSetBotSettings '{"welcomeEn":"Welcome!","welcomeAm":"እንኳን ደህና መጡ!"}'
+
+# AI matchmaker: on/off, model, effort, daily limit per member, extra guidance
+npx convex run --prod telegram/admin:cliSetAiConfig '{"enabled":false}'
+npx convex run --prod telegram/admin:cliSetAiConfig '{"model":"claude-sonnet-5-5","dailyLimit":40}'
+
+# Re-register the webhook, commands and Mini App button (after a deploy or a new bot token)
+npx convex run --prod telegram/admin:cliRegisterWebhook
+```
 
 ## Environment variables
 
@@ -242,7 +262,7 @@ There are no new `NEXT_PUBLIC_*` variables: the website reads the bot username f
 
 **Telegram**
 - [ ] In @BotFather, the Mini App URL is `https://<site>/tg`.
-- [ ] `/admin/telegram` → Register webhook & commands, and every step shows OK.
+- [ ] `npx convex run --prod telegram/admin:cliRegisterWebhook` returns `ok: true` for every step.
 - [ ] Overview → Check webhook shows the registered URL with no recent error.
 
 **Smoke test (production or staging)**
