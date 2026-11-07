@@ -7,7 +7,8 @@ export function cn(...inputs: ClassValue[]) {
 
 export function formatMoney(amount: number, currency: string) {
   const n = new Intl.NumberFormat("en-US", { minimumFractionDigits: amount % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(amount);
-  return `${currency} ${n}`;
+  // Telegram Stars (XTR) are shown as a star count.
+  return currency === "XTR" ? `${n} ⭐` : `${currency} ${n}`;
 }
 
 export function formatDate(ts: number | null | undefined, opts: Intl.DateTimeFormatOptions = { dateStyle: "medium" }) {

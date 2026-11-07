@@ -197,3 +197,110 @@ html[data-shield="on"] [data-protected] {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Telegram Mini App (/tg): warm cream and burgundy, with a deep-wine dark
+ * variant that follows Telegram's colour scheme. Tokens live on <html> (set
+ * by the Mini App shell) so portaled sheets and dialogs pick them up too.
+ * ------------------------------------------------------------------------- */
+@theme inline {
+  --color-tg-bg: var(--tg-bg);
+  --color-tg-bg-2: var(--tg-bg-2);
+  --color-tg-surface: var(--tg-surface);
+  --color-tg-surface-2: var(--tg-surface-2);
+  --color-tg-ink: var(--tg-ink);
+  --color-tg-ink-2: var(--tg-ink-2);
+  --color-tg-muted: var(--tg-muted);
+  --color-tg-line: var(--tg-line);
+  --color-tg-wine: var(--tg-wine);
+  --color-tg-burgundy: var(--tg-burgundy);
+  --color-tg-burgundy-2: var(--tg-burgundy-2);
+  --color-tg-gold: var(--tg-gold);
+  --color-tg-gold-soft: var(--tg-gold-soft);
+  --color-tg-on-accent: var(--tg-on-accent);
+  --color-tg-success: var(--tg-success);
+  --color-tg-error: var(--tg-error);
+  --shadow-tg: var(--tg-shadow);
+  --shadow-tg-lift: var(--tg-shadow-lift);
+}
+
+html[data-app="tg"],
+:root:has(.tg-app) {
+  --tg-bg: #fbf6ee;
+  --tg-bg-2: #f4eadc;
+  --tg-surface: #fffdf9;
+  --tg-surface-2: #f7efe4;
+  --tg-ink: #2b1117;
+  --tg-ink-2: #5b3b42;
+  --tg-muted: #85696e;
+  --tg-line: rgb(91 26 42 / 0.12);
+  --tg-wine: #5b1a2a;
+  --tg-burgundy: #7a1f3d;
+  --tg-burgundy-2: #93294c;
+  --tg-gold: #a97b2f;
+  --tg-gold-soft: #e9cf98;
+  --tg-on-accent: #fff8f1;
+  --tg-success: #1e7f5c;
+  --tg-error: #b3261e;
+  --tg-shadow: 0 1px 2px rgb(91 26 42 / 0.06), 0 14px 34px -18px rgb(91 26 42 / 0.3);
+  --tg-shadow-lift: 0 2px 6px rgb(91 26 42 / 0.08), 0 30px 60px -28px rgb(91 26 42 / 0.45);
+  color-scheme: light;
+}
+
+html[data-app="tg"][data-scheme="dark"] {
+  --tg-bg: #170a0e;
+  --tg-bg-2: #200d14;
+  --tg-surface: #281118;
+  --tg-surface-2: #331620;
+  --tg-ink: #fbf1ea;
+  --tg-ink-2: #e7d2c9;
+  --tg-muted: #b89ba0;
+  --tg-line: rgb(251 241 234 / 0.1);
+  --tg-wine: #3a0f1c;
+  --tg-burgundy: #b0395e;
+  --tg-burgundy-2: #c64a70;
+  --tg-gold: #e2b66b;
+  --tg-gold-soft: #f3d9a4;
+  --tg-on-accent: #fff8f1;
+  --tg-success: #3cc492;
+  --tg-error: #f07a72;
+  --tg-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 18px 40px -24px rgb(0 0 0 / 0.8);
+  --tg-shadow-lift: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 30px 60px -30px rgb(0 0 0 / 0.9);
+  color-scheme: dark;
+}
+
+html[data-app="tg"] body,
+:root:has(.tg-app) body {
+  background: var(--tg-bg);
+  color: var(--tg-ink);
+}
+
+html[data-app="tg"] :focus-visible {
+  outline-color: var(--tg-burgundy);
+}
+
+html[data-app="tg"] ::selection {
+  background: rgb(122 31 61 / 0.25);
+}
+
+@utility tg-card {
+  background: var(--tg-surface);
+  border: 1px solid var(--tg-line);
+  border-radius: 1.25rem;
+  box-shadow: var(--tg-shadow);
+}
+
+@utility tg-shimmer {
+  background-color: color-mix(in oklab, var(--tg-ink) 6%, transparent);
+  background-image: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--tg-surface) 70%, transparent) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+/* Telegram's safe areas (content + device), with env() fallbacks outside Telegram. */
+@utility tg-safe-top {
+  padding-top: calc(var(--tg-content-safe-area-inset-top, 0px) + var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)));
+}
+@utility tg-safe-bottom {
+  padding-bottom: calc(var(--tg-content-safe-area-inset-bottom, 0px) + var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+}

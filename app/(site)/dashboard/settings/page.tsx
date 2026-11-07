@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Card, PageHeader } from "@/components/ui/misc";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { TelegramLinkCard } from "@/components/telegram/telegram-link-card";
 import { api } from "@/convex/_generated/api";
 import { useViewer } from "@/hooks/use-viewer";
 import { errorMessage } from "@/lib/errors";
@@ -63,6 +64,8 @@ export default function SettingsPage() {
           <div className="sm:col-span-2"><Button type="submit" loading={busy}>Save changes</Button></div>
         </form>
       </Card>
+
+      <TelegramLinkCard />
 
       <Card className="mt-5">
         <h2 className="font-display text-xl">My reports</h2>

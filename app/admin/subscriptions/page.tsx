@@ -56,7 +56,10 @@ export default function AdminSubscriptionsPage() {
           {rows.map((s) => (
             <tr key={s._id}>
               <Td><Link href={`/admin/customers/${s.userId}`} className="hover:text-gold">{s.customerEmail}</Link></Td>
-              <Td><span className="flex items-center gap-2">{s.planName} <TierBadge tier={s.tier} /></span></Td>
+              <Td>
+                <span className="flex items-center gap-2">{s.planName} <TierBadge tier={s.tier} /></span>
+                <span className="text-xs text-muted">{s.paymentProvider === "telegram_stars" ? "Telegram Stars" : "Bank / Telebirr"}</span>
+              </Td>
               <Td><StatusBadge status={s.status} />{s.cancelReason && <span className="ml-2 text-xs text-muted">{s.cancelReason}</span>}</Td>
               <Td className="text-muted">{formatDate(s.startDate)}</Td>
               <Td className="text-muted">{formatDate(s.currentPeriodEnd)}</Td>

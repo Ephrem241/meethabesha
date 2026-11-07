@@ -17,7 +17,7 @@ import {
   removeLink,
 } from "../lib/telegram/accounts";
 import { botConfigured, botUsername } from "../lib/telegram/api";
-import { LINK_MAX_AGE_S, verifyInitData } from "../lib/telegram/initData";
+import { LINK_MAX_AGE_S, SIGN_IN_MAX_AGE_S, verifyInitData } from "../lib/telegram/initData";
 import { locale } from "../lib/validators";
 
 /**
@@ -227,5 +227,28 @@ export const updateTelegramSettings = mutation({
     if (args.notifications !== undefined) patch.notifications = args.notifications;
     if (args.locale) patch.locale = args.locale;
     await ctx.db.patch(account._id, patch);
+  },
+});
+
+/**
+ * Mini App start-up check: does the signed-in session belong to the Telegram
+ * user who opened the app? initData is verified here on the server.
+ *  - match:    linked to this Telegram account
+ *  - unlinked: signed in (e.g. with a password) but not linked yet
+ *  - mismatch: signed in as an account linked to a different Telegram user -> sign out
+ *  - invalid:  initData missing, forged or stale
+ */
+export const miniAppIdentity = query({
+  args: { initData: v.string() },
+  handler: async (ctx, args) => {
+    const res = await verifyInitData(args.initData, process.env.TELEGRAM_BOT_TOKEN, { maxAgeSeconds: SIGN_IN_MAX_AGE_S });
+    if (!res.ok) return { status: "invalid" as const };
+    const user = await requireUser(ctx);
+    const account = await accountByUser(ctx, user._id);
+    if (!account) {
+      const other = await accountByTelegramId(ctx, String(res.user.id));
+      return { status: other ? ("mismatch" as const) : ("unlinked" as const), adultConfirmed: !!user.adultConfirmedAt };
+    }
+    return { status: account.telegramUserId === String(res.user.id) ? ("match" as const) : ("mismatch" as const), adultConfirmed: !!user.adultConfirmedAt };
   },
 });

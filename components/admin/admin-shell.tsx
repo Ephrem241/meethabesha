@@ -2,7 +2,7 @@
 
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "convex/react";
-import { BarChart3, CreditCard, Flag, Gem, LayoutDashboard, Menu, ScrollText, Settings, Ticket, Unlock, UserRound, Users, X } from "lucide-react";
+import { BarChart3, CreditCard, Flag, Gem, LayoutDashboard, Menu, ScrollText, Send, Settings, Ticket, Unlock, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -23,6 +23,8 @@ const NAV: { href: string; label: string; icon: typeof Users; perm: Perm }[] = [
   { href: "/admin/payments", label: "Payments", icon: CreditCard, perm: "payments.read" },
   { href: "/admin/credits", label: "Credits", icon: BarChart3, perm: "subscriptions.read" },
   { href: "/admin/unlocks", label: "Unlocks", icon: Unlock, perm: "unlocks.read" },
+  // Moderators see the AI safety queue there; analytics and settings need more (checked on the server).
+  { href: "/admin/telegram", label: "Telegram & AI", icon: Send, perm: "reports.manage" },
   { href: "/admin/plans", label: "Plans", icon: Gem, perm: "dashboard.read" },
   { href: "/admin/audit-logs", label: "Audit logs", icon: ScrollText, perm: "audit.read" },
   { href: "/admin/settings", label: "Settings", icon: Settings, perm: "settings.manage" },

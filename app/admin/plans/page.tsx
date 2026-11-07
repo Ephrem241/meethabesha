@@ -21,10 +21,10 @@ import { formatMoney, intervalLabel } from "@/lib/utils";
 type Plan = FunctionReturnType<typeof api.plans.listAll>[number];
 type Form = {
   id?: Id<"plans">; name: string; code: string; description: string; price: string; currency: string;
-  billingInterval: "week" | "month" | "quarter" | "year"; contactAllowance: string; features: string[]; tier: MembershipTier;
+  billingInterval: "week" | "month" | "quarter" | "year"; contactAllowance: string; starsPrice: string; features: string[]; tier: MembershipTier;
   advancedFilters: boolean; prioritySupport: boolean; isPopular: boolean; isActive: boolean; displayOrder: string;
 };
-const blank: Form = { name: "", code: "", description: "", price: "", currency: "ETB", billingInterval: "month", contactAllowance: "", features: [], tier: "VIP", advancedFilters: false, prioritySupport: false, isPopular: false, isActive: true, displayOrder: "1" };
+const blank: Form = { name: "", code: "", description: "", price: "", currency: "ETB", billingInterval: "month", contactAllowance: "", starsPrice: "", features: [], tier: "VIP", advancedFilters: false, prioritySupport: false, isPopular: false, isActive: true, displayOrder: "1" };
 
 export default function AdminPlansPage() {
   const plans = useQuery(api.plans.listAll, {});
@@ -36,7 +36,7 @@ export default function AdminPlansPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const edit = (p: Plan) => setForm({ id: p._id, name: p.name, code: p.code, description: p.description, price: String(p.price), currency: p.currency, billingInterval: p.billingInterval, contactAllowance: String(p.contactAllowance), features: p.features, tier: p.tier ?? "VIP", advancedFilters: p.perks.advancedFilters, prioritySupport: p.perks.prioritySupport, isPopular: p.isPopular, isActive: p.isActive, displayOrder: String(p.displayOrder) });
+  const edit = (p: Plan) => setForm({ id: p._id, name: p.name, code: p.code, description: p.description, price: String(p.price), currency: p.currency, billingInterval: p.billingInterval, contactAllowance: String(p.contactAllowance), starsPrice: p.starsPrice ? String(p.starsPrice) : "", features: p.features, tier: p.tier ?? "VIP", advancedFilters: p.perks.advancedFilters, prioritySupport: p.perks.prioritySupport, isPopular: p.isPopular, isActive: p.isActive, displayOrder: String(p.displayOrder) });
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,7 +46,9 @@ export default function AdminPlansPage() {
     const displayOrder = Number(form.displayOrder);
     if (!(price > 0)) return toast.error("Enter a valid price.");
     if (!Number.isInteger(contactAllowance) || contactAllowance < 1) return toast.error("Contact allowance must be a whole number of at least 1.");
-    const payload = { name: form.name, code: form.code, description: form.description, price, currency: form.currency.toUpperCase(), billingInterval: form.billingInterval, contactAllowance, features: form.features, tier: form.tier, advancedFilters: form.advancedFilters, prioritySupport: form.prioritySupport, isPopular: form.isPopular, isActive: form.isActive, displayOrder: Number.isInteger(displayOrder) ? displayOrder : 1 };
+    const starsPrice = form.starsPrice.trim() ? Number(form.starsPrice) : null;
+    if (starsPrice !== null && (!Number.isInteger(starsPrice) || starsPrice < 1)) return toast.error("Stars price must be a whole number of at least 1, or empty.");
+    const payload = { name: form.name, code: form.code, description: form.description, price, currency: form.currency.toUpperCase(), billingInterval: form.billingInterval, contactAllowance, starsPrice, features: form.features, tier: form.tier, advancedFilters: form.advancedFilters, prioritySupport: form.prioritySupport, isPopular: form.isPopular, isActive: form.isActive, displayOrder: Number.isInteger(displayOrder) ? displayOrder : 1 };
     setBusy(true);
     try {
       if (form.id) await update({ id: form.id, ...payload });
@@ -83,7 +85,7 @@ export default function AdminPlansPage() {
                 {canManage && <Button size="icon" variant="ghost" onClick={() => edit(p)} aria-label={`Edit ${p.name}`}><Pencil /></Button>}
               </div>
               <div className="mt-4 font-display text-3xl">{formatMoney(p.price, p.currency)}<span className="text-sm text-muted"> / {intervalLabel(p.billingInterval)}</span></div>
-              <p className="mt-1 text-sm">{p.contactAllowance} contact unlocks</p>
+              <p className="mt-1 text-sm">{p.contactAllowance} contact unlocks{p.starsPrice ? ` · ${p.starsPrice} ⭐ in Telegram` : ""}</p>
               <p className="mt-1 text-sm text-gold">Opens {describeAccess(p.tier) || "no profiles"}</p>
               <p className="mt-1 text-xs text-muted">{p.perks.advancedFilters ? "Advanced filters" : "Standard filters"} · {p.perks.prioritySupport ? "Priority support" : "Standard support"}</p>
               <p className="mt-3 text-sm text-muted">{p.activeSubscribers} active subscriber{p.activeSubscribers === 1 ? "" : "s"}</p>
@@ -116,6 +118,7 @@ export default function AdminPlansPage() {
                 </Select>
               </Field>
               <Field label="Unique contact unlocks" htmlFor="pl-allow" hint="Per membership period"><Input id="pl-allow" required type="number" min="1" step="1" value={form.contactAllowance} onChange={(e) => setForm({ ...form, contactAllowance: e.target.value })} /></Field>
+              <Field label="Telegram Stars price" htmlFor="pl-stars" hint="Price inside Telegram (⭐). Empty: not sold with Stars."><Input id="pl-stars" type="number" min="1" step="1" value={form.starsPrice} onChange={(e) => setForm({ ...form, starsPrice: e.target.value })} /></Field>
               <Field label="Display order" htmlFor="pl-order"><Input id="pl-order" type="number" step="1" value={form.displayOrder} onChange={(e) => setForm({ ...form, displayOrder: e.target.value })} /></Field>
               <Field label="Description" htmlFor="pl-desc" className="sm:col-span-2"><Textarea id="pl-desc" className="min-h-16" maxLength={300} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
               <Field label="Benefits shown on plan card" htmlFor="pl-feat" className="sm:col-span-2"><TagInput id="pl-feat" value={form.features} onChange={(v) => setForm({ ...form, features: v })} max={12} placeholder="Press Enter after each benefit" /></Field>

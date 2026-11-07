@@ -1,5 +1,6 @@
 "use client";
 
+import { SourceBadge } from "@/components/admin/source-badge";
 import { useMutation, useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
@@ -52,6 +53,14 @@ export default function CustomerDetailPage() {
         {data.activeSubscription ? (
           <p className="mt-2 text-sm">{data.activeSubscription.planName} · {data.activeSubscription.remainingCredits}/{data.activeSubscription.totalCredits} credits · ends {formatDate(data.activeSubscription.currentPeriodEnd)}</p>
         ) : <p className="mt-2 text-sm text-muted">No active subscription.</p>}
+        <h2 className="mt-5 font-medium">Telegram</h2>
+        {data.telegram ? (
+          <p className="mt-2 text-sm">
+            Linked{data.telegram.username ? ` as @${data.telegram.username}` : data.telegram.firstName ? ` as ${data.telegram.firstName}` : ""} since {formatDate(data.telegram.linkedAt)}
+            {data.telegram.lastSeenAt ? ` · last seen ${formatDateTime(data.telegram.lastSeenAt)}` : ""}
+            {data.telegram.botBlocked ? " · has blocked the bot" : ""} · <Link href="/admin/telegram?tab=accounts" className="text-gold hover:underline">Manage</Link>
+          </p>
+        ) : <p className="mt-2 text-sm text-muted">Not linked.</p>}
       </Card>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
@@ -62,7 +71,7 @@ export default function CustomerDetailPage() {
           {data.subscriptions.map((s) => <Item key={s._id} l={s.planName} r={<><span className="text-xs text-muted">{formatDate(s.startDate)} – {formatDate(s.currentPeriodEnd)}</span><StatusBadge status={s.status} /></>} />)}
         </List>
         <List title="Unlocked contacts" empty={data.unlocks.length === 0}>
-          {data.unlocks.map((x) => <Item key={x._id} l={<Link href={`/admin/profiles/${x.profileId}`} className="hover:text-gold">{x.profileName}</Link>} r={<span className="text-xs text-muted">{formatDateTime(x.unlockedAt)}</span>} />)}
+          {data.unlocks.map((x) => <Item key={x._id} l={<Link href={`/admin/profiles/${x.profileId}`} className="hover:text-gold">{x.profileName}</Link>} r={<><SourceBadge source={x.source} /><span className="text-xs text-muted">{formatDateTime(x.unlockedAt)}</span></>} />)}
         </List>
         <List title="Reports filed" empty={data.reports.length === 0}>
           {data.reports.map((r) => <Item key={r._id} l={humanize(r.reason)} r={<><span className="text-xs text-muted">{formatDate(r.createdAt)}</span><StatusBadge status={r.status} /></>} />)}

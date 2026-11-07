@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { SourceBadge } from "@/components/admin/source-badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Select, Textarea } from "@/components/ui/input";
@@ -29,7 +30,12 @@ export default function ModerationPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Safety" title="Moderation queue" description="Member reports and correction/removal requests from people featured on profiles." />
+      <PageHeader
+        eyebrow="Safety"
+        title="Moderation queue"
+        description="Member reports (website, Telegram bot and Mini App) and correction/removal requests from people featured on profiles."
+        actions={<Button asChild variant="secondary" size="sm"><Link href="/admin/telegram?tab=safety">AI matchmaker flags</Link></Button>}
+      />
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="inline-flex rounded-full bg-plum p-1 ring-1 ring-line" role="tablist">
           {([["reports", "Reports", data?.reports.length], ["requests", "Removal requests", data?.removalRequests.length]] as const).map(([k, label, n]) => (
@@ -51,6 +57,7 @@ export default function ModerationPage() {
                       <Badge tone={r.reason === "underage_concern" || r.reason === "no_consent" ? "error" : "neutral"}>{humanize(r.reason)}</Badge>
                       <Link href={`/admin/profiles/${r.profileId}`} className="font-medium hover:text-gold">{r.profileName}</Link>
                       {r.profileStatus && <StatusBadge status={r.profileStatus} />}
+                      <SourceBadge source={r.source} />
                     </div>
                     <p className="mt-1 text-xs text-muted">by {r.reporterEmail} · {formatDateTime(r.createdAt)}</p>
                   </div>
