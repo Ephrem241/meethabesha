@@ -42,7 +42,7 @@ export default function AdminPaymentsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Billing" title="Payments" description="Website customers transfer to your payment accounts and upload a receipt; a plan activates only when staff approve it here. Telegram Stars payments are confirmed automatically by Telegram's verified webhook." />
+      <PageHeader eyebrow="Billing" title="Payments" description="Customers pay into your payment accounts and send a receipt, on the website or in the Telegram bot; a plan activates only when staff approve it here. Telegram Stars payments are confirmed automatically by Telegram's verified webhook." />
       <FilterBar>
         <div className="relative sm:w-80">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />

@@ -43,15 +43,16 @@ export default function AdminDashboard() {
         {m.activeSubscribers !== null && <Stat label="Active subscribers" value={fmt(m.activeSubscribers)} icon={<Gem />} />}
         <Stat label="Published profiles" value={fmt(m.publishedProfiles)} hint={`${m.totalProfiles} total`} icon={<UserRound />} />
         <Stat label="Verified (published)" value={fmt(m.verifiedProfiles)} icon={<BadgeCheck />} />
-        {m.successfulPayments !== null && <Stat label="Successful payments" value={fmt(m.successfulPayments)} icon={<CreditCard />} />}
         {revenue && (
           // Full width on phones: amounts like "ETB 1,234,567.00" don't fit a half-width card.
           <div className="col-span-2 lg:col-span-1">
             <Stat label="Total revenue" value={revenue.length ? revenue.map(([c, v]) => formatMoney(v, c)).join(" · ") : "ETB 0"} icon={<Wallet />} />
           </div>
         )}
+        {m.successfulPayments !== null && <Stat label="Successful payments" value={fmt(m.successfulPayments)} icon={<CreditCard />} />}
         {m.totalUnlocks !== null && <Stat label="Contact unlocks" value={fmt(m.totalUnlocks)} icon={<Unlock />} />}
-        <Link href="/admin/reports"><Stat label="Pending reports" value={fmt(m.pendingReports)} hint="Reports + removal requests" icon={<Flag />} /></Link>
+        {/* Last card: full width on phones so it never sits alone beside an empty slot. */}
+        <Link href="/admin/reports" className="col-span-2 lg:col-span-1"><Stat label="Pending reports" value={fmt(m.pendingReports)} hint="Reports + removal requests" icon={<Flag />} /></Link>
       </div>
 
       {plans && (
