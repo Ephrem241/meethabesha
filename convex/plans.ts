@@ -4,6 +4,7 @@ import { internalMutation, mutation, query, type MutationCtx } from "./_generate
 import { planTierOf } from "./lib/access";
 import { logAudit } from "./lib/audit";
 import { requirePermission } from "./lib/permissions";
+import { stripUnlockCounts } from "./lib/planFeatures";
 import { accessibleCategories, TIER_LABEL, tierRank, type MembershipTier } from "./lib/tiers";
 import { billingInterval, membershipTier } from "./lib/validators";
 
@@ -20,7 +21,7 @@ function publicPlan(p: Doc<"plans">) {
     contactAllowance: p.contactAllowance,
     // Telegram Stars price (purchases inside Telegram). Null: not sold with Stars.
     starsPrice: p.starsPrice ?? null,
-    features: p.features,
+    features: stripUnlockCounts(p.features),
     perks: { advancedFilters: p.perks.advancedFilters, prioritySupport: p.perks.prioritySupport },
     // Membership tier this plan sells, and the profile categories it opens (cumulative).
     tier,
@@ -109,7 +110,7 @@ function validatePlan(a: {
     name,
     code,
     description: a.description?.trim().slice(0, 300) || undefined,
-    features: a.features.map((f) => f.trim()).filter(Boolean).slice(0, 12).map((f) => f.slice(0, 100)),
+    features: stripUnlockCounts(a.features.map((f) => f.trim()).filter(Boolean).slice(0, 12).map((f) => f.slice(0, 100))),
   };
 }
 
@@ -211,15 +212,15 @@ export const seedDefaults = internalMutation({
     const defaults = [
       { name: "VIP", code: "vip", tier: "VIP" as const, price: 99, contactAllowance: 3, displayOrder: 1, isPopular: false,
         description: "A simple start for meeting someone new.",
-        features: ["Browse every VIP profile", "3 unique contact unlocks", "Privacy-first: faces blurred for everyone"],
+        features: ["Browse every VIP profile", "Privacy-first: faces blurred for everyone"],
         perks: { advancedFilters: false, prioritySupport: false } },
       { name: "VVIP", code: "vvip", tier: "VVIP" as const, price: 199, contactAllowance: 10, displayOrder: 2, isPopular: true,
         description: "More profiles, more connections and smarter filters.",
-        features: ["Browse VIP and VVIP profiles", "10 unique contact unlocks", "Advanced discovery filters", "Priority support"],
+        features: ["Browse VIP and VVIP profiles", "Advanced discovery filters", "Priority support"],
         perks: { advancedFilters: true, prioritySupport: true } },
       { name: "Super VVIP", code: "super-vvip", tier: "SUPER_VVIP" as const, price: 349, contactAllowance: 30, displayOrder: 3, isPopular: false,
         description: "Every profile we have, with room to explore.",
-        features: ["Browse every profile, Super VVIP included", "30 unique contact unlocks", "Advanced discovery filters", "Premium support"],
+        features: ["Browse every profile, Super VVIP included", "Advanced discovery filters", "Premium support"],
         perks: { advancedFilters: true, prioritySupport: true } },
     ];
     for (const d of defaults) {

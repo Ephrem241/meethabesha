@@ -20,6 +20,7 @@ import { planTierOf } from "../lib/access";
 import { activeAccounts } from "../paymentAccounts";
 import { openPaymentFor, startPayment, submitProofFor } from "../payments";
 import { validateUploadedImages } from "../lib/storage";
+import { stripUnlockCounts } from "../lib/planFeatures";
 
 /**
  * Data access for the Telegram bot. Every function takes the Telegram user id
@@ -408,7 +409,7 @@ export const membership = internalQuery({
         starsPrice: p.starsPrice ?? null,
         credits: p.contactAllowance,
         interval: p.billingInterval,
-        features: p.features,
+        features: stripUnlockCounts(p.features),
         isPopular: p.isPopular,
       }));
     return {
