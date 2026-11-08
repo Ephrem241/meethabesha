@@ -87,7 +87,13 @@ export const removeDemoData = internalMutation({
         await ctx.storage.delete(ph.storageId);
         if (ph.blurredStorageId) await ctx.storage.delete(ph.blurredStorageId);
       }
+      // Same retention rule as an admin delete: favorites go, unlock and report history stays.
+      const favs = await ctx.db.query("favorites").withIndex("by_profile", (q) => q.eq("profileId", p._id)).collect();
+      for (const f of favs) await ctx.db.delete(f._id);
       await ctx.db.delete(p._id);
+    }
+    if (rows.length) {
+      await logAudit(ctx, { action: "seed.demo_removed", targetType: "profile", metadata: { count: rows.length, names: rows.map((p) => p.displayName) } });
     }
     return `Removed ${rows.length} demo profiles.`;
   },
