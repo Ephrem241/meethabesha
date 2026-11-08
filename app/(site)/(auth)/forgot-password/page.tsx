@@ -29,7 +29,9 @@ export default function ForgotPasswordPage() {
       await signIn("password", { email: email.trim().toLowerCase(), flow: "reset" });
       setStep("code");
     } catch (err) {
-      setError(errorMessage(err));
+      // Unknown email: move on as if a code was sent, so accounts are not revealed.
+      if (err instanceof Error && /InvalidAccountId/.test(err.message)) setStep("code");
+      else setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -38,7 +40,7 @@ export default function ForgotPasswordPage() {
   const reset = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!/^\d{8}$/.test(code)) return setError("Enter the 8-digit code from your email.");
+    if (!/^\d{8}$/.test(code)) return setError("Enter the 8-digit code we sent you.");
     if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) return setError("Password must be 8+ characters with a letter and a number.");
     setBusy(true);
     try {
@@ -54,8 +56,8 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell
-      title={step === "email" ? "Reset your password" : "Check your email"}
-      subtitle={step === "email" ? "We'll email you a one-time code." : `If an account exists for ${email}, we sent an 8-digit code. It expires in 15 minutes.`}
+      title={step === "email" ? "Reset your password" : "Check for your code"}
+      subtitle={step === "email" ? "We'll send a one-time code to your linked Telegram and your email." : `If an account exists for ${email}, we sent an 8-digit code by Telegram or email. It expires in 15 minutes.`}
       footer={<Link href="/login" className="text-gold hover:underline">Back to sign in</Link>}
     >
       {step === "email" ? (

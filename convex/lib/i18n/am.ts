@@ -60,6 +60,7 @@ export const am: Record<MessageKey, string> = {
   "link.telegramTaken": "ይህ የቴሌግራም መለያ ከሌላ የ{site} መለያ ጋር ተገናኝቷል። መጀመሪያ እዚያ ያላቅቁት።",
   "link.userTaken": "ያ የ{site} መለያ ከሌላ የቴሌግራም መለያ ጋር ተገናኝቷል። መጀመሪያ ያላቅቁት።",
   "link.success": "✅ የቴሌግራም መለያዎ አሁን ከ{email} ጋር ተገናኝቷል።",
+  "reset.code": "🔐 የ{site} የይለፍ ቃል መቀየሪያ ኮድዎ {code} ነው። ጊዜው በ15 ደቂቃ ውስጥ ያልፋል። እርስዎ ካልጠየቁ ይህንን መልዕክት ችላ ይበሉ፤ ኮዱን ለማንም አያጋሩ።",
   "link.required": "ይህንን ለመጠቀም መጀመሪያ የ{site} መለያዎን ያገናኙ።",
   "link.unlinked": "የቴሌግራም መለያዎ ተላቋል። በማንኛውም ጊዜ እንደገና ማገናኘት ይችላሉ።",
   "link.unlinkConfirm": "ይህን የቴሌግራም መለያ ከ{email} ማላቀቅ ይፈልጋሉ? ከቴሌግራም መተግበሪያው ይወጣሉ።",

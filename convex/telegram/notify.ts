@@ -32,6 +32,18 @@ export const recipient = internalQuery({
   },
 });
 
+/** Linked Telegram chat for a password reset, looked up by account email. */
+export const resetRecipient = internalQuery({
+  args: { email: v.string() },
+  handler: async (ctx, { email }) => {
+    const user = await ctx.db.query("users").withIndex("email", (q) => q.eq("email", email)).first();
+    if (!user) return null;
+    const account = await accountByUser(ctx, user._id);
+    if (!account || account.botBlocked) return null;
+    return { telegramUserId: account.telegramUserId, locale: account.locale };
+  },
+});
+
 export const markBlocked = internalMutation({
   args: { telegramUserId: v.string(), blocked: v.boolean() },
   handler: async (ctx, args) => {

@@ -58,6 +58,7 @@ export const en = {
   "link.telegramTaken": "This Telegram account is already linked to a different {site} account. Unlink it there first.",
   "link.userTaken": "That {site} account is already linked to another Telegram account. Unlink it first.",
   "link.success": "✅ Your Telegram account is now linked to {email}.",
+  "reset.code": "🔐 Your {site} password reset code is {code}. It expires in 15 minutes. If you did not ask for this, ignore this message and do not share the code.",
   "link.required": "Link your {site} account first to use this.",
   "link.unlinked": "Your Telegram account has been unlinked. You can link again at any time.",
   "link.unlinkConfirm": "Unlink this Telegram account from {email}? You will be signed out of the Telegram app.",
