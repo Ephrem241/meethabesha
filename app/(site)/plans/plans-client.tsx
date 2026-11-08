@@ -94,6 +94,7 @@ export function PlansClient({
         <p className="text-center text-muted">No memberships are available right now. Please check back soon.</p>
       ) : (
         <div className="grid gap-9 pt-3 md:grid-cols-3 md:gap-5">
+          <h2 className="sr-only">Membership plans</h2>
           {plans.map((p) => {
             const isCurrent = !!current && current.tier === p.tier;
             return (

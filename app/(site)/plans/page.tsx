@@ -7,7 +7,7 @@ import { PlansClient } from "./plans-client";
 export const metadata: Metadata = pageMetadata({
   title: "Membership plans",
   description:
-    "Compare VIP, VVIP and Super VVIP memberships. Each opens its own verified profiles and every level below, with a set number of contact unlocks. Priced in Ethiopian Birr.",
+    "Compare VIP, VVIP and Super VVIP memberships for Habesha dating: verified profiles and contact unlocks, priced in Ethiopian Birr.",
   path: "/plans",
 });
 

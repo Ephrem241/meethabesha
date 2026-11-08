@@ -14,9 +14,9 @@ import { pageMetadata } from "@/lib/seo";
 import { siteConfig } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
-  title: `${siteConfig.name} — Habesha & Ethiopian Dating | ${siteConfig.tagline}`,
+  title: `${siteConfig.name} — Habesha & Ethiopian Online Dating`,
   description:
-    "Meet Habesha and Ethiopian singles in Addis Ababa and beyond. Verified, consent-first dating profiles. Preview free samples, then choose a VIP, VVIP or Super VVIP membership to unlock contacts. Faces always blurred; adults 21+ only.",
+    "Ethiopian online dating for Habesha singles in Addis Ababa and abroad. Verified profiles, faces blurred, adults 21+. Preview free, then unlock contacts.",
   path: "/",
   absoluteTitle: true,
 });
