@@ -24,7 +24,9 @@ const nextConfig: NextConfig = {
   // Old route names keep working (bookmarks, emails, search results).
   async redirects() {
     return [
-      { source: "/discover", destination: "/profiles", permanent: true },
+      // The Discover page was removed; browsing now starts from the membership plans.
+      { source: "/profiles", destination: "/plans", permanent: false },
+      { source: "/discover", destination: "/plans", permanent: false },
       { source: "/account/unlocked", destination: "/dashboard/unlocked-contacts", permanent: true },
       { source: "/account", destination: "/dashboard", permanent: true },
       { source: "/account/:path*", destination: "/dashboard/:path*", permanent: true },

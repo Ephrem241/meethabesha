@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 
 const COLS = [
-  { title: "Explore", links: [{ href: "/profiles", label: "Discover profiles" }, { href: "/plans", label: "Subscription plans" }, { href: "/#how-it-works", label: "How it works" }, { href: "/#faq", label: "FAQ" }] },
+  { title: "Explore", links: [{ href: "/plans", label: "Subscription plans" }, { href: "/#how-it-works", label: "How it works" }, { href: "/#faq", label: "FAQ" }] },
   { title: "Account", links: [{ href: "/register", label: "Create account" }, { href: "/login", label: "Sign in" }, { href: "/dashboard/subscription", label: "My subscription" }] },
   // On phones this column spans the full width with its links in two columns.
   { title: "Trust", wide: true, links: [{ href: "/safety", label: "Safety & consent" }, { href: "/removal-request", label: "Correct or remove a profile" }, { href: "/privacy", label: "Privacy policy" }, { href: "/terms", label: "Terms of service" }] },

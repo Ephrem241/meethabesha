@@ -29,7 +29,6 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
     ],
     shortcuts: [
-      { name: "Discover", short_name: "Discover", url: "/profiles?source=pwa", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Saved profiles", short_name: "Saved", url: "/dashboard/favorites?source=pwa", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Plans", short_name: "Plans", url: "/plans?source=pwa", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],

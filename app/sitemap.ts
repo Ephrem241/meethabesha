@@ -7,7 +7,7 @@ export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteConfig.url;
-  const staticRoutes = ["", "/profiles", "/plans", "/safety", "/privacy", "/terms", "/removal-request"].map((p) => ({
+  const staticRoutes = ["", "/plans", "/safety", "/privacy", "/terms", "/removal-request"].map((p) => ({
     url: `${base}${p}`,
     changeFrequency: "weekly" as const,
     priority: p === "" ? 1 : 0.7,

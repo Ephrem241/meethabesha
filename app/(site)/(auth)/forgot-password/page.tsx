@@ -44,7 +44,7 @@ export default function ForgotPasswordPage() {
     try {
       await signIn("password", { email: email.trim().toLowerCase(), code, newPassword: password, flow: "reset-verification" });
       toast.success("Password updated");
-      router.replace("/profiles");
+      router.replace("/dashboard");
     } catch (err) {
       setError(errorMessage(err));
     } finally {

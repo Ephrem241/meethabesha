@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { ArrowRight, Heart, Unlock } from "lucide-react";
+import { Heart, Unlock } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Stat } from "@/components/ui/misc";
@@ -39,7 +39,6 @@ export default function DashboardOverview() {
         <Link href="/dashboard/favorites"><Stat label="Favorites" value={favs?.length ?? "—"} icon={<Heart />} /></Link>
       </div>
       <div className="mt-8 flex flex-wrap gap-2">
-        <Button asChild variant="secondary"><Link href="/profiles">Continue discovering <ArrowRight /></Link></Button>
         <Button asChild variant="ghost"><Link href="/dashboard/subscription">Membership &amp; payments</Link></Button>
       </div>
     </>

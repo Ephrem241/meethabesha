@@ -43,9 +43,6 @@ export function FeaturedProfiles() {
         <Button asChild size="lg">
           <Link href="/plans">See memberships <ArrowRight /></Link>
         </Button>
-        <Button asChild variant="secondary" size="lg">
-          <Link href="/profiles">Go to discovery</Link>
-        </Button>
       </div>
     </>
   );

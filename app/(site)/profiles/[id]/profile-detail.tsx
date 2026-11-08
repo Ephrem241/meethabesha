@@ -44,7 +44,7 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
         <h1 className="mt-6 font-display text-3xl">Profile not available</h1>
         <p className="mt-3 text-muted">This profile may have been removed or hidden.</p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          <Button asChild><Link href="/profiles">Back to discovery</Link></Button>
+          <Button asChild><Link href="/plans">See memberships</Link></Button>
         </div>
       </div>
     );
@@ -64,10 +64,10 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
       <div className="pointer-events-none absolute inset-x-0 top-0 h-96 bg-[radial-gradient(ellipse_60%_100%_at_70%_0%,rgba(200,45,105,0.14),transparent_70%)]" aria-hidden />
       <div className="relative mx-auto max-w-6xl px-4 py-4 sm:px-6 sm:py-8">
         <button
-          onClick={() => (window.history.length > 1 ? router.back() : router.push("/profiles"))}
+          onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
           className="-ml-2 mb-3 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm text-muted transition hover:bg-ivory/6 hover:text-ivory sm:mb-4"
         >
-          <ArrowLeft className="size-4" /> Back to discovery
+          <ArrowLeft className="size-4" /> Back
         </button>
         <div className="grid gap-6 sm:gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
           <div>
@@ -165,9 +165,6 @@ function RelatedProfiles({ id }: { id: string }) {
           <p className="eyebrow">Keep exploring</p>
           <h2 id="related-heading" className="mt-1.5 font-display text-2xl sm:text-3xl">More profiles like this</h2>
         </div>
-        <Link href="/profiles" className="inline-flex min-h-11 shrink-0 items-center text-sm text-gold hover:underline">
-          See all
-        </Link>
       </div>
       <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-4">
         {rows.slice(0, 8).map((p) => (

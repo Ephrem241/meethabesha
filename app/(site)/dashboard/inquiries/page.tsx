@@ -25,13 +25,6 @@ export default function InquiriesPage() {
         eyebrow="Super VVIP concierge"
         title="My Profile Inquiries"
         description="Private conversations with our admin team about profiles you are interested in."
-        actions={
-          data?.eligible ? (
-            <Button asChild variant="outline" size="sm">
-              <Link href="/profiles">Browse profiles</Link>
-            </Button>
-          ) : undefined
-        }
       />
       {data === undefined ? (
         <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24" />)}</div>
@@ -46,7 +39,7 @@ export default function InquiriesPage() {
           }
           action={
             <Button asChild variant={data.eligible ? "primary" : "gold"}>
-              <Link href={data.eligible ? "/profiles" : "/plans"}>{data.eligible ? "Discover profiles" : "Explore Super VVIP"}</Link>
+              <Link href={data.eligible ? "/dashboard/unlocked-contacts" : "/plans"}>{data.eligible ? "My unlocked contacts" : "Explore Super VVIP"}</Link>
             </Button>
           }
         />

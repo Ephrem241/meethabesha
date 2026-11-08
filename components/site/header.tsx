@@ -16,7 +16,6 @@ import { cn, initials } from "@/lib/utils";
 import { Logo } from "./logo";
 
 const NAV = [
-  { href: "/profiles", label: "Discover" },
   { href: "/plans", label: "Membership" },
   // Tablets: left out of the header (still in the footer and on the home page) so everything fits.
   { href: "/#how-it-works", label: "How it works", wide: true },

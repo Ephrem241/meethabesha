@@ -16,7 +16,7 @@ export default function FavoritesPage() {
       {rows === undefined ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">{[0, 1, 2].map((i) => <ProfileCardSkeleton key={i} />)}</div>
       ) : rows.length === 0 ? (
-        <EmptyState icon={<Heart />} title="No favorites yet" description="Tap the heart on any profile to save it here." action={<Button asChild><Link href="/profiles">Discover profiles</Link></Button>} />
+        <EmptyState icon={<Heart />} title="No favorites yet" description="Tap the heart on any profile to save it here." action={<Button asChild><Link href="/plans">See memberships</Link></Button>} />
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
           {rows.map((p) => <ProfileCard key={p._id} profile={p} isFavorite />)}

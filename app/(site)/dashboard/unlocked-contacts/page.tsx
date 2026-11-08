@@ -22,7 +22,7 @@ export default function UnlockedContactsPage() {
         description="Every profile you've unlocked. Reopening them never costs another unlock while your membership includes them."
       />
       {rows === undefined ? <Skeleton className="h-60" /> : rows.length === 0 ? (
-        <EmptyState icon={<Unlock />} title="Nothing unlocked yet" description="When you unlock someone's contact, they'll appear here for easy access." action={<Button asChild><Link href="/profiles">Discover profiles</Link></Button>} />
+        <EmptyState icon={<Unlock />} title="Nothing unlocked yet" description="When you unlock someone's contact, they'll appear here for easy access." action={<Button asChild><Link href="/plans">See memberships</Link></Button>} />
       ) : (
         <ul className="space-y-3">
           {rows.map((r) => (

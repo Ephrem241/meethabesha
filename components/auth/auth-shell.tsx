@@ -57,6 +57,6 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
 
 /** Only allow same-site relative redirects. */
 export function safeNext(next: string | null) {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/profiles";
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/dashboard";
   return next;
 }

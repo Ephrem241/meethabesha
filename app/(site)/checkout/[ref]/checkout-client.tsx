@@ -39,7 +39,7 @@ export function ManualCheckout() {
         title={`Welcome to ${payment.planName}`}
         body={`Your payment of ${formatMoney(payment.amount, payment.currency)} was confirmed. Your membership opens ${describeAccess(payment.tier)} profiles, and ${payment.credits} contact unlocks are ready to use.`}
       >
-        <Button asChild size="lg"><Link href="/profiles"><Compass /> Start discovering</Link></Button>
+        <Button asChild size="lg"><Link href="/dashboard"><Compass /> Go to my dashboard</Link></Button>
         <Button asChild size="lg" variant="secondary"><Link href="/dashboard/subscription">View membership</Link></Button>
       </Shell>
     );
