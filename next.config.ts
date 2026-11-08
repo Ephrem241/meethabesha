@@ -24,6 +24,14 @@ const nextConfig: NextConfig = {
   // Old route names keep working (bookmarks, emails, search results).
   async redirects() {
     return [
+      // One public address for search engines: the old vercel.app host redirects to the
+      // custom domain. The Telegram Mini App (/tg) is left alone in case it still points here.
+      {
+        source: "/:path((?!tg$|tg/).*)",
+        has: [{ type: "host", value: "habesha-hookup.vercel.app" }],
+        destination: "https://www.meethabesha.com/:path",
+        permanent: true,
+      },
       // The Discover page was removed; browsing now starts from the membership plans.
       { source: "/profiles", destination: "/plans", permanent: false },
       { source: "/discover", destination: "/plans", permanent: false },

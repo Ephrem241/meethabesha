@@ -5,6 +5,6 @@ export const siteConfig = {
   name: process.env.NEXT_PUBLIC_SITE_NAME ?? "Meethabesha",
   tagline: "Meet Someone Worth Knowing",
   description:
-    "Discover interesting people, explore verified profiles, and connect directly — privately and respectfully.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://habesha-hookup.vercel.app",
+    "Habesha and Ethiopian dating: discover verified profiles and connect directly — privately and respectfully.",
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.meethabesha.com",
 };

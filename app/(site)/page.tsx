@@ -14,9 +14,9 @@ import { pageMetadata } from "@/lib/seo";
 import { siteConfig } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
-  title: `${siteConfig.name} — ${siteConfig.tagline}`,
+  title: `${siteConfig.name} — Habesha & Ethiopian Dating | ${siteConfig.tagline}`,
   description:
-    "Verified, consent-first Habesha dating profiles. Preview free samples, then choose a VIP, VVIP or Super VVIP membership to unlock contacts. Faces always blurred; adults 21+ only.",
+    "Meet Habesha and Ethiopian singles in Addis Ababa and beyond. Verified, consent-first dating profiles. Preview free samples, then choose a VIP, VVIP or Super VVIP membership to unlock contacts. Faces always blurred; adults 21+ only.",
   path: "/",
   absoluteTitle: true,
 });
@@ -50,7 +50,15 @@ export default function HomePage() {
     mainEntity: FAQ_ITEMS.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
   };
   const siteJsonLd = [
-    { "@context": "https://schema.org", "@type": "WebSite", name: siteConfig.name, url: siteConfig.url, description: siteConfig.description },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: siteConfig.name,
+      alternateName: ["Meet Habesha", "MeetHabesha", "meethabesha.com"],
+      url: siteConfig.url,
+      description: siteConfig.description,
+      inLanguage: "en",
+    },
     { "@context": "https://schema.org", "@type": "Organization", name: siteConfig.name, url: siteConfig.url, logo: `${siteConfig.url}/icon.svg` },
   ];
   return (
@@ -68,7 +76,7 @@ export default function HomePage() {
               Meet someone <span className="text-gradient-gold italic">worth knowing</span>
             </h1>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-ivory/70">
-              Discover interesting people, explore verified profiles, and connect directly through {siteConfig.name}.
+              Meet Habesha and Ethiopian singles through verified, private profiles, and connect directly through {siteConfig.name}.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg">
