@@ -17,6 +17,9 @@ import { TIER_LABEL, describeAccess } from "../lib/tiers";
 import { contactIsShareable, findUnlock, getContactRow, performUnlock, unlockHistory } from "../lib/unlock";
 import { reportReason } from "../lib/validators";
 import { planTierOf } from "../lib/access";
+import { activeAccounts } from "../paymentAccounts";
+import { openPaymentFor, startPayment, submitProofFor } from "../payments";
+import { validateUploadedImages } from "../lib/storage";
 
 /**
  * Data access for the Telegram bot. Every function takes the Telegram user id
@@ -92,7 +95,12 @@ export const setMode = internalMutation({
   args: { telegramUserId: v.string(), mode: v.union(v.literal("menu"), v.literal("ai"), v.literal("report_note")) },
   handler: async (ctx, a) => {
     const s = await ensureState(ctx, a.telegramUserId);
-    await ctx.db.patch(s._id, { mode: a.mode, ...(a.mode !== "report_note" ? { pendingReport: undefined } : {}), updatedAt: Date.now() });
+    await ctx.db.patch(s._id, {
+      mode: a.mode,
+      ...(a.mode !== "report_note" ? { pendingReport: undefined } : {}),
+      pendingReceipt: undefined,
+      updatedAt: Date.now(),
+    });
   },
 });
 
@@ -400,6 +408,8 @@ export const membership = internalQuery({
         starsPrice: p.starsPrice ?? null,
         credits: p.contactAllowance,
         interval: p.billingInterval,
+        features: p.features,
+        isPopular: p.isPopular,
       }));
     return {
       linked: !!linked,
@@ -424,5 +434,106 @@ export const unlocks = internalQuery({
     const { user } = await requireLinked(ctx, a.telegramUserId);
     const rows = await unlockHistory(ctx, user, 15);
     return rows.map((r) => ({ profileId: r.profileId, name: r.displayName, city: r.city, unlockedAt: r.unlockedAt, locked: r.locked, hasContact: !!r.contact }));
+  },
+});
+
+// ---------- Manual payments (Telebirr / bank) ----------
+
+/** Active payment accounts in display order. The bot addresses them by index. */
+export const paymentAccounts = internalQuery({
+  args: {},
+  handler: async (ctx) =>
+    (await activeAccounts(ctx)).map((a) => ({
+      label: a.label,
+      accountName: a.accountName,
+      accountNumber: a.accountNumber,
+      instructions: a.instructions ?? null,
+    })),
+});
+
+/**
+ * Starts (or reuses) the linked user's manual payment for a plan, exactly
+ * like website checkout. Returns the payment code the user pays against.
+ */
+export const startManualPayment = internalMutation({
+  args: { telegramUserId: v.string(), planId: v.id("plans") },
+  handler: async (ctx, a) => {
+    const { user } = await requireLinked(ctx, a.telegramUserId);
+    const plan = await ctx.db.get(a.planId);
+    if (!plan || !plan.isActive) throw new ConvexError({ code: "NOT_AVAILABLE", message: "This plan is not available." });
+    if ((await activeAccounts(ctx)).length === 0) throw new ConvexError({ code: "PAYMENTS_DISABLED", message: "Payments are not available yet." });
+    const p = await startPayment(ctx, user, plan, { provider: "manual", amount: plan.price, currency: plan.currency });
+    return { reference: p.reference, planName: plan.name, amount: p.amount, currency: p.currency, interval: plan.billingInterval };
+  },
+});
+
+/** "Send Receipt": the next photo in this chat is the receipt for `reference`, paid to account #`accountIndex`. */
+export const beginReceipt = internalMutation({
+  args: { telegramUserId: v.string(), reference: v.string(), accountIndex: v.number() },
+  handler: async (ctx, a) => {
+    const { user } = await requireLinked(ctx, a.telegramUserId);
+    try {
+      await openPaymentFor(ctx, user, a.reference);
+    } catch {
+      return { ok: false as const };
+    }
+    const account = (await activeAccounts(ctx))[a.accountIndex];
+    if (!account) return { ok: false as const };
+    const s = await ensureState(ctx, a.telegramUserId);
+    await ctx.db.patch(s._id, { mode: "receipt_photo", pendingReport: undefined, pendingReceipt: { reference: a.reference, accountId: account._id }, updatedAt: Date.now() });
+    return { ok: true as const };
+  },
+});
+
+/** Stores the uploaded receipt image and asks for the transaction ID next. */
+export const setReceiptPhoto = internalMutation({
+  args: { telegramUserId: v.string(), storageId: v.id("_storage") },
+  handler: async (ctx, a) => {
+    const s = await stateOf(ctx, a.telegramUserId);
+    if (!s?.pendingReceipt || s.mode !== "receipt_photo") {
+      await ctx.storage.delete(a.storageId);
+      return { ok: false as const, message: null };
+    }
+    try {
+      await validateUploadedImages(ctx, [a.storageId]);
+    } catch (e) {
+      return { ok: false as const, message: e instanceof ConvexError && typeof e.data === "string" ? e.data : null };
+    }
+    const old = s.pendingReceipt.proofStorageId;
+    if (old && old !== a.storageId) await ctx.storage.delete(old);
+    await ctx.db.patch(s._id, { mode: "receipt_ref", pendingReceipt: { ...s.pendingReceipt, proofStorageId: a.storageId }, updatedAt: Date.now() });
+    return { ok: true as const, message: null };
+  },
+});
+
+/**
+ * Submits the receipt and transaction ID into the admin review queue, through
+ * the same code path as website checkout. On a fixable problem (bad or reused
+ * transaction ID) the chat stays in receipt_ref mode so the user can retry.
+ */
+export const submitReceipt = internalMutation({
+  args: { telegramUserId: v.string(), transactionRef: v.string(), payerName: v.optional(v.string()) },
+  handler: async (ctx, a) => {
+    const { user } = await requireLinked(ctx, a.telegramUserId);
+    const s = await stateOf(ctx, a.telegramUserId);
+    const pending = s?.pendingReceipt;
+    if (!s || !pending?.proofStorageId || s.mode !== "receipt_ref") return { ok: false as const, retry: false, message: null };
+    try {
+      await submitProofFor(ctx, user, {
+        reference: pending.reference,
+        storageId: pending.proofStorageId,
+        transactionRef: a.transactionRef,
+        payerName: a.payerName,
+        accountId: pending.accountId,
+      });
+    } catch (e) {
+      const message = e instanceof ConvexError && typeof e.data === "string" ? e.data : null;
+      // A bad transaction ID can be corrected; anything else ends this receipt.
+      const retry = !!message && /transaction ID/i.test(message);
+      if (!retry) await ctx.db.patch(s._id, { mode: "menu", pendingReceipt: undefined, updatedAt: Date.now() });
+      return { ok: false as const, retry, message };
+    }
+    await ctx.db.patch(s._id, { mode: "menu", pendingReceipt: undefined, updatedAt: Date.now() });
+    return { ok: true as const, retry: false, message: null, reference: pending.reference };
   },
 });

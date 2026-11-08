@@ -3,10 +3,11 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { internalAction, type ActionCtx } from "../_generated/server";
 import type { BotSettings } from "../lib/botConfig";
-import { t, type Locale } from "../lib/i18n";
-import { callTelegram, isPublicHttps, TelegramApiError } from "../lib/telegram/api";
+import type { ChatMode } from "../lib/validators";
+import { t, type Locale, type MessageKey } from "../lib/i18n";
+import { botToken, callTelegram, isPublicHttps, TelegramApiError } from "../lib/telegram/api";
 import { decodeCallback, type Callback } from "../lib/telegram/callbacks";
-import type { InlineKeyboard, TgCallbackQuery, TgMessage, TgUpdate, TgUser } from "../lib/telegram/types";
+import type { InlineKeyboard, TgCallbackQuery, TgFile, TgMessage, TgUpdate, TgUser } from "../lib/telegram/types";
 import type { BotCard } from "./botData";
 import {
   btn,
@@ -33,7 +34,7 @@ import {
 
 type Info = {
   locale: Locale;
-  mode: "menu" | "ai" | "report_note";
+  mode: ChatMode;
   settings: BotSettings;
   supportEmail: string;
   linked: { userId: Id<"users">; email: string; adult: boolean; notifications: boolean; role: string } | null;
@@ -114,6 +115,8 @@ async function handleError(c: Chat, e: unknown) {
       return await say(c, tt(c, "unlock.contactUnavailable"));
     case "NOT_AVAILABLE":
       return await say(c, tt(c, "profile.notAvailable"));
+    case "PAYMENTS_DISABLED":
+      return await say(c, tt(c, "pay.unavailable"));
     case "RATE_LIMITED":
       return await say(c, tt(c, "error.rateLimited"));
     case "STARS_UNAVAILABLE":
@@ -153,6 +156,128 @@ async function start(c: Chat, payload: string | undefined) {
   const extra = c.info.locale === "am" ? c.info.settings.welcomeAm : c.info.settings.welcomeEn;
   const status = c.info.linked ? tt(c, "welcome.linked", { email: c.info.linked.email }) : tt(c, "welcome.notLinked");
   await say(c, [tt(c, "welcome.title"), "", tt(c, "welcome.body"), extra ? `\n${extra}` : "", "", status].join("\n").replace(/\n{3,}/g, "\n\n"), menuKeyboard(c));
+  await plansMessage(c);
+}
+
+// ---------- Plans and manual payment ----------
+
+const esc = (s: string) => s.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch]!);
+const money = (amount: number, currency: string) => `${amount.toLocaleString("en-US")} ${currency === "ETB" ? "Birr" : currency}`;
+
+/** HTML-formatted message. Every dynamic value must go through `esc`. */
+async function sayHtml(c: Chat, html: string, keyboard?: InlineKeyboard) {
+  return await api(c, "sendMessage", {
+    chat_id: c.chatId,
+    text: html.slice(0, 4096),
+    parse_mode: "HTML",
+    reply_markup: keyboard,
+    link_preview_options: { is_disabled: true },
+  });
+}
+
+function supportButton(c: Chat) {
+  const url = process.env.TELEGRAM_SUPPORT_URL;
+  return url && isPublicHttps(url) ? { text: tt(c, "pay.support"), url } : null;
+}
+
+/** Every plan with its price and features, and one button per plan. */
+async function plansMessage(c: Chat) {
+  const m = await c.ctx.runQuery(internal.telegram.botData.membership, { telegramUserId: c.chatId });
+  if (m.plans.length === 0) return;
+  const blocks = m.plans.map((p) =>
+    [
+      `👇 <b>${esc(p.name)}</b>${p.isPopular ? ` · ${esc(tt(c, "pay.popular"))}` : ""}`,
+      `<b>${esc(money(p.price, p.currency))}</b>/${esc(tt(c, `pay.per.${p.interval}` as MessageKey))} · ${esc(tt(c, "pay.unlocks", { credits: p.credits }))}`,
+      ...p.features.map((f) => `  ✓ ${esc(f)}`),
+    ].join("\n"),
+  );
+  const planButtons = m.plans.map((p) => btn(p.name, { k: "plan", planId: p._id }));
+  const planRows: (typeof planButtons)[] = [];
+  for (let i = 0; i < planButtons.length; i += 3) planRows.push(planButtons.slice(i, i + 3));
+  await sayHtml(c, [`💎 <b>${esc(tt(c, "membership.choose"))}</b>`, "", blocks.join("\n\n"), "", `👇 ${esc(tt(c, "pay.pickPlan"))}`].join("\n"), rows(...planRows, [btn("☰", { k: "menu" })]));
+}
+
+/** A plan was tapped: ask for the payment method (or ask to link first). */
+async function choosePlan(c: Chat, planId: Id<"plans">) {
+  if (!c.info.linked) return await say(c, tt(c, "pay.linkFirst"), linkKeyboard(c));
+  if (!c.info.linked.adult) throw new ConvexError({ code: "ADULT_REQUIRED" });
+  const m = await c.ctx.runQuery(internal.telegram.botData.membership, { telegramUserId: c.chatId });
+  const plan = m.plans.find((p) => p._id === planId);
+  if (!plan) return await say(c, tt(c, "pay.planUnavailable"), rows([btn(tt(c, "menu.membership"), { k: "membership" })]));
+  const accounts = await c.ctx.runQuery(internal.telegram.botData.paymentAccounts, {});
+  if (accounts.length === 0) return await say(c, tt(c, "pay.unavailable"), rows([supportButton(c)], [btn("☰", { k: "menu" })]));
+  const methodButtons = accounts.map((a, i) => btn(a.label, { k: "payAcct", planId, accountIndex: i }));
+  const methodRows: (typeof methodButtons)[] = [];
+  for (let i = 0; i < methodButtons.length; i += 2) methodRows.push(methodButtons.slice(i, i + 2));
+  await sayHtml(
+    c,
+    `✅ <b>${esc(plan.name)}</b> ${esc(tt(c, "pay.selected"))}\n<b>${esc(money(plan.price, plan.currency))}</b>/${esc(tt(c, `pay.per.${plan.interval}` as MessageKey))}\n\n${esc(tt(c, "pay.chooseMethod"))} 👇`,
+    rows(...methodRows, [plan.starsPrice ? btn(tt(c, "membership.payStars", { stars: plan.starsPrice }), { k: "payStars", planId }) : null], [btn("☰", { k: "menu" })]),
+  );
+}
+
+/** A payment method was tapped: start the payment and show where to send the money. */
+async function payWithAccount(c: Chat, planId: Id<"plans">, accountIndex: number) {
+  if (!c.info.linked) return await say(c, tt(c, "pay.linkFirst"), linkKeyboard(c));
+  const accounts = await c.ctx.runQuery(internal.telegram.botData.paymentAccounts, {});
+  const account = accounts[accountIndex];
+  if (!account) return await choosePlan(c, planId);
+  const p = await c.ctx.runMutation(internal.telegram.botData.startManualPayment, { telegramUserId: c.chatId, planId });
+  const lines = [
+    `💎 <b>${esc(p.planName)}</b> — ${esc(money(p.amount, p.currency))}/${esc(tt(c, `pay.per.${p.interval}` as MessageKey))}`,
+    "",
+    `${esc(tt(c, "pay.payVia"))} <b>${esc(account.label)}</b>`,
+    "",
+    `👤 ${esc(tt(c, "pay.accountName"))}: ${esc(account.accountName)}`,
+    `🔢 ${esc(tt(c, "pay.accountNumber"))}: <code>${esc(account.accountNumber)}</code>`,
+    `🧾 ${esc(tt(c, "pay.code"))}: <code>${esc(p.reference)}</code>`,
+    account.instructions ? `\n${esc(account.instructions)}` : "",
+    "",
+    `<i>${esc(tt(c, "pay.tapToCopy"))}</i>`,
+    "",
+    esc(tt(c, "pay.afterPay")),
+  ];
+  await sayHtml(
+    c,
+    lines.join("\n").replace(/\n{3,}/g, "\n\n"),
+    rows([btn(tt(c, "pay.sendReceipt"), { k: "receipt", reference: p.reference, accountIndex }), supportButton(c)]),
+  );
+}
+
+const MAX_RECEIPT_BYTES = 8 * 1024 * 1024;
+const IMAGE_EXT: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+/** A photo (or image file) sent while the bot waits for a receipt. */
+async function receiptPhoto(c: Chat, m: TgMessage) {
+  const photo = m.photo?.length ? m.photo[m.photo.length - 1] : null;
+  const doc = m.document && /^image\/(jpeg|png|webp)$/.test(m.document.mime_type ?? "") ? m.document : null;
+  const file = photo ?? doc;
+  if (!file || (file.file_size ?? 0) > MAX_RECEIPT_BYTES) return await say(c, tt(c, "pay.badPhoto"), rows([btn(tt(c, "common.cancel"), { k: "menu" })]));
+  const info = await callTelegram<TgFile>("getFile", { file_id: file.file_id });
+  const token = botToken();
+  if (!info.file_path || !token || (info.file_size ?? 0) > MAX_RECEIPT_BYTES) return await say(c, tt(c, "pay.badPhoto"));
+  const res = await fetch(`https://api.telegram.org/file/bot${token}/${info.file_path}`);
+  if (!res.ok) return await say(c, tt(c, "pay.badPhoto"));
+  const bytes = await res.arrayBuffer();
+  if (bytes.byteLength > MAX_RECEIPT_BYTES) return await say(c, tt(c, "pay.badPhoto"));
+  // Telegram's file server doesn't send a reliable content type; derive it.
+  const type = doc?.mime_type ?? IMAGE_EXT[info.file_path.split(".").pop()?.toLowerCase() ?? ""] ?? "image/jpeg";
+  const storageId = await c.ctx.storage.store(new Blob([bytes], { type }));
+  const saved = await c.ctx.runMutation(internal.telegram.botData.setReceiptPhoto, { telegramUserId: c.chatId, storageId });
+  if (!saved.ok) return await say(c, saved.message ?? tt(c, "pay.badPhoto"));
+  // A caption that looks like a transaction ID saves a step.
+  const caption = m.caption?.trim();
+  if (caption && /^[A-Za-z0-9\-_/.#]{4,64}$/.test(caption)) return await receiptRef(c, caption);
+  await say(c, tt(c, "pay.sendRef"), rows([btn(tt(c, "common.cancel"), { k: "menu" })]));
+}
+
+/** The transaction ID typed after the receipt photo. */
+async function receiptRef(c: Chat, text: string) {
+  const payerName = [c.tg.first_name, c.tg.last_name].filter(Boolean).join(" ") || undefined;
+  const res = await c.ctx.runMutation(internal.telegram.botData.submitReceipt, { telegramUserId: c.chatId, transactionRef: text.trim(), payerName });
+  if (res.ok) return await say(c, tt(c, "pay.received", { reference: res.reference }), rows([supportButton(c)], [btn("☰", { k: "menu" })]));
+  if (res.retry) return await say(c, `${res.message}\n\n${tt(c, "pay.sendRef")}`, rows([btn(tt(c, "common.cancel"), { k: "menu" })]));
+  await say(c, res.message ?? tt(c, "pay.receiptClosed"), rows([supportButton(c)], [btn("☰", { k: "menu" })]));
 }
 
 async function discoverStep(c: Chat, direction: "next" | "prev" | "reset") {
@@ -235,13 +360,7 @@ async function membership(c: Chat) {
     lines.push(tt(c, "membership.planLine", { plan: p.name, price: `${p.currency} ${p.price}${p.starsPrice ? ` / ${p.starsPrice} ⭐` : ""}`, credits: p.credits }));
   }
   lines.push("", tt(c, "membership.perUnlock"), tt(c, "membership.renewNote"));
-  const keyboard = rows(
-    ...m.plans.map((p) => [
-      p.starsPrice ? btn(`${p.name} · ${tt(c, "membership.payStars", { stars: p.starsPrice })}`, { k: "payStars", planId: p._id }) : null,
-      websiteButton(`${p.name} · 🏦`, `/checkout?plan=${encodeURIComponent(p.code)}`),
-    ]),
-    [btn("☰", { k: "menu" })],
-  );
+  const keyboard = rows(...m.plans.map((p) => [btn(`💎 ${p.name}`, { k: "plan", planId: p._id })]), [btn("☰", { k: "menu" })]);
   await say(c, lines.join("\n"), keyboard);
 }
 
@@ -437,6 +556,19 @@ async function onCallback(c: Chat, cq: TgCallbackQuery, data: Callback) {
       if (!c.info.linked) throw new ConvexError({ code: "LINK_REQUIRED" });
       await c.ctx.runAction(internal.telegramPayments.sendBotInvoice, { telegramUserId: c.chatId, planId: data.planId as Id<"plans"> });
       break;
+    case "plan":
+      await choosePlan(c, data.planId as Id<"plans">);
+      break;
+    case "payAcct":
+      await payWithAccount(c, data.planId as Id<"plans">, data.accountIndex);
+      break;
+    case "receipt": {
+      if (!c.info.linked) throw new ConvexError({ code: "LINK_REQUIRED" });
+      const res = await c.ctx.runMutation(internal.telegram.botData.beginReceipt, { telegramUserId: c.chatId, reference: data.reference, accountIndex: data.accountIndex });
+      if (!res.ok) await say(c, tt(c, "pay.receiptClosed"), rows([btn(tt(c, "menu.membership"), { k: "membership" })]));
+      else await say(c, tt(c, "pay.sendPhoto"), rows([btn(tt(c, "common.cancel"), { k: "menu" })]));
+      break;
+    }
     case "unlocks":
       if (!c.info.linked) throw new ConvexError({ code: "LINK_REQUIRED" });
       await unlocksList(c);
@@ -510,6 +642,11 @@ export async function route(ctx: ActionCtx, u: TgUpdate) {
       if (m.successful_payment) return await successfulPayment(c, m); // never blocked by maintenance
       if (c.info.settings.maintenance) return await say(c, tt(c, "error.maintenance"));
       if (text.startsWith("/")) return await onCommand(c, text);
+      if (c.info.mode === "receipt_photo") {
+        if (m.photo || m.document) return await receiptPhoto(c, m);
+        return await say(c, tt(c, "pay.sendPhoto"), rows([btn(tt(c, "common.cancel"), { k: "menu" })]));
+      }
+      if (c.info.mode === "receipt_ref" && text) return await receiptRef(c, text);
       if (!text) return await showMenu(c);
       if (c.info.mode === "ai") return await aiMessage(c, text);
       if (c.info.mode === "report_note") return await finishReport(c, text);

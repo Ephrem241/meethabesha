@@ -156,48 +156,66 @@ export const submitProof = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
-    const p = await byReference(ctx, args.reference);
-    if (!p || p.userId !== user._id) throw new ConvexError("Payment not found.");
-    if (p.status !== "pending" || p.processedAt) throw new ConvexError("This payment is no longer open. Please start again from the plans page.");
-    if (p.proofSubmittedAt) throw new ConvexError("Proof was already submitted for this payment.");
-
-    const transactionRef = normalizeTransactionRef(args.transactionRef);
-    if (!/^[A-Z0-9\-_/.#]{4,64}$/.test(transactionRef)) {
-      throw new ConvexError("Enter the transaction ID exactly as shown on your receipt (4–64 letters or numbers).");
-    }
-    const sameRef = await ctx.db.query("payments").withIndex("by_transaction_ref", (q) => q.eq("payerTransactionRef", transactionRef)).collect();
-    if (sameRef.some((o) => o._id !== p._id && BLOCKING_STATUSES.has(o.status))) {
-      throw new ConvexError("This transaction ID has already been submitted. Please check it, or contact support.");
-    }
-
-    const account = await ctx.db.get(args.accountId);
-    if (!account || !account.isActive) throw new ConvexError("Please choose the account you paid to.");
-    const payerName = args.payerName?.trim().slice(0, 80) || undefined;
-
-    await validateUploadedImages(ctx, [args.storageId]);
-    const now = Date.now();
-    await ctx.db.patch(p._id, {
-      proofStorageId: args.storageId,
-      payerTransactionRef: transactionRef,
-      payerName,
-      paidTo: { label: account.label, accountNumber: account.accountNumber },
-      proofSubmittedAt: now,
-      updatedAt: now,
-    });
-    await logAudit(ctx, { action: "payment.proof_submitted", targetType: "payment", targetId: p._id, metadata: { reference: p.reference, transactionRef } });
-
-    const { supportEmail } = await getSettings(ctx);
-    if (supportEmail) {
-      await ctx.scheduler.runAfter(0, internal.payments.sendProofSubmittedEmail, {
-        to: supportEmail,
-        reference: p.reference,
-        planName: p.planSnapshot.name,
-        amount: p.amount,
-        currency: p.currency,
-      });
-    }
+    await submitProofFor(ctx, user, args);
   },
 });
+
+/** The payer's own open payment that still needs a receipt. Throws a friendly error otherwise. */
+export async function openPaymentFor(ctx: QueryCtx, user: Doc<"users">, reference: string) {
+  const p = await byReference(ctx, reference);
+  if (!p || p.userId !== user._id) throw new ConvexError("Payment not found.");
+  if (p.status !== "pending" || p.processedAt) throw new ConvexError("This payment is no longer open. Please start again from the plans page.");
+  if (p.proofSubmittedAt) throw new ConvexError("Proof was already submitted for this payment.");
+  return p;
+}
+
+/**
+ * Attaches a receipt and transaction ID to the payer's pending payment, putting
+ * it in the admin review queue. Shared by website checkout and the Telegram bot.
+ */
+export async function submitProofFor(
+  ctx: MutationCtx,
+  user: Doc<"users">,
+  args: { reference: string; storageId: Id<"_storage">; transactionRef: string; payerName?: string; accountId: Id<"paymentAccounts"> },
+) {
+  const p = await openPaymentFor(ctx, user, args.reference);
+
+  const transactionRef = normalizeTransactionRef(args.transactionRef);
+  if (!/^[A-Z0-9\-_/.#]{4,64}$/.test(transactionRef)) {
+    throw new ConvexError("Enter the transaction ID exactly as shown on your receipt (4–64 letters or numbers).");
+  }
+  const sameRef = await ctx.db.query("payments").withIndex("by_transaction_ref", (q) => q.eq("payerTransactionRef", transactionRef)).collect();
+  if (sameRef.some((o) => o._id !== p._id && BLOCKING_STATUSES.has(o.status))) {
+    throw new ConvexError("This transaction ID has already been submitted. Please check it, or contact support.");
+  }
+
+  const account = await ctx.db.get(args.accountId);
+  if (!account || !account.isActive) throw new ConvexError("Please choose the account you paid to.");
+  const payerName = args.payerName?.trim().slice(0, 80) || undefined;
+
+  await validateUploadedImages(ctx, [args.storageId]);
+  const now = Date.now();
+  await ctx.db.patch(p._id, {
+    proofStorageId: args.storageId,
+    payerTransactionRef: transactionRef,
+    payerName,
+    paidTo: { label: account.label, accountNumber: account.accountNumber },
+    proofSubmittedAt: now,
+    updatedAt: now,
+  });
+  await logAudit(ctx, { action: "payment.proof_submitted", targetType: "payment", targetId: p._id, metadata: { reference: p.reference, transactionRef } });
+
+  const { supportEmail } = await getSettings(ctx);
+  if (supportEmail) {
+    await ctx.scheduler.runAfter(0, internal.payments.sendProofSubmittedEmail, {
+      to: supportEmail,
+      reference: p.reference,
+      planName: p.planSnapshot.name,
+      amount: p.amount,
+      currency: p.currency,
+    });
+  }
+}
 
 export const getMyPayment = query({
   args: { reference: v.string() },

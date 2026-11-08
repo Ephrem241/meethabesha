@@ -3,6 +3,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
   billingInterval,
+  chatMode,
   consentStatus,
   manualHead,
   membershipTier,
@@ -494,7 +495,11 @@ export default defineSchema({
   telegramChatState: defineTable({
     telegramUserId: v.string(),
     locale,
-    mode: v.union(v.literal("menu"), v.literal("ai"), v.literal("report_note")),
+    mode: chatMode,
+    // Manual payment whose receipt the user is sending in chat (receipt_* modes).
+    pendingReceipt: v.optional(
+      v.object({ reference: v.string(), accountId: v.id("paymentAccounts"), proofStorageId: v.optional(v.id("_storage")) }),
+    ),
     discover: v.optional(
       v.object({
         cursor: v.union(v.string(), v.null()),

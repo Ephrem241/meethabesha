@@ -25,8 +25,15 @@ export type TgMessage = {
   chat: TgChat;
   date: number;
   text?: string;
+  caption?: string;
+  photo?: TgPhotoSize[];
+  document?: TgDocument;
   successful_payment?: TgSuccessfulPayment;
 };
+
+export type TgPhotoSize = { file_id: string; file_unique_id: string; width: number; height: number; file_size?: number };
+export type TgDocument = { file_id: string; file_unique_id: string; file_name?: string; mime_type?: string; file_size?: number };
+export type TgFile = { file_id: string; file_size?: number; file_path?: string };
 
 export type TgCallbackQuery = {
   id: string;

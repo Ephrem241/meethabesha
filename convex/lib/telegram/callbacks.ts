@@ -30,6 +30,9 @@ export type Callback =
   | { k: "aiReset" }
   | { k: "membership" }
   | { k: "payStars"; planId: string }
+  | { k: "plan"; planId: string }
+  | { k: "payAcct"; planId: string; accountIndex: number }
+  | { k: "receipt"; reference: string; accountIndex: number }
   | { k: "unlocks" }
   | { k: "settings" }
   | { k: "language" }
@@ -44,6 +47,8 @@ export type Callback =
 export const AGE_BANDS = ["21-25", "26-35", "36-45", "46-99"] as const;
 
 const ID = /^[a-z0-9]{10,40}$/;
+/** Payment codes made by `newReference` in convex/payments.ts. */
+const PAYMENT_REF = /^HH-[A-Z0-9]{6}$/;
 
 export function encodeCallback(c: Callback): string {
   switch (c.k) {
@@ -69,6 +74,9 @@ export function encodeCallback(c: Callback): string {
     case "aiReset": return "air";
     case "membership": return "ms";
     case "payStars": return `ps:${c.planId}`;
+    case "plan": return `pl:${c.planId}`;
+    case "payAcct": return `pa:${c.planId}:${c.accountIndex}`;
+    case "receipt": return `rc:${c.reference}:${c.accountIndex}`;
     case "unlocks": return "ul";
     case "settings": return "st";
     case "language": return "lg";
@@ -113,6 +121,9 @@ export function decodeCallback(data: string | undefined): Callback | null {
     case "air": return { k: "aiReset" };
     case "ms": return { k: "membership" };
     case "ps": return id(a) ? { k: "payStars", planId: a } : null;
+    case "pl": return id(a) ? { k: "plan", planId: a } : null;
+    case "pa": { const i = int(b); return id(a) && i !== null ? { k: "payAcct", planId: a, accountIndex: i } : null; }
+    case "rc": { const i = int(b); return a && PAYMENT_REF.test(a) && i !== null ? { k: "receipt", reference: a, accountIndex: i } : null; }
     case "ul": return { k: "unlocks" };
     case "st": return { k: "settings" };
     case "lg": return { k: "language" };
