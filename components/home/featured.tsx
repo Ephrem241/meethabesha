@@ -3,7 +3,7 @@
 import { useQuery } from "convex/react";
 import { ArrowRight, EyeOff, Users } from "lucide-react";
 import Link from "next/link";
-import { ProfileCard, ProfileCardSkeleton } from "@/components/profile/profile-card";
+import { LockedProfileCard, LockedProfileCardSkeleton } from "@/components/home/locked-profile-card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
@@ -11,12 +11,10 @@ import { api } from "@/convex/_generated/api";
 export function FeaturedProfiles() {
   // The free sample profiles (at most 4); everything else needs a plan.
   const profiles = useQuery(api.profiles.featured, { limit: 4 });
-  const favs = useQuery(api.favorites.myIds, {});
-  const favSet = new Set(favs ?? []);
   if (profiles === undefined) {
     return (
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => <ProfileCardSkeleton key={i} />)}
+        {Array.from({ length: 4 }).map((_, i) => <LockedProfileCardSkeleton key={i} />)}
       </div>
     );
   }
@@ -34,7 +32,7 @@ export function FeaturedProfiles() {
     <>
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         {profiles.map((p, i) => (
-          <ProfileCard key={p._id} profile={p} isFavorite={favSet.has(p._id)} priority={i < 2} />
+          <LockedProfileCard key={p._id} profile={p} priority={i < 2} />
         ))}
       </div>
       <p className="mx-auto mt-6 flex max-w-xl items-center justify-center gap-2 text-center text-xs text-muted">
