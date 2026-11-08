@@ -430,4 +430,40 @@ describe("profile inquiries: notifications", () => {
       delete process.env.EMAIL_FROM;
     }
   });
+
+  test("Telegram: staff get one ping per burst of member messages, members one per burst of replies; no message text", async () => {
+    vi.useFakeTimers();
+    const { t, admin, member, profileId } = await world();
+    process.env.TELEGRAM_BOT_TOKEN = "123:test";
+    process.env.SITE_URL = "https://meethabesha.test";
+    const calls = stubFetch();
+    const link = (userId: Id<"users">, telegramUserId: string) =>
+      t.run((ctx) => ctx.db.insert("telegramAccounts", { userId, telegramUserId, locale: "en", notifications: true, linkedVia: "website", linkedAt: Date.now() }));
+    await link(admin.id, "1001");
+    await link(member.id, "2002");
+    // Inquiry pings only (setup also sends a payment notice).
+    const sent = (chat: string) => calls.filter((c) => c.method === "sendMessage" && String(c.body?.chat_id) === chat && c.raw.includes("/inquiries/"));
+    try {
+      const { conversationId } = await member.as.mutation(api.profileInquiries.createProfileInquiry, { profileId, message: "Secret question" });
+      await member.as.mutation(api.profileInquiries.sendProfileInquiryMessage, { conversationId, content: "Another" });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(sent("1001")).toHaveLength(1);
+      expect(sent("1001")[0].raw).not.toContain("Secret question");
+      expect(sent("1001")[0].raw).toContain(`/admin/inquiries/${conversationId}`);
+
+      for (const text of ["One", "Two"]) await admin.as.mutation(api.profileInquiries.sendProfileInquiryMessage, { conversationId, content: text });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(sent("2002")).toHaveLength(1);
+      expect(sent("2002")[0].raw).toContain(`/dashboard/inquiries/${conversationId}`);
+
+      // After staff read it, the next member message pings again.
+      await admin.as.mutation(api.profileInquiries.markProfileInquiryAsRead, { conversationId });
+      await member.as.mutation(api.profileInquiries.sendProfileInquiryMessage, { conversationId, content: "Thanks" });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(sent("1001")).toHaveLength(2);
+    } finally {
+      delete process.env.TELEGRAM_BOT_TOKEN;
+      delete process.env.SITE_URL;
+    }
+  });
 });

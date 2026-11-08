@@ -2,9 +2,9 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalAction, internalMutation, internalQuery } from "../_generated/server";
 import { emailConfigured, sendEmail } from "../lib/email";
-import { t } from "../lib/i18n";
+import { t, type Locale } from "../lib/i18n";
 import { accountByUser } from "../lib/telegram/accounts";
-import { botConfigured, callTelegram, TelegramApiError } from "../lib/telegram/api";
+import { botConfigured, callTelegram, isPublicHttps, siteUrl, TelegramApiError } from "../lib/telegram/api";
 import type { InlineKeyboard } from "../lib/telegram/types";
 
 /**
@@ -136,6 +136,62 @@ export const paymentResult = internalAction({
       text = t(r.locale, "membership.paymentRejected", { plan: p.planName, reference: p.reference, reason: p.reason });
     else if (p.status === "refunded") text = t(r.locale, "membership.paymentRefunded", { reference: p.reference });
     if (text) await ctx.runAction(internal.telegram.notify.send, { telegramUserId: r.telegramUserId, text });
+  },
+});
+
+// ---------- Super VVIP profile inquiries ----------
+
+/** A URL button, only when the site has a public https address (Telegram rejects others). */
+function openButton(locale: Locale, path: string): InlineKeyboard | undefined {
+  const url = `${siteUrl()}${path}`;
+  return isPublicHttps(url) ? { inline_keyboard: [[{ text: t(locale, "inquiry.open"), url }]] } : undefined;
+}
+
+/** Active admins / super admins (the roles with inquiries.manage) who linked Telegram. */
+export const inquiryStaffRecipients = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const out: { telegramUserId: string; locale: Locale }[] = [];
+    for (const role of ["admin", "super_admin"] as const) {
+      const users = await ctx.db.query("users").withIndex("by_role", (q) => q.eq("role", role)).collect();
+      for (const u of users) {
+        if ((u.status ?? "active") !== "active") continue;
+        const account = await accountByUser(ctx, u._id);
+        if (account && !account.botBlocked) out.push({ telegramUserId: account.telegramUserId, locale: account.locale });
+      }
+    }
+    return out;
+  },
+});
+
+/** Tells staff on Telegram that a Super VVIP member wrote. Never includes message text. */
+export const inquiryToStaff = internalAction({
+  args: { conversationId: v.id("profileInquiries"), profileRef: v.string() },
+  handler: async (ctx, a) => {
+    if (!botConfigured()) return;
+    const staff = await ctx.runQuery(internal.telegram.notify.inquiryStaffRecipients, {});
+    for (const s of staff) {
+      await ctx.runAction(internal.telegram.notify.send, {
+        telegramUserId: s.telegramUserId,
+        text: t(s.locale, "inquiry.staffNew", { ref: a.profileRef }),
+        keyboard: openButton(s.locale, `/admin/inquiries/${a.conversationId}`),
+      });
+    }
+  },
+});
+
+/** Tells the member on Telegram that staff replied (respects their notification setting). */
+export const inquiryReplyToMember = internalAction({
+  args: { conversationId: v.id("profileInquiries"), userId: v.id("users"), profileRef: v.string() },
+  handler: async (ctx, a) => {
+    if (!botConfigured()) return;
+    const r = await ctx.runQuery(internal.telegram.notify.recipient, { userId: a.userId });
+    if (!r || !r.notifications || r.botBlocked) return;
+    await ctx.runAction(internal.telegram.notify.send, {
+      telegramUserId: r.telegramUserId,
+      text: t(r.locale, "inquiry.memberReply", { ref: a.profileRef }),
+      keyboard: openButton(r.locale, `/dashboard/inquiries/${a.conversationId}`),
+    });
   },
 });
 

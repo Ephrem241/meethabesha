@@ -76,6 +76,16 @@ async function appendMessage(
     adminUnread: side === "member" ? conv.adminUnread + 1 : conv.adminUnread,
     updatedAt: now,
   });
+  // Telegram ping, once per burst: only for the first unread message on the other side.
+  if (side === "member" && conv.adminUnread === 0) {
+    await ctx.scheduler.runAfter(0, internal.telegram.notify.inquiryToStaff, { conversationId: conv._id, profileRef: profileRef(conv.profileId) });
+  } else if (side === "admin" && conv.memberUnread === 0) {
+    await ctx.scheduler.runAfter(0, internal.telegram.notify.inquiryReplyToMember, {
+      conversationId: conv._id,
+      userId: conv.userId,
+      profileRef: profileRef(conv.profileId),
+    });
+  }
   return messageId;
 }
 

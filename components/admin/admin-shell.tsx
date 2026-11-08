@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { LogoMark } from "@/components/site/logo";
 import { Skeleton } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
+import { useAdminInquiryNotifications } from "@/hooks/use-inquiry-notifications";
 import { useViewer } from "@/hooks/use-viewer";
 import { siteConfig } from "@/lib/site";
 import { cn, humanize } from "@/lib/utils";
@@ -73,6 +74,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const { viewer, isLoading, isAuthenticated } = useViewer();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  useAdminInquiryNotifications(!!viewer?.isStaff && viewer.status === "active" && viewer.permissions.includes("inquiries.manage"));
   useEffect(() => {
     if (!isLoading && !isAuthenticated) router.replace("/login?next=/admin");
   }, [isLoading, isAuthenticated, router]);

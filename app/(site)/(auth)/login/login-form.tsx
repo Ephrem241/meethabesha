@@ -2,7 +2,6 @@
 
 import { useAuthActions } from "@convex-dev/auth/react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useConvexAuth } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -11,6 +10,7 @@ import { z } from "zod";
 import { AuthShell, safeNext } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
+import { useViewer } from "@/hooks/use-viewer";
 import { errorMessage } from "@/lib/errors";
 
 const schema = z.object({
@@ -20,21 +20,21 @@ const schema = z.object({
 
 export function LoginForm({ nextParam = null }: { nextParam?: string | null }) {
   const { signIn } = useAuthActions();
-  const { isAuthenticated } = useConvexAuth();
+  const { viewer } = useViewer();
   const router = useRouter();
   const next = safeNext(nextParam);
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, formState } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema) });
 
+  // Once signed in (now or earlier): staff go to the admin dashboard unless a page was asked for.
   useEffect(() => {
-    if (isAuthenticated) router.replace(next);
-  }, [isAuthenticated, next, router]);
+    if (viewer) router.replace(viewer.isStaff && !nextParam ? "/admin" : next);
+  }, [viewer, next, nextParam, router]);
 
   const onSubmit = handleSubmit(async (values) => {
     setError(null);
     try {
       await signIn("password", { email: values.email.toLowerCase(), password: values.password, flow: "signIn" });
-      router.replace(next);
     } catch (err) {
       setError(errorMessage(err) === "Something went wrong. Please try again." ? "Incorrect email or password." : errorMessage(err));
     }

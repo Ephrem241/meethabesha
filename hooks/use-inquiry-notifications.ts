@@ -62,3 +62,36 @@ export function useInquiryNotifications(enabled: boolean) {
     }
   }, [unread, pathname, router]);
 }
+
+/**
+ * Staff side: announces new Super VVIP messages in the admin dashboard with
+ * a toast, plus a browser notification when the tab is hidden and the browser
+ * already allows notifications. Never includes message text.
+ */
+export function useAdminInquiryNotifications(enabled: boolean) {
+  const unread = useQuery(api.profileInquiries.adminProfileInquiryUnreadCount, enabled ? {} : "skip");
+  const prev = useRef<number | undefined>(undefined);
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (unread === undefined) return;
+    const before = prev.current;
+    prev.current = unread;
+    if (before === undefined || unread <= before) return;
+    if (document.visibilityState === "hidden" && typeof Notification !== "undefined" && Notification.permission === "granted") {
+      const n = new Notification("New Super VVIP message", { body: "A member is waiting for a reply.", tag: "admin-profile-inquiry" });
+      n.onclick = () => {
+        window.focus();
+        router.push("/admin/inquiries");
+        n.close();
+      };
+    }
+    if (!pathname.startsWith("/admin/inquiries/")) {
+      toast("New Super VVIP message", {
+        description: "A member is waiting for a reply.",
+        action: { label: "View", onClick: () => router.push("/admin/inquiries") },
+      });
+    }
+  }, [unread, pathname, router]);
+}
