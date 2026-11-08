@@ -12,7 +12,8 @@ describe("plan benefits", () => {
         "Monthly subscription",
         "Priority support",
         "2 super vvip girls unlock",
+        "Unlock contacts you like",
       ]),
-    ).toEqual(["Monthly subscription", "Priority support", "2 super vvip girls unlock"]);
+    ).toEqual(["Monthly subscription", "Priority support", "Unlock contacts you like"]);
   });
 });
