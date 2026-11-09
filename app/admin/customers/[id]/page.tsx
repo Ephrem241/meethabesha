@@ -39,7 +39,7 @@ export default function CustomerDetailPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="break-all font-display text-2xl sm:text-3xl">{u.name || u.email || "Closed account"}</h1>
-          <p className="mt-1 break-all text-sm text-muted">{u.email} {u.phone && `· ${u.phone}`} · joined {formatDate(u.createdAt)}</p>
+          <p className="mt-1 break-all text-sm text-muted">{u.email} {u.username && `· username ${u.username}`} {u.phone && `· ${u.phone}`} · joined {formatDate(u.createdAt)}</p>
           <div className="mt-2 flex gap-2"><StatusBadge status={u.status} />{u.role !== "customer" && <StatusBadge status={u.role} />}</div>
           {suspended && u.suspendedReason && <p className="mt-2 text-sm text-error">Suspended: {u.suspendedReason}</p>}
         </div>

@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { logAudit } from "./lib/audit";
 import { subscriptionTier } from "./lib/access";
 import { purgeMemberInquiries } from "./lib/inquiries";
@@ -8,6 +8,7 @@ import { authUserId, getViewer, permissionsFor, requireUser, roleOf } from "./li
 import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
 import { accessibleCategories } from "./lib/tiers";
 import { removeLink } from "./lib/telegram/accounts";
+import { assertUsernameAvailable, normalizeUsername, USERNAME_RE, validateUsername } from "./lib/username";
 import { role } from "./lib/validators";
 
 /** The signed-in user with their role, permissions and a subscription summary. */
@@ -27,6 +28,7 @@ export const viewer = query({
       _id: user._id,
       name: user.name ?? null,
       email: user.email ?? null,
+      username: user.username ?? null,
       phone: user.phone ?? null,
       status,
       role: r,
@@ -61,6 +63,37 @@ export const updateMyAccount = mutation({
     const phone = args.phone?.trim() || undefined;
     if (phone && !/^\+?[0-9 ()-]{7,20}$/.test(phone)) throw new ConvexError("Please enter a valid phone number.");
     await ctx.db.patch(user._id, { name, phone });
+  },
+});
+
+/** Sets, changes or (with null / "") removes the signed-in user's private sign-in username. */
+export const setMyUsername = mutation({
+  args: { username: v.union(v.string(), v.null()) },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+    if (args.username === null || args.username.trim() === "") {
+      await ctx.db.patch(user._id, { username: undefined });
+      return null;
+    }
+    const username = validateUsername(args.username);
+    await assertUsernameAvailable(ctx, username, user._id);
+    await ctx.db.patch(user._id, { username });
+    return username;
+  },
+});
+
+/** Sign-in support: the email of the active account with this username, or null. */
+export const emailForUsername = internalQuery({
+  args: { username: v.string() },
+  handler: async (ctx, args) => {
+    const username = normalizeUsername(args.username);
+    if (!USERNAME_RE.test(username)) return null;
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_username", (q) => q.eq("username", username))
+      .first();
+    if (!user?.email || (user.status ?? "active") === "closed") return null;
+    return user.email;
   },
 });
 
@@ -119,6 +152,7 @@ export const closeMyAccount = mutation({
     await ctx.db.patch(user._id, {
       name: undefined,
       email: undefined,
+      username: undefined,
       phone: undefined,
       status: "closed",
       closedAt: now,

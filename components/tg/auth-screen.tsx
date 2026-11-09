@@ -12,7 +12,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Mini App authentication for Telegram users who haven't linked an account:
- * the existing email + password accounts (no Telegram-only accounts). After
+ * the existing email (or username) + password accounts (no Telegram-only accounts). After
  * sign-in the shell links this Telegram account using verified initData.
  */
 export function TgAuthScreen() {
@@ -30,7 +30,8 @@ export function TgAuthScreen() {
     e.preventDefault();
     setError(null);
     const em = email.trim().toLowerCase();
-    if (!EMAIL_RE.test(em)) return setError(t("tg.auth.email"));
+    // Sign-in takes an email or a username (resolved on the server); sign-up needs an email.
+    if (mode === "signUp" ? !EMAIL_RE.test(em) : !em) return setError(t(mode === "signUp" ? "tg.auth.email" : "tg.auth.emailOrUsername"));
     if (mode === "signUp" && !adult) return setError(t("adult.required"));
     setBusy(true);
     try {
@@ -74,8 +75,12 @@ export function TgAuthScreen() {
           </div>
         )}
         <div>
-          <TgLabel htmlFor="tg-email">{t("tg.auth.email")}</TgLabel>
-          <TgInput id="tg-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <TgLabel htmlFor="tg-email">{t(mode === "signIn" ? "tg.auth.emailOrUsername" : "tg.auth.email")}</TgLabel>
+          {mode === "signIn" ? (
+            <TgInput id="tg-email" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} />
+          ) : (
+            <TgInput id="tg-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          )}
         </div>
         <div>
           <TgLabel htmlFor="tg-password">{t("tg.auth.password")}</TgLabel>

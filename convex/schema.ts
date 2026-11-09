@@ -50,8 +50,11 @@ export default defineSchema({
     suspendedReason: v.optional(v.string()),
     // Set server-side at sign-up when the person confirms they are 21 or older.
     adultConfirmedAt: v.optional(v.number()),
+    // Optional private sign-in name, stored lowercased (see convex/lib/username.ts).
+    username: v.optional(v.string()),
   })
     .index("email", ["email"])
+    .index("by_username", ["username"])
     .index("phone", ["phone"])
     .index("by_role", ["role"]),
 

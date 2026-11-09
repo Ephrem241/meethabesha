@@ -17,6 +17,12 @@ const schema = z
   .object({
     name: z.string().trim().min(1, "Enter your name").max(80),
     email: z.string().trim().email("Enter a valid email"),
+    // Optional; checked again (and for uniqueness) on the server.
+    username: z
+      .string()
+      .trim()
+      .transform((s) => s.replace(/^@/, "").toLowerCase())
+      .refine((s) => s === "" || /^[a-z][a-z0-9_]{2,19}$/.test(s), "3–20 letters, numbers or _, starting with a letter"),
     password: z
       .string()
       .min(8, "At least 8 characters")
@@ -46,7 +52,14 @@ export function RegisterForm({ nextParam = null }: { nextParam?: string | null }
     setError(null);
     try {
       // `adult` is re-checked on the server; accounts can't be created without it.
-      await signIn("password", { name: v.name, email: v.email.toLowerCase(), password: v.password, flow: "signUp", adult: String(v.adult) });
+      await signIn("password", {
+        name: v.name,
+        email: v.email.toLowerCase(),
+        ...(v.username ? { username: v.username } : {}),
+        password: v.password,
+        flow: "signUp",
+        adult: String(v.adult),
+      });
       router.replace(next);
     } catch (err) {
       setError(errorMessage(err));
@@ -61,6 +74,9 @@ export function RegisterForm({ nextParam = null }: { nextParam?: string | null }
         </Field>
         <Field label="Email" htmlFor="email" error={e.email?.message}>
           <Input id="email" type="email" autoComplete="email" inputMode="email" aria-invalid={!!e.email} {...register("email")} />
+        </Field>
+        <Field label="Username (optional)" htmlFor="username" error={e.username?.message} hint="Sign in with it instead of your email. Never shown to other members.">
+          <Input id="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={21} aria-invalid={!!e.username} {...register("username")} />
         </Field>
         <Field label="Password" htmlFor="password" error={e.password?.message} hint="8+ characters with a letter and a number">
           <Input id="password" type="password" autoComplete="new-password" aria-invalid={!!e.password} {...register("password")} />

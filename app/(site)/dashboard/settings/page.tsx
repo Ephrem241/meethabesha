@@ -118,12 +118,14 @@ function InquiryNotificationsCard() {
 export default function SettingsPage() {
   const { viewer } = useViewer();
   const update = useMutation(api.users.updateMyAccount);
+  const setUsername = useMutation(api.users.setMyUsername);
   const close = useMutation(api.users.closeMyAccount);
   const reports = useQuery(api.reports.mine, {});
   const { signOut } = useAuthActions();
   const router = useRouter();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [username, setUsernameInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -132,6 +134,7 @@ export default function SettingsPage() {
     if (viewer) {
       setName(viewer.name ?? "");
       setPhone(viewer.phone ?? "");
+      setUsernameInput(viewer.username ?? "");
     }
   }, [viewer]);
 
@@ -149,6 +152,8 @@ export default function SettingsPage() {
             setBusy(true);
             try {
               await update({ name, phone: phone || undefined });
+              const u = username.trim().replace(/^@/, "").toLowerCase();
+              if (u !== (viewer.username ?? "")) setUsernameInput((await setUsername({ username: u || null })) ?? "");
               toast.success("Saved");
             } catch (err) {
               toast.error(errorMessage(err));
@@ -159,7 +164,8 @@ export default function SettingsPage() {
         >
           <Field label="Name" htmlFor="s-name"><Input id="s-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
           <Field label="Phone (optional)" htmlFor="s-phone" hint="Only used by support. Never shown to others."><Input id="s-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-          <Field label="Email" htmlFor="s-email" className="sm:col-span-2"><Input id="s-email" value={viewer.email ?? ""} disabled /></Field>
+          <Field label="Email" htmlFor="s-email"><Input id="s-email" value={viewer.email ?? ""} disabled /></Field>
+          <Field label="Username (optional)" htmlFor="s-username" hint="Sign in with it instead of your email. Never shown to other members."><Input id="s-username" value={username} onChange={(e) => setUsernameInput(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={21} /></Field>
           <div className="sm:col-span-2"><Button type="submit" loading={busy}>Save changes</Button></div>
         </form>
       </Card>

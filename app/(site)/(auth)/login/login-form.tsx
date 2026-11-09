@@ -14,7 +14,7 @@ import { useViewer } from "@/hooks/use-viewer";
 import { errorMessage } from "@/lib/errors";
 
 const schema = z.object({
-  email: z.string().trim().email("Enter a valid email"),
+  email: z.string().trim().min(1, "Enter your email or username"),
   password: z.string().min(1, "Enter your password"),
 });
 
@@ -36,15 +36,15 @@ export function LoginForm({ nextParam = null }: { nextParam?: string | null }) {
     try {
       await signIn("password", { email: values.email.toLowerCase(), password: values.password, flow: "signIn" });
     } catch (err) {
-      setError(errorMessage(err) === "Something went wrong. Please try again." ? "Incorrect email or password." : errorMessage(err));
+      setError(errorMessage(err) === "Something went wrong. Please try again." ? "Incorrect email/username or password." : errorMessage(err));
     }
   });
 
   return (
     <AuthShell title="Welcome back" subtitle="Sign in to unlock contacts and manage your plan." footer={<>New here? <Link href={`/register?next=${encodeURIComponent(next)}`} className="text-gold hover:underline">Create an account</Link></>}>
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        <Field label="Email" htmlFor="email" error={formState.errors.email?.message}>
-          <Input id="email" type="email" autoComplete="email" inputMode="email" aria-invalid={!!formState.errors.email} {...register("email")} />
+        <Field label="Email or username" htmlFor="email" error={formState.errors.email?.message}>
+          <Input id="email" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} aria-invalid={!!formState.errors.email} {...register("email")} />
         </Field>
         <Field label="Password" htmlFor="password" error={formState.errors.password?.message}>
           <Input id="password" type="password" autoComplete="current-password" aria-invalid={!!formState.errors.password} {...register("password")} />
