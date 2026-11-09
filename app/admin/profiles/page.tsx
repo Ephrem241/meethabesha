@@ -49,7 +49,7 @@ export default function AdminProfilesPage() {
         </Select>
       </FilterBar>
       {rows === undefined ? <TableSkeleton /> : (
-        <Table head={["Profile", "Status", "Verification", "Consent", "Photos", "Updated"]} empty={rows.length === 0}>
+        <Table head={["Profile", "Status", "Verification", "Consent", "Photos", "Unlocks", "Updated"]} empty={rows.length === 0}>
           {rows.map((p) => (
             <tr key={p._id} className="transition hover:bg-ivory/[0.03]">
               <Td>
@@ -75,6 +75,7 @@ export default function AdminProfilesPage() {
                   <span className="ml-2 text-xs text-gold">{p.hiddenPhotos} blurring…</span>
                 ) : null}
               </Td>
+              <Td className="tabular-nums">{p.unlockCount ?? <span className="text-muted">—</span>}</Td>
               <Td className="text-muted">{formatDate(p.updatedAt)}</Td>
             </tr>
           ))}

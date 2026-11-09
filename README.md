@@ -2,7 +2,8 @@
 
 A mobile-first, subscription-based premium profile directory for the Ethiopian market. Admins publish consent-verified,
 age-verified profiles. Visitors preview four free samples, and members buy a VIP, VVIP or Super VVIP membership to
-browse more profiles and unlock contact details. Faces are blurred in every photo, for everyone, at every level.
+browse more profiles, see their full photos and unlock contact details. Faces are blurred for visitors and for
+profiles a member's plan doesn't include.
 
 **Stack:** Next.js 15 · TypeScript · Tailwind CSS v4 · Convex (database, auth, storage, crons) · manual bank/Telebirr
 payments with admin approval · Resend email · Vitest
@@ -21,8 +22,8 @@ There are exactly three membership tiers, and access is cumulative:
   `canAccessCategory` in [`convex/lib/tiers.ts`](convex/lib/tiers.ts), and every query, mutation and image request
   goes through [`convex/lib/access.ts`](convex/lib/access.ts). The UI never decides access.
 - Up to 4 admin-selected profiles are free samples. Anyone can preview them.
-- Membership controls which profiles are visible and how many contacts can be unlocked. It never changes photos:
-  every photo is face-blurred for every customer (see [Face blurring](#face-blurring)).
+- Membership controls which profiles are visible, how many contacts can be unlocked, and whose photos are shown
+  unblurred: a member sees the originals of every profile their tier covers (see [Face blurring](#face-blurring)).
 - Each unique profile costs one unlock, once per user. Repeat requests are free and never double-charge. Unlocks
   record the member's tier and the profile's category.
 - Contact details are shown only while the member's current membership covers the profile. Expired or
@@ -32,8 +33,9 @@ There are exactly three membership tiers, and access is cumulative:
 
 ## Face blurring
 
-Face blurring is a global rule. Every customer, on every page and at every membership level, only ever receives a
-face-blurred derivative made **on the server**. Nobody can switch it off.
+Visitors, and members whose tier doesn't cover a profile, only ever receive a face-blurred derivative made **on the
+server**. Members with an active membership that covers the profile's category see the unblurred originals (see
+"member original" tokens below).
 
 - **Uploads:** admins upload originals only, through `/admin` or the demo seed script. Clients cannot supply a blurred
   copy. Each original is stored privately and queued for [`convex/imaging/pipeline.ts`](convex/imaging/pipeline.ts),
@@ -49,7 +51,8 @@ face-blurred derivative made **on the server**. Nobody can switch it off.
   stay untouched. The output is a re-encoded JPEG with all metadata (EXIF, GPS) stripped.
 - **Quarantine:** a photo is hidden until its derivative exists. If no face is found or processing fails, it is
   quarantined: hidden, with any earlier derivative deleted. An admin then places the blur by hand or blurs the whole
-  photo. There is no way to publish without a server-applied blur.
+  photo. There is no way to publish without a server-applied blur, and quarantined photos are never served to
+  anyone but staff, original or not.
 - **Reprocessing:** `BLUR_VERSION` in [`convex/lib/photos.ts`](convex/lib/photos.ts) records which algorithm made each
   derivative. Bump it when the blur changes. A cron (`photos.reprocessOutdated`) then redoes every older photo, a few at
   a time, while the current versions stay live. Hand-placed blurs are kept.
@@ -59,12 +62,14 @@ face-blurred derivative made **on the server**. Nobody can switch it off.
 Customers never receive raw storage URLs. Every photo is served by `GET <CONVEX_SITE_URL>/img?t=<token>`
 ([`convex/images.ts`](convex/images.ts)):
 
-- **Preview tokens** point at a live blurred derivative, the only kind customers get. They are stable, so server
-  rendering and link previews work. They stop working once the profile is unpublished, photo consent is withdrawn, or
-  the photo is quarantined or replaced.
+- **Preview tokens** point at a live blurred derivative. They are stable, so server rendering and link previews work.
+  They stop working once the profile is unpublished, photo consent is withdrawn, or the photo is quarantined or
+  replaced.
+- **Member original tokens** come from the `images.originals` query, only for members whose active tier covers the
+  profile. They are bound to the member, expire after 10–15 minutes, and are re-checked against the member's current
+  subscription on every request, so expiry or a downgrade cuts access immediately.
 - **Staff tokens** expire after 10–15 minutes. Originals need `profiles.write` (admins); moderators only see
   derivatives.
-- There is no token kind that serves an original to a customer.
 
 Every request is re-authorized against the live database, so revoking access takes effect immediately.
 
@@ -213,7 +218,8 @@ See [`.env.example`](.env.example).
    `npx convex run --prod migrations:backfillMembershipTiers`. Then check that every plan in `/admin/plans` shows a tier,
    and verify the age of each published profile on its admin page.
 5. **After upgrading to server-side face blurring:**
-   - Remove plan features that promise unblurred photos: `npx convex run --prod migrations:removeUnblurredPhotoClaims`.
+   - Don't run `migrations:removeUnblurredPhotoClaims` any more: members see unblurred photos again, so plans may
+     advertise them (edit plan features in `/admin/plans`).
    - Existing photos stay live and are reprocessed on the server automatically within about an hour (a cron handles
      them in batches). To start straight away, run `npx convex run --prod photos:reprocessAll`.
    - Afterwards, check `/admin/profiles` for photos marked "need review" (no face found). They stay hidden until you

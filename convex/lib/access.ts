@@ -22,8 +22,8 @@ import {
  * - Every profile has a category (VIP, VVIP, SUPER_VVIP). An active membership
  *   opens its own category and every lower one (`canAccessCategory`). That is
  *   "premium access": browsing the profile, contact unlocking, saved contacts.
- * - Photos are face-blurred for everyone, at every level: membership never
- *   grants original photos (see lib/photos.ts and images.ts).
+ * - Photos are face-blurred for visitors. Premium access also shows the
+ *   unblurred originals of that profile (see images.ts `originals`).
  * - Staff see everything when browsing.
  * - Expired, cancelled or replaced subscriptions grant nothing; nor does a past
  *   unlock on its own.
@@ -76,7 +76,7 @@ export function allowedCategories(access: Access): MembershipTier[] {
 /**
  * Premium access to a profile: viewing it beyond the free samples and its
  * contact details. Requires an active membership whose tier covers the
- * profile's category (or staff). Never grants original photos.
+ * profile's category (or staff). Also grants its unblurred original photos.
  */
 export function canAccessPremium(access: Access, p: Doc<"profiles">) {
   return access.staff || canAccessCategory(access.tier, categoryOf(p));

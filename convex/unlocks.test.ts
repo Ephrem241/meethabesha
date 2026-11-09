@@ -180,5 +180,34 @@ describe("contact unlocking", () => {
     await admin.as.mutation(api.admin.setCustomerStatus, { userId: customer.id, status: "suspended", reason: "Abuse" });
     expect(await errorCode(customer.as.mutation(api.unlocks.unlock, { profileId }))).toBe("SUSPENDED");
   });
+
+  test("admins see how many unlocks each profile received; repeats don't double count", async () => {
+    const t = setup();
+    const plans = await seedPlans(t);
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const a = await insertProfile(t, admin.id, { name: "Profile A" });
+    const b = await insertProfile(t, admin.id, { name: "Profile B" });
+    const c1 = await createUser(t, { email: "c1@test.local" });
+    const c2 = await createUser(t, { email: "c2@test.local" });
+    await subscribe(t, c1.as, plans.vip);
+    await subscribe(t, c2.as, plans.vip);
+    await c1.as.mutation(api.unlocks.unlock, { profileId: a });
+    await c1.as.mutation(api.unlocks.unlock, { profileId: a }); // repeat: free, not counted again
+    await c2.as.mutation(api.unlocks.unlock, { profileId: a });
+    await c2.as.mutation(api.unlocks.unlock, { profileId: b });
+
+    const report = await admin.as.query(api.unlocks.adminByProfile, {});
+    expect(report.total).toBe(3);
+    expect(report.truncated).toBe(false);
+    expect(report.profiles.map((p) => [p.profileName, p.unlocks, p.web])).toEqual([
+      ["Profile A", 2, 2],
+      ["Profile B", 1, 1],
+    ]);
+
+    const list = await admin.as.query(api.adminProfiles.list, {});
+    expect(Object.fromEntries(list.map((p) => [p.displayName, p.unlockCount]))).toEqual({ "Profile A": 2, "Profile B": 1 });
+
+    expect(await errorCode(c1.as.query(api.unlocks.adminByProfile, {}))).not.toBeNull();
+  });
 });
 

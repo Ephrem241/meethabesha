@@ -167,7 +167,7 @@ export default function AdminProfileDetail() {
           )}
           {p.publicationStatus === "published" && (
             <div className="mt-4 rounded-xl bg-midnight/40 p-4 ring-1 ring-line">
-              <Switch checked={p.featured} disabled={busy === "feature"} onCheckedChange={(v) => run("feature", () => setFeatured({ id, featured: v }), v ? "Now a free sample" : "No longer a free sample")} label="Free sample on homepage" description="Exactly 4 profiles at most. Anyone can preview them without a membership; unlocking still needs a membership that covers the profile's category. Faces are blurred for everyone." />
+              <Switch checked={p.featured} disabled={busy === "feature"} onCheckedChange={(v) => run("feature", () => setFeatured({ id, featured: v }), v ? "Now a free sample" : "No longer a free sample")} label="Free sample on homepage" description="Exactly 4 profiles at most. Anyone can preview them without a membership; unlocking still needs a membership that covers the profile's category. Faces stay blurred for visitors." />
             </div>
           )}
         </Card>
@@ -188,8 +188,8 @@ export default function AdminProfileDetail() {
           )}
         </div>
         <p className="mt-1 text-sm text-muted">
-          Every customer, at every membership level, sees only the server-blurred photo: each head is blurred from the hair to the chin and the body stays visible.
-          Originals are never shown to customers. A photo stays hidden until the server has blurred it; if no face is found it&apos;s held for review. Use the eye icon to compare, and “Place” to choose the blur spot yourself.
+          Visitors and members whose plan doesn&apos;t include this profile see the server-blurred photo: each head is blurred from the hair to the chin and the body stays visible.
+          Members whose active membership includes this profile&apos;s category see the originals. A photo stays hidden until the server has blurred it; if no face is found it&apos;s held for review. Use the eye icon to compare, and “Place” to choose the blur spot yourself.
         </p>
         {photos.length === 0 ? <p className="mt-3 text-sm text-muted">No photos yet. A monogram is shown publicly instead.</p> : (
           <div className="mt-4 grid grid-cols-1 gap-3 min-[440px]:grid-cols-2 sm:grid-cols-4">

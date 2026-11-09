@@ -6,6 +6,7 @@ import { RotateCcw, SendHorizontal, ShieldCheck, Sparkles } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { TgProfileTile } from "@/components/tg/profile-tile";
+import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 import { useTelegram } from "@/components/tg/telegram-provider";
 import { TgButton, TgHeader, TgSkeleton } from "@/components/tg/ui";
 import { api } from "@/convex/_generated/api";
@@ -40,6 +41,7 @@ function TgAssistant() {
   }, [history, busy]);
 
   const bubbles: Bubble[] = [...(history ?? []).map((h) => ({ key: h.key, role: h.role, text: h.text, profiles: h.profiles })), ...local];
+  const originals = useAuthorizedPhotos(bubbles.flatMap((b) => b.profiles.map((p) => p._id)));
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [bubbles.length]);
@@ -108,7 +110,7 @@ function TgAssistant() {
                 </div>
                 {b.profiles.length > 0 && (
                   <div className="mt-2.5 grid w-full grid-cols-2 gap-2.5">
-                    {b.profiles.map((p) => <TgProfileTile key={p._id} profile={p} reason={b.reasons?.[p._id]} />)}
+                    {b.profiles.map((p) => <TgProfileTile key={p._id} profile={p} reason={b.reasons?.[p._id]} originalUrl={originals[p._id]?.[0]} />)}
                   </div>
                 )}
               </motion.div>

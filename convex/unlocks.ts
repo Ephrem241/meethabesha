@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { canAccessPremium, canViewProfile, getAccess, getMemberAccess } from "./lib/access";
 import { sessionChannel } from "./lib/channel";
@@ -87,6 +88,44 @@ export const statusForProfile = query({
 export const myUnlocks = query({
   args: {},
   handler: async (ctx) => await unlockHistory(ctx, await requireUser(ctx)),
+});
+
+// Unlocks scanned for the per-profile report (newest first).
+const BY_PROFILE_SCAN = 5000;
+
+/**
+ * How many contact unlocks each profile has received, most unlocked first,
+ * with the split by platform. Counts the most recent BY_PROFILE_SCAN unlocks;
+ * `truncated` says when there were more.
+ */
+export const adminByProfile = query({
+  args: {},
+  handler: async (ctx) => {
+    await requirePermission(ctx, "unlocks.read");
+    const rows = await ctx.db.query("contactUnlocks").withIndex("by_unlocked").order("desc").take(BY_PROFILE_SCAN + 1);
+    const truncated = rows.length > BY_PROFILE_SCAN;
+    const counts = new Map<Id<"profiles">, { unlocks: number; lastUnlockedAt: number; web: number; telegram_bot: number; telegram_miniapp: number }>();
+    for (const u of rows.slice(0, BY_PROFILE_SCAN)) {
+      const c = counts.get(u.profileId) ?? { unlocks: 0, lastUnlockedAt: u.unlockedAt, web: 0, telegram_bot: 0, telegram_miniapp: 0 };
+      c.unlocks += 1;
+      c.lastUnlockedAt = Math.max(c.lastUnlockedAt, u.unlockedAt);
+      c[u.source ?? "web"] += 1;
+      counts.set(u.profileId, c);
+    }
+    const profiles = await Promise.all(
+      [...counts.entries()].map(async ([profileId, c]) => {
+        const p = await ctx.db.get(profileId);
+        return {
+          profileId,
+          profileName: p?.displayName ?? "(deleted profile)",
+          category: p ? categoryOf(p) : null,
+          ...c,
+        };
+      }),
+    );
+    profiles.sort((a, b) => b.unlocks - a.unlocks || b.lastUnlockedAt - a.lastUnlockedAt);
+    return { profiles, truncated, total: Math.min(rows.length, BY_PROFILE_SCAN) };
+  },
 });
 
 export const adminList = query({

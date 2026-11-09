@@ -29,7 +29,7 @@ export const en = {
   // ---------- Welcome / start ----------
   "welcome.title": "Welcome to {site}",
   "welcome.body":
-    "Discover verified, consent-first profiles from the Habesha community. Faces are blurred in every photo and contact details are shared only with consent.\n\nYou must be 21 or older to use {site}.",
+    "Discover verified, consent-first profiles from the Habesha community. Faces are blurred for visitors, members see full photos, and contact details are shared only with consent.\n\nYou must be 21 or older to use {site}.",
   "welcome.linked": "Signed in as {email}.",
   "welcome.notLinked": "Link your {site} account to browse with your membership and keep your unlocks in sync.",
   "welcome.adultNotice": "21+ only. By continuing you confirm you are an adult.",
@@ -103,7 +103,7 @@ export const en = {
   "profile.category": "{tier} profile",
   "profile.notAvailable": "This profile is not available.",
   "profile.about": "About",
-  "profile.photosBlurred": "Faces are blurred in every photo, for everyone.",
+  "profile.photosBlurred": "Faces are blurred in this preview. A membership that includes this profile shows the full photos.",
 
   // ---------- Unlock ----------
   "unlock.confirm":
@@ -259,7 +259,7 @@ export const en = {
   "tg.auth.mismatch": "This Telegram account isn't linked to the signed-in account. Please sign in again.",
   "tg.welcome.start": "Start discovering",
   "tg.welcome.point1": "Verified, consent-first profiles",
-  "tg.welcome.point2": "Faces blurred in every photo",
+  "tg.welcome.point2": "Full photos with a membership",
   "tg.welcome.point3": "Your unlocks work on the website and in Telegram",
   "tg.membership.payStars": "Pay with Stars",
   "tg.membership.payBank": "Pay by bank transfer on the website",

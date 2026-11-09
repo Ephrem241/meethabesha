@@ -4,7 +4,7 @@ import { siteConfig } from "@/lib/site";
 
 const TRUST = [
   { icon: BadgeCheck, t: "Verified, consent-first profiles", d: "Every profile is created by our team with the person's permission." },
-  { icon: EyeOff, t: "Faces always blurred", d: "Every photo is face-blurred for everyone, at every membership level." },
+  { icon: EyeOff, t: "Private by default", d: "Faces are blurred for visitors. Members see full photos of the profiles their membership includes." },
   { icon: Lock, t: "Contact details stay private", d: "Revealed only when a member unlocks a profile." },
 ];
 

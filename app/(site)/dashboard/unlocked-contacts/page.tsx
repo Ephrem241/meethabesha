@@ -9,11 +9,13 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader, Skeleton } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
 import { TIER_LABEL } from "@/convex/lib/tiers";
+import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 import { formatDate } from "@/lib/utils";
 import { ContactDetails } from "@/components/profile/contact-details";
 
 export default function UnlockedContactsPage() {
   const rows = useQuery(api.unlocks.myUnlocks, {});
+  const originals = useAuthorizedPhotos((rows ?? []).map((r) => r.profileId));
   return (
     <>
       <PageHeader
@@ -28,7 +30,7 @@ export default function UnlockedContactsPage() {
           {rows.map((r) => (
             <li key={r._id} className="surface overflow-hidden">
               <div className="flex items-center gap-4 p-4">
-                <ProfilePhoto src={r.photoUrl} name={r.displayName} sizes="56px" className="size-14 shrink-0 rounded-2xl" monogramClassName="text-xl" />
+                <ProfilePhoto src={originals[r.profileId]?.[0] ?? r.photoUrl} unoptimized={!!originals[r.profileId]?.[0]} name={r.displayName} sizes="56px" className="size-14 shrink-0 rounded-2xl" monogramClassName="text-xl" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate font-medium">{r.displayName}</span>

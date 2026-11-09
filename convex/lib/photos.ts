@@ -5,11 +5,12 @@ import type { MutationCtx } from "../_generated/server";
 /**
  * Global face-blur rules for profile photos.
  *
- * Customers (at every membership level) only ever receive the face-blurred
- * derivative of a photo, produced on the server by convex/imaging. Originals
- * stay private to staff with profiles.write. A photo is shown to customers
- * only when `isPublishable` says so; every customer-facing image path
- * (profile data, preview URLs, the /img endpoint) goes through it.
+ * Visitors receive the face-blurred derivative of a photo, produced on the
+ * server by convex/imaging. Originals go only to staff with profiles.write and
+ * to members whose active membership covers the profile (images.originals). A
+ * photo is shown to customers only when `isPublishable` says so; every
+ * customer-facing image path (profile data, preview and original URLs, the
+ * /img endpoint) goes through it.
  */
 
 /**

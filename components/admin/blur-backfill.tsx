@@ -38,7 +38,7 @@ export function PhotoProcessingBanner({ canWrite }: { canWrite: boolean }) {
         <p className="flex items-start gap-2 text-muted">
           <ScanFace className="mt-0.5 size-4 shrink-0 text-gold" />
           <span>
-            Faces are blurred on the server for every photo; customers only ever see the blurred version.{" "}
+            Faces are blurred on the server for every photo; visitors see the blurred version, members see originals of the profiles their plan includes.{" "}
             <span className="inline-flex flex-wrap gap-x-3 text-ivory/85">
               <span className="inline-flex items-center gap-1"><CheckCircle2 className="size-3.5 text-success" /> {counts.live} live</span>
               {counts.processing > 0 && <span className="inline-flex items-center gap-1"><Loader2 className="size-3.5 animate-spin text-gold" /> {counts.processing} processing</span>}

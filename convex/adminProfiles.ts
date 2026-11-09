@@ -209,9 +209,13 @@ export const list = query({
     const s = args.search?.trim().toLowerCase();
     if (s) rows = rows.filter((r) => r.searchText.includes(s));
     const canSeeConsent = hasPermission(viewer, "consent.review");
+    const canSeeUnlocks = hasPermission(viewer, "unlocks.read");
     return await Promise.all(
       rows.map(async (p) => {
         const c = canSeeConsent ? await getContact(ctx, p._id) : null;
+        const unlockCount = canSeeUnlocks
+          ? (await ctx.db.query("contactUnlocks").withIndex("by_profile", (q) => q.eq("profileId", p._id)).collect()).length
+          : null;
         // Thumbnails show the blurred derivative (originals only on the detail page, for admins).
         const thumb = p.photos.find((ph) => ph.blurredStorageId)?.blurredStorageId;
         const main = thumb ? await staffPhotoUrl(viewer._id, p._id, thumb, args.bucket) : null;
@@ -231,6 +235,8 @@ export const list = query({
           mainPhotoUrl: main,
           consentStatus: c?.consentStatus ?? null,
           ageVerified: c ? !!c.ageVerifiedAt : null,
+          // Contact unlocks this profile has received (one per member), when the viewer may see unlocks.
+          unlockCount,
           isDemo: p.isDemo ?? false,
           updatedAt: p.updatedAt,
         };

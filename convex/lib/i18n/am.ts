@@ -31,7 +31,7 @@ export const am: Record<MessageKey, string> = {
   // ---------- Welcome / start ----------
   "welcome.title": "እንኳን ወደ {site} በደህና መጡ",
   "welcome.body":
-    "ከሐበሻ ማህበረሰብ የተረጋገጡ እና በፈቃድ ላይ የተመሰረቱ መገለጫዎችን ያግኙ። በእያንዳንዱ ፎቶ ፊቶች ይደበዝዛሉ፤ የመገናኛ መረጃም የሚጋራው በፈቃድ ብቻ ነው።\n\n{site}ን ለመጠቀም ዕድሜዎ 21 ዓመት ወይም ከዚያ በላይ መሆን አለበት።",
+    "ከሐበሻ ማህበረሰብ የተረጋገጡ እና በፈቃድ ላይ የተመሰረቱ መገለጫዎችን ያግኙ። ለጎብኚዎች ፊቶች ይደበዝዛሉ፤ አባላት ሙሉ ፎቶዎችን ያያሉ፤ የመገናኛ መረጃም የሚጋራው በፈቃድ ብቻ ነው።\n\n{site}ን ለመጠቀም ዕድሜዎ 21 ዓመት ወይም ከዚያ በላይ መሆን አለበት።",
   "welcome.linked": "እንደ {email} ገብተዋል።",
   "welcome.notLinked": "በአባልነትዎ ለማሰስ እና የከፈቷቸውን መረጃዎች ለማመሳሰል የ{site} መለያዎን ያገናኙ።",
   "welcome.adultNotice": "ለ21+ ብቻ። በመቀጠልዎ አዋቂ መሆንዎን ያረጋግጣሉ።",
@@ -105,7 +105,7 @@ export const am: Record<MessageKey, string> = {
   "profile.category": "የ{tier} መገለጫ",
   "profile.notAvailable": "ይህ መገለጫ አይገኝም።",
   "profile.about": "ስለ",
-  "profile.photosBlurred": "በእያንዳንዱ ፎቶ ፊቶች ለሁሉም ይደበዝዛሉ።",
+  "profile.photosBlurred": "በዚህ ቅድመ እይታ ፊቶች ደብዝዘዋል። ይህን መገለጫ የሚያካትት አባልነት ሙሉ ፎቶዎችን ያሳያል።",
 
   // ---------- Unlock ----------
   "unlock.confirm":
@@ -261,7 +261,7 @@ export const am: Record<MessageKey, string> = {
   "tg.auth.mismatch": "ይህ የቴሌግራም መለያ ከገቡበት መለያ ጋር አልተገናኘም። እባክዎ እንደገና ይግቡ።",
   "tg.welcome.start": "ማሰስ ይጀምሩ",
   "tg.welcome.point1": "የተረጋገጡ፣ በፈቃድ ላይ የተመሰረቱ መገለጫዎች",
-  "tg.welcome.point2": "በእያንዳንዱ ፎቶ ፊቶች ይደበዝዛሉ",
+  "tg.welcome.point2": "በአባልነት ሙሉ ፎቶዎች",
   "tg.welcome.point3": "የከፈቷቸው መገናኛዎች በድረ-ገጹም በቴሌግራምም ይሰራሉ",
   "tg.membership.payStars": "በStars ይክፈሉ",
   "tg.membership.payBank": "በድረ-ገጹ በባንክ ማስተላለፍ ይክፈሉ",

@@ -7,6 +7,7 @@ import {
   addPhotoPair,
   createUser,
   decodeImageUrl,
+  expireSubscriptions,
   fetchImage,
   insertProfile,
   rawStorageUrl,
@@ -20,17 +21,17 @@ import {
 } from "./testHelpers.test-utils";
 
 /**
- * Direct image access. Customers, at every membership level, can only ever be
- * served the server-made face-blurred derivative, and only while it is live.
- * Originals are reachable only by staff with profiles.write, through
- * short-lived signed URLs re-authorized on every request.
+ * Direct image access. Profile data only carries the server-made face-blurred
+ * derivative. Unblurred originals are reachable only by members whose active
+ * tier covers the profile (images.originals, "o" tokens) and by staff with
+ * profiles.write, through short-lived signed URLs re-authorized on every
+ * request.
  */
 
 const bucket = () => Math.floor(Date.now() / 300_000);
 
-/** Signs the retired member-original ("o") token shape, as an attacker holding the secret's output might replay it. */
 function signMemberOriginal(g: { userId: string; profileId: string; storageId: string; expiresAt: number }) {
-  return signImageGrant({ kind: "o", ...g } as unknown as ImageGrant);
+  return signImageGrant({ kind: "o", ...g } satisfies ImageGrant);
 }
 
 async function world() {
@@ -63,7 +64,7 @@ async function storedBytes(t: T, id: Id<"_storage">) {
 }
 
 describe("signed image URLs", () => {
-  test("members of every tier only receive blurred derivatives, never originals", async () => {
+  test("profile data only carries blurred derivatives, never originals", async () => {
     const w = await world();
     const originals = Object.values(w.photos).map((p) => p.original).concat(w.samplePhoto.original);
     for (const tier of MEMBERSHIP_TIERS) {
@@ -82,17 +83,71 @@ describe("signed image URLs", () => {
     }
   });
 
-  test("a correctly signed member-original token is refused for every tier, even Super VVIP", async () => {
+  test("members get unblurred originals exactly for the categories their tier covers", async () => {
     const w = await world();
+    const covers: Record<MembershipTier, MembershipTier[]> = {
+      VIP: ["VIP"],
+      VVIP: ["VIP", "VVIP"],
+      SUPER_VVIP: ["VIP", "VVIP", "SUPER_VVIP"],
+    };
+    const ids = [...MEMBERSHIP_TIERS.map((c) => w.profiles[c]), w.sample];
     for (const tier of MEMBERSHIP_TIERS) {
-      for (const c of MEMBERSHIP_TIERS) {
-        const token = await signMemberOriginal({ userId: w.members[tier].id, profileId: w.profiles[c], storageId: w.photos[c].original, expiresAt: Date.now() + 60_000 });
-        expect(await verifyImageToken(token)).toBeNull();
-        const res = await fetchImage(w.t, imageUrl(token));
-        expect(res.status, `${tier} → ${c}`).toBe(403);
-        expect(res.headers.get("content-type")).not.toMatch(/^image\//);
+      const out = await w.members[tier].as.query(api.images.originals, { profileIds: ids, bucket: bucket(), mainOnly: false });
+      expect(Object.keys(out).sort(), tier).toEqual(
+        [...covers[tier].map((c) => w.profiles[c]), ...(tier === "SUPER_VVIP" ? [w.sample] : [])].sort(),
+      );
+      for (const c of covers[tier]) {
+        const [url] = out[w.profiles[c]];
+        expect(decodeImageUrl(url).kind).toBe("o");
+        const res = await fetchImage(w.t, url);
+        expect(res.status, `${tier} → ${c}`).toBe(200);
+        expect(res.headers.get("cache-control")).toMatch(/^private/);
+        expect(await bodyBytes(res)).toEqual(await storedBytes(w.t, w.photos[c].original));
       }
     }
+  });
+
+  test("visitors, free users and uncovered tiers get no originals, and forged member tokens are refused", async () => {
+    const w = await world();
+    const free = await createUser(w.t, { email: "free@test.local" });
+    const ids = MEMBERSHIP_TIERS.map((c) => w.profiles[c]);
+    expect(await w.t.query(api.images.originals, { profileIds: ids, bucket: bucket() })).toEqual({});
+    expect(await free.as.query(api.images.originals, { profileIds: ids, bucket: bucket() })).toEqual({});
+
+    // A correctly signed "o" token still fails when the membership doesn't cover the category.
+    const vipOnSuper = await signMemberOriginal({ userId: w.members.VIP.id, profileId: w.profiles.SUPER_VVIP, storageId: w.photos.SUPER_VVIP.original, expiresAt: Date.now() + 60_000 });
+    expect((await fetchImage(w.t, imageUrl(vipOnSuper))).status).toBe(404);
+    const freeToken = await signMemberOriginal({ userId: free.id, profileId: w.profiles.VIP, storageId: w.photos.VIP.original, expiresAt: Date.now() + 60_000 });
+    expect((await fetchImage(w.t, imageUrl(freeToken))).status).toBe(404);
+    // Expired "o" tokens are rejected before any database check.
+    const expired = await signMemberOriginal({ userId: w.members.VIP.id, profileId: w.profiles.VIP, storageId: w.photos.VIP.original, expiresAt: Date.now() - 1 });
+    expect(await verifyImageToken(expired)).toBeNull();
+    expect((await fetchImage(w.t, imageUrl(expired))).status).toBe(403);
+  });
+
+  test("a member original stops working once the membership ends, the photo is quarantined or consent is withdrawn", async () => {
+    const w = await world();
+    const get = async (tier: MembershipTier, c: MembershipTier) =>
+      (await w.members[tier].as.query(api.images.originals, { profileIds: [w.profiles[c]], bucket: bucket() }))[w.profiles[c]][0];
+
+    const vipUrl = await get("VIP", "VIP");
+    expect((await fetchImage(w.t, vipUrl)).status).toBe(200);
+    await expireSubscriptions(w.t, w.members.VIP.id);
+    expect((await fetchImage(w.t, vipUrl)).status).toBe(404);
+    expect(await w.members.VIP.as.query(api.images.originals, { profileIds: [w.profiles.VIP], bucket: bucket() })).toEqual({});
+
+    const vvipUrl = await get("VVIP", "VVIP");
+    const { original, blurred } = w.photos.VVIP;
+    await setPhotos(w.t, w.profiles.VVIP, [{ storageId: original, blurredStorageId: blurred, status: "needs_review", attempt: 1 }]);
+    expect((await fetchImage(w.t, vvipUrl)).status).toBe(404);
+    expect(await w.members.VVIP.as.query(api.images.originals, { profileIds: [w.profiles.VVIP], bucket: bucket() })).toEqual({});
+
+    const superUrl = await get("SUPER_VVIP", "SUPER_VVIP");
+    await w.t.run(async (ctx) => {
+      const c = await ctx.db.query("privateContacts").withIndex("by_profile", (q) => q.eq("profileId", w.profiles.SUPER_VVIP)).unique();
+      await ctx.db.patch(c!._id, { photoConsent: false });
+    });
+    expect((await fetchImage(w.t, superUrl)).status).toBe(404);
   });
 
   test("a preview token serves the blurred derivative publicly; it can't be pointed at an original", async () => {

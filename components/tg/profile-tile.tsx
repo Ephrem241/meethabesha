@@ -8,8 +8,24 @@ import type { PublicProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useTelegram } from "./telegram-provider";
 
-/** Grid card for a profile. Photos are the server-made face-blurred derivatives (same as the website). */
-export function TgProfileTile({ profile, reason, priority, className }: { profile: PublicProfile; reason?: string; priority?: boolean; className?: string }) {
+/**
+ * Grid card for a profile. Shows the server-made face-blurred preview, or the
+ * unblurred original (`originalUrl`, from useAuthorizedPhotos) when the
+ * viewer's membership covers the profile, same as the website.
+ */
+export function TgProfileTile({
+  profile,
+  reason,
+  priority,
+  className,
+  originalUrl,
+}: {
+  profile: PublicProfile;
+  reason?: string;
+  priority?: boolean;
+  className?: string;
+  originalUrl?: string | null;
+}) {
   const { haptic } = useTelegram();
   return (
     <Link
@@ -18,7 +34,7 @@ export function TgProfileTile({ profile, reason, priority, className }: { profil
       className={cn("group block overflow-hidden rounded-[1.4rem] bg-tg-surface shadow-tg ring-1 ring-tg-line transition active:scale-[0.98]", className)}
     >
       <div className="relative aspect-[3/4]">
-        <ProfilePhoto src={profile.photoUrls[0]} name={profile.displayName} sizes="(max-width: 640px) 50vw, 280px" priority={priority} className="h-full w-full" monogramClassName="text-5xl" />
+        <ProfilePhoto src={originalUrl ?? profile.photoUrls[0]} unoptimized={!!originalUrl} name={profile.displayName} sizes="(max-width: 640px) 50vw, 280px" priority={priority} className="h-full w-full" monogramClassName="text-5xl" />
         <div className="absolute left-2.5 top-2.5">
           <TierBadge tier={profile.category} />
         </div>

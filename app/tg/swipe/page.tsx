@@ -10,6 +10,7 @@ import { TierBadge } from "@/components/profile/tier-badge";
 import { useTelegram } from "@/components/tg/telegram-provider";
 import { TgButton, TgEmpty, TgHeader } from "@/components/tg/ui";
 import { api } from "@/convex/_generated/api";
+import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 import type { PublicProfile } from "@/lib/types";
 
 /** 4. Swipe discovery: right saves to favorites (same favorites as the website), left skips. */
@@ -23,6 +24,8 @@ export default function TgSwipe() {
   const [dir, setDir] = useState<1 | -1>(1);
   const current = feed.results[index];
   const next = feed.results[index + 1];
+  // Unblurred main photos for profiles the member's tier covers (the server decides which).
+  const originals = useAuthorizedPhotos(feed.results.slice(index, index + 12).map((p) => p._id));
 
   const advance = (d: 1 | -1) => {
     if (!current) return;
@@ -50,11 +53,11 @@ export default function TgSwipe() {
           <div className="relative aspect-[3/4.2] w-full">
             {next && (
               <div className="absolute inset-0 translate-y-3 scale-[0.94] overflow-hidden rounded-[1.75rem] opacity-60">
-                <ProfilePhoto src={next.photoUrls[0]} name={next.displayName} sizes="400px" className="h-full w-full" />
+                <ProfilePhoto src={originals[next._id]?.[0] ?? next.photoUrls[0]} unoptimized={!!originals[next._id]?.[0]} name={next.displayName} sizes="400px" className="h-full w-full" />
               </div>
             )}
             <AnimatePresence initial={false} custom={dir}>
-              <SwipeCard key={current._id} profile={current} dir={dir} onSwipe={advance} saveLabel={t("tg.profile.save")} skipLabel={t("tg.swipe.skip")} />
+              <SwipeCard key={current._id} profile={current} original={originals[current._id]?.[0]} dir={dir} onSwipe={advance} saveLabel={t("tg.profile.save")} skipLabel={t("tg.swipe.skip")} />
             </AnimatePresence>
           </div>
           <div className="mt-7 flex items-center justify-center gap-6">
@@ -74,7 +77,7 @@ export default function TgSwipe() {
   );
 }
 
-function SwipeCard({ profile, dir, onSwipe, saveLabel, skipLabel }: { profile: PublicProfile; dir: 1 | -1; onSwipe: (d: 1 | -1) => void; saveLabel: string; skipLabel: string }) {
+function SwipeCard({ profile, original, dir, onSwipe, saveLabel, skipLabel }: { profile: PublicProfile; original?: string; dir: 1 | -1; onSwipe: (d: 1 | -1) => void; saveLabel: string; skipLabel: string }) {
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-200, 200], [-12, 12]);
   const save = useTransform(x, [20, 120], [0, 1]);
@@ -95,7 +98,7 @@ function SwipeCard({ profile, dir, onSwipe, saveLabel, skipLabel }: { profile: P
       animate={{ scale: 1, opacity: 1 }}
       exit={{ x: dir * 420, opacity: 0, rotate: dir * 16, transition: { duration: 0.28 } }}
     >
-      <ProfilePhoto src={profile.photoUrls[0]} name={profile.displayName} sizes="400px" priority className="pointer-events-none h-full w-full" monogramClassName="text-8xl" />
+      <ProfilePhoto src={original ?? profile.photoUrls[0]} unoptimized={!!original} name={profile.displayName} sizes="400px" priority className="pointer-events-none h-full w-full" monogramClassName="text-8xl" />
       <motion.span style={{ opacity: save }} className="absolute left-5 top-6 -rotate-12 rounded-xl border-2 border-[#7ee0b8] px-3 py-1 text-lg font-bold uppercase text-[#7ee0b8]">{saveLabel}</motion.span>
       <motion.span style={{ opacity: skip }} className="absolute right-5 top-6 rotate-12 rounded-xl border-2 border-[#ff9b93] px-3 py-1 text-lg font-bold uppercase text-[#ff9b93]">{skipLabel}</motion.span>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-5 pt-28 text-white">

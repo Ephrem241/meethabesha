@@ -34,8 +34,8 @@ export async function toPublicProfile(ctx: QueryCtx, p: Doc<"profiles">) {
     languages: p.languages,
     datingIntentions: p.datingIntentions,
     category: categoryOf(p),
-    // Face-blurred derivatives only, for everyone at every membership level.
-    // Originals are never sent to customers.
+    // Face-blurred derivatives. Members whose tier covers the category get the
+    // unblurred originals separately, from `images.originals`.
     photoUrls,
     verified: p.verificationStatus === "verified",
     featured: p.featured,

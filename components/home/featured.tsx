@@ -37,7 +37,7 @@ export function FeaturedProfiles() {
       </div>
       <p className="mx-auto mt-6 flex max-w-xl items-center justify-center gap-2 text-center text-xs text-muted">
         <EyeOff className="size-3.5 shrink-0 text-gold" />
-        Faces are blurred in every photo, for everyone. Memberships open more profiles and contact unlocks.
+        Faces are blurred in previews. Memberships show full photos, open more profiles and add contact unlocks.
       </p>
       <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
         <Button asChild size="lg">

@@ -7,17 +7,20 @@
  * re-checks authorization against the live database on every request.
  *
  * Token kinds:
- *  - "p" preview: the server-made face-blurred derivative, bound to (profile,
- *                 derivative file). This is the only kind customers ever get, at
- *                 every membership level. No expiry (stable, so server-rendered
- *                 pages and link previews work), but revoked the moment the
- *                 profile stops being publicly visible or the photo is
- *                 quarantined or reprocessed.
- *  - "s" staff:   admin panel images, bound to the staff user. Originals need
- *                 profiles.write; blurred derivatives any staff role. Expires
- *                 after 10–15 minutes.
- * There is deliberately no kind that serves an original to a customer; any
- * other kind (including the retired member-original "o") is rejected.
+ *  - "p" preview:  the server-made face-blurred derivative, bound to (profile,
+ *                  derivative file). What visitors and members whose plan
+ *                  doesn't cover the profile get. No expiry (stable, so
+ *                  server-rendered pages and link previews work), but revoked
+ *                  the moment the profile stops being publicly visible or the
+ *                  photo is quarantined or reprocessed.
+ *  - "o" original: the unblurred original, bound to (member, profile, file).
+ *                  Only minted for members whose active membership covers the
+ *                  profile's category, and re-checked against the member's
+ *                  current subscription on every request. Expires after 10–15
+ *                  minutes.
+ *  - "s" staff:    admin panel images, bound to the staff user. Originals need
+ *                  profiles.write; blurred derivatives any staff role. Expires
+ *                  like "o".
  */
 
 export const IMAGE_BUCKET_MS = 5 * 60 * 1000;
@@ -25,7 +28,7 @@ const VERSION = "1";
 
 export type ImageGrant =
   | { kind: "p"; profileId: string; storageId: string }
-  | { kind: "s"; profileId: string; storageId: string; userId: string; expiresAt: number }
+  | { kind: "o" | "s"; profileId: string; storageId: string; userId: string; expiresAt: number }
   /** Profile inquiry attachment, bound to (message, file, viewer). `profileId` holds the message id. */
   | { kind: "a"; profileId: string; storageId: string; userId: string; expiresAt: number };
 
@@ -103,7 +106,7 @@ export async function verifyImageToken(token: string, now = Date.now()): Promise
   const [version, kind, profileId, storageId, userId, exp] = new TextDecoder().decode(payload).split(":");
   if (version !== VERSION || !profileId || !storageId) return null;
   if (kind === "p") return { kind, profileId, storageId };
-  if (kind !== "s" && kind !== "a") return null;
+  if (kind !== "o" && kind !== "s" && kind !== "a") return null;
   const expiresAt = Number(exp);
   if (!userId || !Number.isFinite(expiresAt) || expiresAt <= now) return null;
   return { kind, profileId, storageId, userId, expiresAt };
@@ -136,6 +139,11 @@ export async function inquiryAttachmentUrl(userId: string, messageId: string, st
   const token = await signImageGrant({ kind: "a", userId, profileId: messageId, storageId, expiresAt });
   const base = (process.env.CONVEX_SITE_URL ?? "").replace(/\/$/, "");
   return `${base}/inquiry-attachment?t=${encodeURIComponent(token)}`;
+}
+
+/** Unblurred original for a member whose membership covers the profile (see images.originals). */
+export async function memberOriginalUrl(userId: string, profileId: string, storageId: string, expiresAt: number) {
+  return imageUrl(await signImageGrant({ kind: "o", userId, profileId, storageId, expiresAt }));
 }
 
 /** Staff-only image URL (admin panel). Customers never receive these. */

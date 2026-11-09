@@ -11,13 +11,16 @@ export function ProfileCard({
   isFavorite,
   priority,
   className,
+  originalUrl,
 }: {
   profile: PublicProfile;
   isFavorite: boolean;
   priority?: boolean;
   className?: string;
+  /** Signed unblurred original, when the viewer's membership covers this profile (useAuthorizedPhotos). */
+  originalUrl?: string | null;
 }) {
-  // Every customer-facing photo is the server's face-blurred derivative.
+  // The server decides which image we get: the face-blurred preview, or the original for covering members.
   return (
     <Link
       href={`/profiles/${profile._id}`}
@@ -28,7 +31,8 @@ export function ProfileCard({
       )}
     >
       <ProfilePhoto
-        src={profile.photoUrls[0]}
+        src={originalUrl ?? profile.photoUrls[0]}
+        unoptimized={!!originalUrl}
         name={profile.displayName}
         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
         priority={priority}

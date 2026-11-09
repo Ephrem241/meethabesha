@@ -5,6 +5,7 @@ import { Gem, Lock, Search, SlidersHorizontal, Sparkles, X } from "lucide-react"
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { TgProfileTile, TgProfileTileSkeleton } from "@/components/tg/profile-tile";
+import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 import { useTelegram } from "@/components/tg/telegram-provider";
 import { TgButton, TgChip, TgEmpty, TgHeader, TgInput, TgLabel, TgSheet } from "@/components/tg/ui";
 import { api } from "@/convex/_generated/api";
@@ -57,6 +58,10 @@ export default function TgDiscover() {
         }
       : "skip",
     { initialNumItems: 12 },
+  );
+  // Unblurred main photos for the profiles the member's tier covers (the server decides which).
+  const originals = useAuthorizedPhotos(
+    tab === "forYou" ? (recommended?.items ?? []).map((r) => r.profile._id) : browse.results.map((p) => p._id),
   );
 
   const sentinel = useRef<HTMLDivElement>(null);
@@ -137,7 +142,7 @@ export default function TgDiscover() {
             )}
             <Grid>
               {recommended.items.map((r, i) => (
-                <TgProfileTile key={r.profile._id} profile={r.profile} reason={r.reasons.slice(0, 2).join(" · ") || undefined} priority={i < 4} />
+                <TgProfileTile key={r.profile._id} profile={r.profile} originalUrl={originals[r.profile._id]?.[0]} reason={r.reasons.slice(0, 2).join(" · ") || undefined} priority={i < 4} />
               ))}
             </Grid>
           </>
@@ -149,7 +154,7 @@ export default function TgDiscover() {
       ) : (
         <>
           <Grid>
-            {browse.results.map((p, i) => <TgProfileTile key={p._id} profile={p} priority={i < 4} />)}
+            {browse.results.map((p, i) => <TgProfileTile key={p._id} profile={p} priority={i < 4} originalUrl={originals[p._id]?.[0]} />)}
             {browse.status === "LoadingMore" && Array.from({ length: 2 }, (_, i) => <TgProfileTileSkeleton key={`m${i}`} />)}
           </Grid>
           <div ref={sentinel} className="h-8" />

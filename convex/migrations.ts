@@ -118,8 +118,11 @@ export const backfillMembershipTiers = internalMutation({
 });
 
 /**
- * Faces are now blurred for everyone at every membership level, so plans must
- * no longer advertise full or unblurred photos. Removes such features from the
+ * OBSOLETE: members whose tier covers a profile see its unblurred originals
+ * again, so don't run this now; it would strip valid plan features.
+ *
+ * Originally: faces were blurred for everyone at every membership level, so
+ * plans had to stop advertising full or unblurred photos. Removes such features from the
  * stored plans (admins can edit the rest in /admin/plans). Safe to re-run.
  *
  *   npx convex run [--prod] migrations:removeUnblurredPhotoClaims

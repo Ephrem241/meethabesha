@@ -39,6 +39,7 @@ import type * as lib_imageTokens from "../lib/imageTokens.js";
 import type * as lib_inquiries from "../lib/inquiries.js";
 import type * as lib_permissions from "../lib/permissions.js";
 import type * as lib_photos from "../lib/photos.js";
+import type * as lib_planFeatures from "../lib/planFeatures.js";
 import type * as lib_profiles from "../lib/profiles.js";
 import type * as lib_push from "../lib/push.js";
 import type * as lib_rateLimit from "../lib/rateLimit.js";
@@ -121,6 +122,7 @@ declare const fullApi: ApiFromModules<{
   "lib/inquiries": typeof lib_inquiries;
   "lib/permissions": typeof lib_permissions;
   "lib/photos": typeof lib_photos;
+  "lib/planFeatures": typeof lib_planFeatures;
   "lib/profiles": typeof lib_profiles;
   "lib/push": typeof lib_push;
   "lib/rateLimit": typeof lib_rateLimit;

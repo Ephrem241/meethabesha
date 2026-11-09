@@ -16,6 +16,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { REPORT_REASONS, type ReportReasonCode } from "@/convex/lib/reportReasons";
 import { TIER_LABEL } from "@/convex/lib/tiers";
+import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 import { parseError } from "@/lib/errors";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -29,6 +30,8 @@ export default function TgProfile() {
 
   const profile = useQuery(api.profiles.get, { id });
   const status = useQuery(api.unlocks.statusForProfile, { profileId: id });
+  // Unblurred originals when the member's tier covers this profile (the server decides).
+  const originals = useAuthorizedPhotos(profile ? [profile._id] : [], { mainOnly: false });
   const unlock = useMutation(api.unlocks.unlock);
   const toggleFav = useMutation(api.favorites.toggle);
   const report = useMutation(api.reports.create);
@@ -98,12 +101,14 @@ export default function TgProfile() {
     }
   };
 
-  const photos = profile.photoUrls.length ? profile.photoUrls : [null];
+  const full = originals[profile._id];
+  const shown = full ?? profile.photoUrls;
+  const photos = shown.length ? shown : [null];
   return (
     <div className="pb-4">
       <div className="relative -mx-4 -mt-4 overflow-hidden sm:mx-0 sm:rounded-[1.75rem]">
         <div className="relative aspect-[4/5]">
-          <ProfilePhoto src={photos[photo]} name={profile.displayName} sizes="(max-width: 640px) 100vw, 560px" priority className="h-full w-full" monogramClassName="text-8xl" />
+          <ProfilePhoto src={photos[photo]} unoptimized={!!full} name={profile.displayName} sizes="(max-width: 640px) 100vw, 560px" priority className="h-full w-full" monogramClassName="text-8xl" />
           {photos.length > 1 && (
             <>
               <button className="absolute inset-y-0 left-0 w-1/3" aria-label="Previous photo" onClick={() => setPhoto((p) => Math.max(0, p - 1))} />
@@ -125,7 +130,7 @@ export default function TgProfile() {
           </div>
         </div>
       </div>
-      <p className="mt-2 text-center text-[11px] text-tg-muted">{t("profile.photosBlurred")}</p>
+      {!full && profile.photoUrls.length > 0 && <p className="mt-2 text-center text-[11px] text-tg-muted">{t("profile.photosBlurred")}</p>}
 
       <div className="mt-4 flex gap-2">
         <TgButton
