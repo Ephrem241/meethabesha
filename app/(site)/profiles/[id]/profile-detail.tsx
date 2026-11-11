@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { ArrowLeft, BadgeCheck, ChevronLeft, ChevronRight, EyeOff, Heart, Lock, MapPin, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,24 +22,25 @@ import { SafetyActions } from "./safety-actions";
 import { UnlockPanel } from "./unlock-panel";
 
 export function ProfileDetail({ id, initialProfile }: { id: string; initialProfile?: PublicProfile | null }) {
-  // Server-rendered snapshot until the live subscription connects, then live updates (e.g. unpublished → null).
-  const live = useQuery(api.profiles.get, { id });
+  const { isLoading: authLoading } = useConvexAuth();
+  // Wait for auth to settle before querying live so authenticated subscribers don't get an anonymous null response.
+  const live = useQuery(api.profiles.get, authLoading ? "skip" : { id });
   const profile = live === undefined ? initialProfile : live;
-  const status = useQuery(api.unlocks.statusForProfile, { profileId: id });
+  const status = useQuery(api.unlocks.statusForProfile, authLoading ? "skip" : { profileId: id });
   const { viewer, isLoading: viewerLoading } = useViewer();
   // Unblurred originals when the viewer's membership covers this profile (the server decides).
   const originals = useAuthorizedPhotos(profile ? [profile._id] : [], { mainOnly: false });
   const router = useRouter();
 
-  // Premium content the viewer's membership doesn't cover: send them to the plans page.
-  // Only once the LIVE (viewer-aware) result is in; the server snapshot is anonymous.
+  // Premium content the viewer's membership doesn't cover: send them to the plans page
+  // once auth and viewer state have both settled.
   const seesEverything = !!viewer?.isStaff || viewer?.subscription?.tier === "SUPER_VVIP";
-  const redirectToPlans = live === null && !viewerLoading && !seesEverything;
+  const redirectToPlans = !authLoading && !viewerLoading && live === null && !seesEverything;
   useEffect(() => {
     if (redirectToPlans) router.replace(`/plans?reason=premium&next=${encodeURIComponent(`/profiles/${id}`)}`);
   }, [redirectToPlans, router, id]);
 
-  if (profile === undefined || (profile === null && (live === undefined || redirectToPlans))) return <DetailSkeleton />;
+  if (profile === undefined || (profile === null && (authLoading || live === undefined || redirectToPlans))) return <DetailSkeleton />;
   if (profile === null) {
     return (
       <div className="mx-auto max-w-md px-4 py-24 text-center">
@@ -47,7 +48,7 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
         <h1 className="mt-6 font-display text-3xl">Profile not available</h1>
         <p className="mt-3 text-muted">This profile may have been removed or hidden.</p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          <Button asChild><Link href="/plans">See memberships</Link></Button>
+          <Button asChild><Link href="/profiles">Back to discovery</Link></Button>
         </div>
       </div>
     );
@@ -68,10 +69,10 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
       <div className="pointer-events-none absolute inset-x-0 top-0 h-96 bg-[radial-gradient(ellipse_60%_100%_at_70%_0%,rgba(200,45,105,0.14),transparent_70%)]" aria-hidden />
       <div className="relative mx-auto max-w-6xl px-4 py-4 sm:px-6 sm:py-8">
         <button
-          onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
+          onClick={() => (window.history.length > 1 ? router.back() : router.push("/profiles"))}
           className="-ml-2 mb-3 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm text-muted transition hover:bg-ivory/6 hover:text-ivory sm:mb-4"
         >
-          <ArrowLeft className="size-4" /> Back
+          <ArrowLeft className="size-4" /> Back to discovery
         </button>
         <div className="grid gap-6 sm:gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
           <div>
@@ -171,6 +172,9 @@ function RelatedProfiles({ id }: { id: string }) {
           <p className="eyebrow">Keep exploring</p>
           <h2 id="related-heading" className="mt-1.5 font-display text-2xl sm:text-3xl">More profiles like this</h2>
         </div>
+        <Link href="/profiles" className="inline-flex min-h-11 shrink-0 items-center text-sm text-gold hover:underline">
+          See all
+        </Link>
       </div>
       <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-4">
         {rows.slice(0, 8).map((p) => (

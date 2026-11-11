@@ -10,12 +10,14 @@ import { TgContactCard } from "@/components/tg/contact-card";
 import { useTelegram } from "@/components/tg/telegram-provider";
 import { TgButton, TgEmpty, TgHeader, TgSkeleton } from "@/components/tg/ui";
 import { api } from "@/convex/_generated/api";
+import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 import { formatDate } from "@/lib/utils";
 
 /** 9. My unlocked contacts (same history as the website; details only while the membership covers them). */
 export default function TgUnlocks() {
   const { t, haptic } = useTelegram();
   const rows = useQuery(api.unlocks.myUnlocks, {});
+  const originals = useAuthorizedPhotos((rows ?? []).map((u) => u.profileId));
   const mine = useQuery(api.subscriptions.mine, {});
   const [open, setOpen] = useState<string | null>(null);
   const current = mine?.current;
@@ -34,6 +36,7 @@ export default function TgUnlocks() {
         <ul className="space-y-3">
           {rows.map((u) => {
             const expanded = open === u._id;
+            const orig = originals[u.profileId]?.[0];
             return (
               <li key={u._id} className="tg-card overflow-hidden">
                 <button
@@ -44,7 +47,7 @@ export default function TgUnlocks() {
                     setOpen(expanded ? null : u._id);
                   }}
                 >
-                  <ProfilePhoto src={u.photoUrl} name={u.displayName} sizes="56px" className="size-14 shrink-0 rounded-2xl" monogramClassName="text-xl" />
+                  <ProfilePhoto src={orig ?? u.photoUrl} unoptimized={!!orig} name={u.displayName} sizes="56px" className="size-14 shrink-0 rounded-2xl" monogramClassName="text-xl" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate font-medium">{u.displayName}</span>

@@ -32,9 +32,7 @@ const nextConfig: NextConfig = {
         destination: "https://www.meethabesha.com/:path",
         permanent: true,
       },
-      // The Discover page was removed; browsing now starts from the membership plans.
-      { source: "/profiles", destination: "/plans", permanent: false },
-      { source: "/discover", destination: "/plans", permanent: false },
+      { source: "/discover", destination: "/profiles", permanent: true },
       { source: "/account/unlocked", destination: "/dashboard/unlocked-contacts", permanent: true },
       { source: "/account", destination: "/dashboard", permanent: true },
       { source: "/account/:path*", destination: "/dashboard/:path*", permanent: true },

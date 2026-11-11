@@ -2,15 +2,17 @@
 
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useMutation, useQuery } from "convex/react";
-import { ChevronRight, Gem, Globe, LogOut, ShieldCheck, Trash2, Unlink } from "lucide-react";
+import { ChevronRight, Gem, Globe, LogOut, MessageCircleQuestion, ShieldCheck, Trash2, Unlink } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { UnreadBadge } from "@/components/inquiries/inquiry-status";
 import { TierBadge } from "@/components/profile/tier-badge";
 import { useTelegram } from "@/components/tg/telegram-provider";
 import { TgButton, TgCard, TgChip, TgEyebrow, TgHeader, TgInput, TgLabel, TgSheet, TgSkeleton, TgSwitch } from "@/components/tg/ui";
 import { api } from "@/convex/_generated/api";
 import { MIN_AGE } from "@/convex/lib/dates";
+import { useInquiryUnread } from "@/hooks/use-inquiry-notifications";
 import { useViewer } from "@/hooks/use-viewer";
 import { errorMessage } from "@/lib/errors";
 
@@ -18,6 +20,8 @@ import { errorMessage } from "@/lib/errors";
 export default function TgMe() {
   const { t, locale, setLocale, haptic, webApp } = useTelegram();
   const { viewer } = useViewer();
+  const showInquiries = useQuery(api.profileInquiries.showMyProfileInquiries, {});
+  const unread = useInquiryUnread(!!viewer);
   const link = useQuery(api.telegram.linking.myLink, {});
   const updateTg = useMutation(api.telegram.linking.updateTelegramSettings);
   const unlink = useMutation(api.telegram.linking.unlink);
@@ -52,6 +56,14 @@ export default function TgMe() {
 
       <TgCard className="mt-4 divide-y divide-tg-line p-0">
         <Link href="/tg/membership" className={row}><Gem className="size-5 text-tg-gold" /> <span className="flex-1">{t("membership.title")}</span><ChevronRight className="size-4 text-tg-muted" /></Link>
+        {showInquiries && (
+          <Link href="/tg/inquiries" className={row}>
+            <MessageCircleQuestion className="size-5 text-tg-burgundy" />
+            <span className="flex-1">{t("tg.me.inquiries")}</span>
+            <UnreadBadge count={unread} />
+            <ChevronRight className="size-4 text-tg-muted" />
+          </Link>
+        )}
         <Link href="/tg/safety" className={row}><ShieldCheck className="size-5 text-tg-success" /> <span className="flex-1">{t("tg.me.safety")}</span><ChevronRight className="size-4 text-tg-muted" /></Link>
         <div className={row}>
           <Globe className="size-5 text-tg-burgundy" />

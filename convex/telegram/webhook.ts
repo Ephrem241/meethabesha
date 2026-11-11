@@ -43,6 +43,25 @@ export function sanitizeUpdate(u: TgUpdate): TgUpdate {
       chat: { id: u.message.chat.id, type: u.message.chat.type },
       date: u.message.date,
       text: typeof u.message.text === "string" ? u.message.text.slice(0, 4096) : undefined,
+      caption: typeof u.message.caption === "string" ? u.message.caption.slice(0, 256) : undefined,
+      photo: Array.isArray(u.message.photo)
+        ? u.message.photo.slice(-6).map((p) => ({
+            file_id: String(p.file_id ?? "").slice(0, 256),
+            file_unique_id: String(p.file_unique_id ?? "").slice(0, 128),
+            width: Number(p.width) || 0,
+            height: Number(p.height) || 0,
+            ...(typeof p.file_size === "number" ? { file_size: p.file_size } : {}),
+          }))
+        : undefined,
+      document: u.message.document
+        ? {
+            file_id: String(u.message.document.file_id ?? "").slice(0, 256),
+            file_unique_id: String(u.message.document.file_unique_id ?? "").slice(0, 128),
+            ...(u.message.document.file_name ? { file_name: String(u.message.document.file_name).slice(0, 256) } : {}),
+            ...(u.message.document.mime_type ? { mime_type: String(u.message.document.mime_type).slice(0, 128) } : {}),
+            ...(typeof u.message.document.file_size === "number" ? { file_size: u.message.document.file_size } : {}),
+          }
+        : undefined,
       successful_payment: u.message.successful_payment
         ? {
             currency: u.message.successful_payment.currency,

@@ -80,10 +80,10 @@ export default function HomePage() {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg">
-                <Link href="/plans"><Gem /> View memberships <ArrowRight /></Link>
+                <Link href="/profiles">Explore profiles <ArrowRight /></Link>
               </Button>
               <Button asChild size="lg" variant="outline">
-                <Link href="/#how-it-works">How it works</Link>
+                <Link href="/plans"><Gem /> View memberships</Link>
               </Button>
             </div>
             <div className="mt-10">

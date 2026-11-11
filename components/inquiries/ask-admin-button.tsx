@@ -24,9 +24,10 @@ const SUGGESTIONS = [
 ];
 
 /**
- * "Ask Admin About This Profile". Eligibility comes from the server: only
- * active Super VVIP members see the action; other signed-in members see a
- * short exclusivity note; signed-out visitors see nothing.
+ * "Ask Admin About This Profile". Eligibility comes from the server: any
+ * active subscriber (VIP, VVIP, Super VVIP) viewing a covered profile sees
+ * the action; free/expired members see a prompt to subscribe; signed-out
+ * visitors see nothing.
  */
 export function AskAdminButton({ profileId, profileName }: { profileId: string; profileName: string }) {
   const status = useQuery(api.profileInquiries.inquiryStatusForProfile, { profileId });
@@ -43,7 +44,7 @@ export function AskAdminButton({ profileId, profileName }: { profileId: string; 
       <p className="flex items-start gap-2 rounded-2xl bg-gold/[0.06] px-4 py-3 text-xs leading-relaxed text-muted ring-1 ring-gold/15">
         <Crown className="mt-0.5 size-3.5 shrink-0 text-gold" aria-hidden />
         <span>
-          Private concierge inquiries about profiles are exclusive to <span className="text-gold">Super VVIP</span> members.{" "}
+          Private concierge inquiries about profiles require an active membership.{" "}
           <Link href="/plans" className="text-ivory underline-offset-2 hover:underline">
             View plans
           </Link>

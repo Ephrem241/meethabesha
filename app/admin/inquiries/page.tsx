@@ -34,9 +34,9 @@ export default function AdminInquiriesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Super VVIP concierge"
+        eyebrow="Member concierge"
         title="Profile inquiries"
-        description="Private questions from Super VVIP members about specific profiles. Contact details follow the unlock rules; overrides are audit-logged."
+        description="Private questions from subscribed members about specific profiles. Contact details follow the unlock rules; overrides are audit-logged."
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-full bg-plum p-1 ring-1 ring-line" role="tablist" aria-label="Status">

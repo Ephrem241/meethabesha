@@ -7,13 +7,15 @@ import { isPubliclyVisible, publicPhotoUrls } from "./profiles";
 import type { MembershipTier } from "./tiers";
 
 /**
- * Profile inquiries: a private concierge chat between a Super VVIP member and
- * staff about one profile. This module is the security boundary:
+ * Profile inquiries: a private concierge chat between an active subscriber and
+ * staff about one profile covered by their tier. This module is the security
+ * boundary:
  *
- * - Member operations require an ACTIVE Super VVIP subscription, checked on
- *   every call from the live subscription (never from the client, and never
- *   from the staff role). Expired, cancelled or lower tiers can still read
- *   their history but cannot create inquiries or send messages.
+ * - Member operations require an ACTIVE subscription (VIP, VVIP, or Super VVIP),
+ *   checked on every call from the live subscription (never from the client,
+ *   and never from the staff role). Each conversation must also be about a
+ *   profile covered by the member's tier. Expired or cancelled members can still
+ *   read their history but cannot create inquiries or send messages.
  * - Staff operations require the `inquiries.manage` permission.
  * - A conversation is only visible to its owner and to inquiry staff; anyone
  *   else gets NOT_FOUND, so ids cannot be probed.
@@ -21,7 +23,7 @@ import type { MembershipTier } from "./tiers";
  *   other than the face-blurred previews everyone gets.
  */
 
-export const INQUIRY_TIER: MembershipTier = "SUPER_VVIP";
+export const INQUIRY_TIER: MembershipTier = "VIP";
 export const MAX_MESSAGE_LENGTH = 2000;
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 export const ATTACHMENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -44,26 +46,28 @@ export type InquirySide = "member" | "admin";
 
 export async function inquiryAccess(ctx: QueryCtx, user: Doc<"users">): Promise<{ eligible: boolean; access: Access }> {
   const access = await getMemberAccess(ctx, user);
-  return { eligible: access.tier === INQUIRY_TIER, access };
+  return { eligible: access.tier !== null, access };
 }
 
-function tierRequired(): never {
+export function inquiryTierRequired(): never {
   throw new ConvexError({
     code: "INQUIRY_TIER_REQUIRED",
-    message: "Profile inquiries are exclusive to active Super VVIP members.",
+    message: "Profile inquiries require an active membership.",
   });
 }
 
-/** The signed-in user with an active Super VVIP membership, or throws. */
+/** The signed-in user with an active membership, or throws. */
 export async function requireInquiryMember(ctx: QueryCtx) {
   const user = await requireUser(ctx);
   const { eligible, access } = await inquiryAccess(ctx, user);
-  if (!eligible) tierRequired();
+  if (!eligible) inquiryTierRequired();
   return { user, access };
 }
 
 export async function assertInquiryEligible(ctx: QueryCtx, user: Doc<"users">) {
-  if (!(await inquiryAccess(ctx, user)).eligible) tierRequired();
+  const { eligible, access } = await inquiryAccess(ctx, user);
+  if (!eligible) inquiryTierRequired();
+  return access;
 }
 
 export function notFound(): never {

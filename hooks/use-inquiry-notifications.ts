@@ -80,7 +80,7 @@ export function useAdminInquiryNotifications(enabled: boolean) {
     prev.current = unread;
     if (before === undefined || unread <= before) return;
     if (document.visibilityState === "hidden" && typeof Notification !== "undefined" && Notification.permission === "granted") {
-      const n = new Notification("New Super VVIP message", { body: "A member is waiting for a reply.", tag: "admin-profile-inquiry" });
+      const n = new Notification("New member inquiry", { body: "A member is waiting for a reply.", tag: "admin-profile-inquiry" });
       n.onclick = () => {
         window.focus();
         router.push("/admin/inquiries");
@@ -88,7 +88,7 @@ export function useAdminInquiryNotifications(enabled: boolean) {
       };
     }
     if (!pathname.startsWith("/admin/inquiries/")) {
-      toast("New Super VVIP message", {
+      toast("New member inquiry", {
         description: "A member is waiting for a reply.",
         action: { label: "View", onClick: () => router.push("/admin/inquiries") },
       });

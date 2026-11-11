@@ -10,12 +10,15 @@ import { EmptyState, PageHeader, Skeleton } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
 import { TIER_LABEL } from "@/convex/lib/tiers";
 import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
+import { useViewer } from "@/hooks/use-viewer";
 import { formatDate } from "@/lib/utils";
 import { ContactDetails } from "@/components/profile/contact-details";
 
 export default function UnlockedContactsPage() {
+  const { viewer } = useViewer();
   const rows = useQuery(api.unlocks.myUnlocks, {});
   const originals = useAuthorizedPhotos((rows ?? []).map((r) => r.profileId));
+  const hasSub = !!viewer?.subscription || !!viewer?.isStaff;
   return (
     <>
       <PageHeader
@@ -24,7 +27,12 @@ export default function UnlockedContactsPage() {
         description="Every profile you've unlocked. Reopening them never costs another unlock while your membership includes them."
       />
       {rows === undefined ? <Skeleton className="h-60" /> : rows.length === 0 ? (
-        <EmptyState icon={<Unlock />} title="Nothing unlocked yet" description="When you unlock someone's contact, they'll appear here for easy access." action={<Button asChild><Link href="/plans">See memberships</Link></Button>} />
+        <EmptyState
+          icon={<Unlock />}
+          title="Nothing unlocked yet"
+          description="When you unlock someone's contact, they'll appear here for easy access."
+          action={<Button asChild><Link href={hasSub ? "/profiles" : "/plans"}>{hasSub ? "Discover profiles" : "See memberships"}</Link></Button>}
+        />
       ) : (
         <ul className="space-y-3">
           {rows.map((r) => (

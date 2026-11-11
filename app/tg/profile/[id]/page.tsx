@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { motion } from "framer-motion";
-import { BadgeCheck, Ban, Check, Flag, Gem, Heart, Lock, MapPin, MessageCircle, Phone, Sparkles, Unlock } from "lucide-react";
+import { BadgeCheck, Ban, Check, Flag, Gem, Heart, Lock, MapPin, MessageCircle, MessageCircleQuestion, Phone, Sparkles, Unlock } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
@@ -30,18 +30,21 @@ export default function TgProfile() {
 
   const profile = useQuery(api.profiles.get, { id });
   const status = useQuery(api.unlocks.statusForProfile, { profileId: id });
+  const inquiryStatus = useQuery(api.profileInquiries.inquiryStatusForProfile, { profileId: id });
   // Unblurred originals when the member's tier covers this profile (the server decides).
   const originals = useAuthorizedPhotos(profile ? [profile._id] : [], { mainOnly: false });
   const unlock = useMutation(api.unlocks.unlock);
+  const createInquiry = useMutation(api.profileInquiries.createProfileInquiry);
   const toggleFav = useMutation(api.favorites.toggle);
   const report = useMutation(api.reports.create);
   const block = useMutation(api.reports.toggleBlock);
   const [photo, setPhoto] = useState(0);
-  const [sheet, setSheet] = useState<null | "confirm" | "contact" | "report">(null);
+  const [sheet, setSheet] = useState<null | "confirm" | "contact" | "report" | "inquiry">(null);
   const [revealed, setRevealed] = useState<{ contact: TgContact; remaining: number; already: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState<ReportReasonCode | null>(null);
   const [note, setNote] = useState("");
+  const [inquiryText, setInquiryText] = useState("");
 
   if (profile === undefined || status === undefined) {
     return (
@@ -144,6 +147,19 @@ export default function TgProfile() {
           <Link href={`/tg/assistant?q=${encodeURIComponent(t("tg.profile.introPrompt", { name: profile.displayName }))}`}><Sparkles /> {t("tg.nav.ai")}</Link>
         </TgButton>
       </div>
+      {inquiryStatus?.eligible && (
+        inquiryStatus.conversationId ? (
+          <TgButton asChild variant="outline" className="mt-2.5 w-full">
+            <Link href={`/tg/inquiries/${inquiryStatus.conversationId}`}>
+              <MessageCircleQuestion /> {t("tg.profile.continueInquiry")}
+            </Link>
+          </TgButton>
+        ) : (
+          <TgButton variant="outline" className="mt-2.5 w-full" onClick={() => setSheet("inquiry")}>
+            <MessageCircleQuestion /> {t("tg.profile.askAdmin")}
+          </TgButton>
+        )
+      )}
 
       {/* Contact */}
       <div className="relative mt-4 overflow-hidden rounded-[1.4rem] bg-tg-surface p-5 shadow-tg ring-1 ring-tg-line">
@@ -239,6 +255,33 @@ export default function TgProfile() {
         </div>
         <TgTextarea className="mt-4" placeholder={t("report.notePrompt")} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
         <TgButton size="lg" className="mt-4 w-full" disabled={!reason} loading={busy} onClick={submitReport}>{t("tg.report.submit")}</TgButton>
+      </TgSheet>
+
+      <TgSheet open={sheet === "inquiry"} onOpenChange={(o) => !o && !busy && setSheet(null)} title={t("tg.profile.askAdmin")} description={t("tg.inquiries.startHint", { name: profile.displayName })}>
+        <TgTextarea placeholder={t("tg.inquiries.placeholder")} value={inquiryText} maxLength={2000} onChange={(e) => setInquiryText(e.target.value)} />
+        <TgButton
+          size="lg"
+          className="mt-4 w-full"
+          disabled={!inquiryText.trim()}
+          loading={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const { conversationId } = await createInquiry({ profileId: profile._id, message: inquiryText.trim() });
+              setSheet(null);
+              setInquiryText("");
+              haptic("success");
+              router.push(`/tg/inquiries/${conversationId}`);
+            } catch (e) {
+              toast.error(parseError(e).message);
+              haptic("error");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <MessageCircleQuestion /> {t("tg.ai.send")}
+        </TgButton>
       </TgSheet>
     </div>
   );

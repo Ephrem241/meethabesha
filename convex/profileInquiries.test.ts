@@ -73,30 +73,41 @@ describe("profile inquiries: member entitlement", () => {
     expect(await errorCode(member.as.mutation(api.profileInquiries.createProfileInquiry, { profileId: "not-an-id" }))).toBe("NOT_AVAILABLE");
   });
 
-  test("4/5. VIP and VVIP members cannot create inquiries, send messages or upload", async () => {
+  test("4/5. active VIP and VVIP members can inquire on covered tiers, not uncovered higher tiers or someone else's chat", async () => {
     const { t, plans, member, profileId } = await world();
     const { conversationId } = await member.as.mutation(api.profileInquiries.createProfileInquiry, { profileId, message: "Hi" });
+    const vipProfile = await insertProfile(t, member.id, { category: "VIP" });
+    const vvipProfile = await insertProfile(t, member.id, { category: "VVIP" });
     for (const plan of ["vip", "vvip"] as const) {
       const other = await memberWith(t, plans, plan, `${plan}@test.local`);
-      const vipProfile = await insertProfile(t, member.id, { category: "VIP" });
-      expect(await errorCode(other.as.mutation(api.profileInquiries.createProfileInquiry, { profileId: vipProfile }))).toBe("INQUIRY_TIER_REQUIRED");
-      expect(await errorCode(other.as.mutation(api.profileInquiries.generateProfileInquiryUploadUrl, {}))).toBe("INQUIRY_TIER_REQUIRED");
+      const covered = await other.as.mutation(api.profileInquiries.createProfileInquiry, { profileId: vipProfile, message: "Question" });
+      expect(covered.created).toBe(true);
+      expect(typeof (await other.as.mutation(api.profileInquiries.generateProfileInquiryUploadUrl, {}))).toBe("string");
+      // VIP cannot inquire about VVIP or Super VVIP profiles; VVIP cannot inquire about Super VVIP.
+      if (plan === "vip") {
+        expect(await errorCode(other.as.mutation(api.profileInquiries.createProfileInquiry, { profileId: vvipProfile }))).toBe("NOT_AVAILABLE");
+      } else {
+        const vvipOwn = await other.as.mutation(api.profileInquiries.createProfileInquiry, { profileId: vvipProfile, message: "VVIP question" });
+        expect(vvipOwn.created).toBe(true);
+      }
+      expect(await errorCode(other.as.mutation(api.profileInquiries.createProfileInquiry, { profileId }))).toBe("NOT_AVAILABLE");
       // Someone else's conversation stays invisible regardless of tier.
       expect(await errorCode(other.as.mutation(api.profileInquiries.sendProfileInquiryMessage, { conversationId, content: "x" }))).toBe("NOT_FOUND");
       const status = await other.as.query(api.profileInquiries.inquiryStatusForProfile, { profileId: vipProfile });
-      expect(status.eligible).toBe(false);
-      expect(await other.as.query(api.profileInquiries.showMyProfileInquiries, {})).toBe(false);
+      expect(status.eligible).toBe(true);
+      expect(await other.as.query(api.profileInquiries.showMyProfileInquiries, {})).toBe(true);
     }
     // Members without any subscription, and signed-out visitors.
     const free = await createUser(t, { email: "free@test.local" });
     expect(await errorCode(free.as.mutation(api.profileInquiries.createProfileInquiry, { profileId }))).toBe("INQUIRY_TIER_REQUIRED");
+    expect(await errorCode(free.as.mutation(api.profileInquiries.generateProfileInquiryUploadUrl, {}))).toBe("INQUIRY_TIER_REQUIRED");
     expect(await errorCode(t.mutation(api.profileInquiries.createProfileInquiry, { profileId }))).toBe("UNAUTHENTICATED");
   });
 
-  test("4/5. a VVIP member's own past conversation cannot be continued after a downgrade", async () => {
+  test("4/5. a Super VVIP conversation about a Super VVIP profile cannot be continued after downgrading to VVIP", async () => {
     const { t, plans, member, profileId } = await world();
     const { conversationId } = await member.as.mutation(api.profileInquiries.createProfileInquiry, { profileId, message: "Hi" });
-    // Replace the Super VVIP subscription with a VVIP one.
+    // Replace the Super VVIP subscription with a VVIP one (uncovered category).
     await t.run(async (ctx) => {
       for (const s of await ctx.db.query("subscriptions").withIndex("by_user", (q) => q.eq("userId", member.id)).collect()) {
         await ctx.db.patch(s._id, { status: "replaced" });
@@ -104,6 +115,8 @@ describe("profile inquiries: member entitlement", () => {
     });
     await subscribe(t, member.as, plans.vvip);
     expect(await errorCode(member.as.mutation(api.profileInquiries.sendProfileInquiryMessage, { conversationId, content: "Again" }))).toBe("INQUIRY_TIER_REQUIRED");
+    const view = await member.as.query(api.profileInquiries.getProfileInquiryMessages, { conversationId });
+    expect(view?.canSend).toBe(false);
   });
 
   test("6/13. an expired or cancelled Super VVIP keeps read-only history but cannot send", async () => {

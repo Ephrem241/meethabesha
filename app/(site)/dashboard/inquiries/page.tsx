@@ -22,7 +22,7 @@ export default function InquiriesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Super VVIP concierge"
+        eyebrow="Member concierge"
         title="My Profile Inquiries"
         description="Private conversations with our admin team about profiles you are interested in."
       />
@@ -31,15 +31,15 @@ export default function InquiriesPage() {
       ) : data.items.length === 0 ? (
         <EmptyState
           icon={<MessageCircleQuestion />}
-          title={data.eligible ? "No inquiries yet" : "A Super VVIP privilege"}
+          title={data.eligible ? "No inquiries yet" : "Members concierge"}
           description={
             data.eligible
               ? "Open any profile and tap “Ask Admin About This Profile” to start a private conversation with our concierge."
-              : "Super VVIP members can privately ask our admin team about any profile they can view."
+              : "Active members can privately ask our admin team about any profile their plan covers."
           }
           action={
             <Button asChild variant={data.eligible ? "primary" : "gold"}>
-              <Link href={data.eligible ? "/dashboard/unlocked-contacts" : "/plans"}>{data.eligible ? "My unlocked contacts" : "Explore Super VVIP"}</Link>
+              <Link href={data.eligible ? "/profiles" : "/plans"}>{data.eligible ? "Discover profiles" : "View memberships"}</Link>
             </Button>
           }
         />
@@ -48,7 +48,7 @@ export default function InquiriesPage() {
           {!data.eligible && (
             <p className="mb-4 flex items-center gap-2 rounded-2xl bg-gold/[0.06] px-4 py-3 text-sm text-muted ring-1 ring-gold/15">
               <Crown className="size-4 shrink-0 text-gold" aria-hidden />
-              Your history stays available. Sending new messages needs an active Super VVIP membership.{" "}
+              Your history stays available. Sending new messages needs an active membership.{" "}
               <Link href="/plans" className="text-gold hover:underline">
                 Renew
               </Link>

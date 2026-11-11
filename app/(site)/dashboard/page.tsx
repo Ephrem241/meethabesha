@@ -39,6 +39,9 @@ export default function DashboardOverview() {
         <Link href="/dashboard/favorites"><Stat label="Favorites" value={favs?.length ?? "—"} icon={<Heart />} /></Link>
       </div>
       <div className="mt-8 flex flex-wrap gap-2">
+        <Button asChild><Link href="/profiles">Discover profiles</Link></Button>
+        <Button asChild variant="outline"><Link href="/dashboard/inquiries">Concierge chat</Link></Button>
+        <Button asChild variant="outline"><Link href="/assistant">AI matchmaker</Link></Button>
         <Button asChild variant="ghost"><Link href="/dashboard/subscription">Membership &amp; payments</Link></Button>
       </div>
     </>

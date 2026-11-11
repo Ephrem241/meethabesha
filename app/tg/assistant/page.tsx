@@ -1,19 +1,14 @@
 "use client";
 
-import { useAction, useMutation, useQuery } from "convex/react";
 import { AnimatePresence, motion } from "framer-motion";
 import { RotateCcw, SendHorizontal, ShieldCheck, Sparkles } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { TgProfileTile } from "@/components/tg/profile-tile";
-import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 import { useTelegram } from "@/components/tg/telegram-provider";
 import { TgButton, TgHeader, TgSkeleton } from "@/components/tg/ui";
-import { api } from "@/convex/_generated/api";
-import type { PublicProfile } from "@/lib/types";
+import { useAiChat } from "@/hooks/use-ai-chat";
 import { cn } from "@/lib/utils";
-
-type Bubble = { key: string; role: "user" | "assistant"; text: string; profiles: PublicProfile[]; reasons?: Record<string, string>; pending?: boolean };
 
 /** 6. AI matchmaker. Replies and cards come from the server (restricted tools, live access checks). */
 export default function TgAssistantPage() {
@@ -27,46 +22,21 @@ export default function TgAssistantPage() {
 function TgAssistant() {
   const { t, haptic } = useTelegram();
   const params = useSearchParams();
-  const history = useQuery(api.ai.data.history, {});
-  const send = useAction(api.ai.assistant.sendMessage);
-  const reset = useMutation(api.ai.data.resetConversation);
-  const [draft, setDraft] = useState(params.get("q") ?? "");
-  const [local, setLocal] = useState<Bubble[]>([]);
-  const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
-  // Once the stored history includes the exchange, drop the optimistic copy.
-  useEffect(() => {
-    if (!busy) setLocal([]);
-  }, [history, busy]);
+  const { history, draft, setDraft, bubbles, originals, busy, submit, resetChat } = useAiChat({
+    initialDraft: params.get("q") ?? "",
+    thinkingText: t("ai.thinking"),
+    errorText: t("ai.error"),
+    onStart: () => haptic("light"),
+    onReply: (res) => haptic(res.status === "ok" ? "success" : "light"),
+    onError: () => haptic("error"),
+    onReset: () => haptic("select"),
+  });
 
-  const bubbles: Bubble[] = [...(history ?? []).map((h) => ({ key: h.key, role: h.role, text: h.text, profiles: h.profiles })), ...local];
-  const originals = useAuthorizedPhotos(bubbles.flatMap((b) => b.profiles.map((p) => p._id)));
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [bubbles.length]);
-
-  const submit = async (text: string) => {
-    const msg = text.trim();
-    if (!msg || busy) return;
-    setDraft("");
-    setBusy(true);
-    haptic("light");
-    setLocal([{ key: "u", role: "user", text: msg, profiles: [] }, { key: "a", role: "assistant", text: t("ai.thinking"), profiles: [], pending: true }]);
-    try {
-      const res = await send({ text: msg });
-      setLocal([
-        { key: "u", role: "user", text: msg, profiles: [] },
-        { key: "a", role: "assistant", text: res.reply, profiles: res.cards.map((c) => c.profile), reasons: Object.fromEntries(res.cards.map((c) => [c.profile._id, c.reason])) },
-      ]);
-      haptic(res.status === "ok" ? "success" : "light");
-    } catch {
-      setLocal([{ key: "u", role: "user", text: msg, profiles: [] }, { key: "a", role: "assistant", text: t("ai.error"), profiles: [] }]);
-      haptic("error");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <div className="flex min-h-[calc(100dvh-9rem)] flex-col">
@@ -75,7 +45,7 @@ function TgAssistant() {
         title={t("tg.ai.title")}
         action={
           bubbles.length > 0 ? (
-            <TgButton variant="ghost" size="sm" onClick={() => reset({}).then(() => { setLocal([]); haptic("select"); })} aria-label={t("ai.resetButton")}>
+            <TgButton variant="ghost" size="sm" onClick={() => void resetChat()} aria-label={t("ai.resetButton")}>
               <RotateCcw /> <span className="sr-only sm:not-sr-only">{t("ai.resetButton")}</span>
             </TgButton>
           ) : undefined

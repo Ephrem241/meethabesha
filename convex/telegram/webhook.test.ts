@@ -92,7 +92,7 @@ describe("Telegram webhook", () => {
     expect(answers.map((a) => [a!.pre_checkout_query_id, a!.ok])).toEqual([["q1", true], ["q2", false], ["q3", false]]);
   });
 
-  test("only the fields the bot uses are kept from an update", () => {
+  test("only the fields the bot uses are kept from an update (including receipt media)", () => {
     const clean = sanitizeUpdate({
       update_id: 1,
       message: {
@@ -101,10 +101,16 @@ describe("Telegram webhook", () => {
         chat: { id: 3, type: "private", photo: "x" } as never,
         date: 1,
         text: "hi",
+        caption: "TXN-1234",
+        photo: [{ file_id: "f1", file_unique_id: "u1", width: 800, height: 600, file_size: 4096 }],
+        document: { file_id: "d1", file_unique_id: "ud1", file_name: "receipt.png", mime_type: "image/png", file_size: 8192 },
         contact: { phone_number: "+1555" },
       } as never,
     });
     expect(JSON.stringify(clean)).not.toContain("+1555");
     expect(clean.message?.text).toBe("hi");
+    expect(clean.message?.caption).toBe("TXN-1234");
+    expect(clean.message?.photo).toEqual([{ file_id: "f1", file_unique_id: "u1", width: 800, height: 600, file_size: 4096 }]);
+    expect(clean.message?.document).toEqual({ file_id: "d1", file_unique_id: "ud1", file_name: "receipt.png", mime_type: "image/png", file_size: 8192 });
   });
 });

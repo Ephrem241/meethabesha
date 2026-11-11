@@ -12,6 +12,7 @@ import {
   containsContactDetails,
   inquiryAccess,
   inquiryProfileSummary,
+  inquiryTierRequired,
   INQUIRY_RATES,
   loadConversation,
   notFound,
@@ -31,7 +32,7 @@ import { findUnlock } from "./lib/unlock";
 import { inquiryStatus } from "./lib/validators";
 
 /**
- * Super VVIP profile inquiries ("Ask Admin About This Profile").
+ * Subscriber profile inquiries ("Ask Admin About This Profile").
  * Authorization rules live in lib/inquiries.ts; every function here derives
  * the caller, their side and their entitlement on the server.
  */
@@ -171,7 +172,9 @@ export const sendProfileInquiryMessage = mutation({
     const text = cleanMessage(args.content);
 
     if (side === "member") {
-      await assertInquiryEligible(ctx, user);
+      const access = await assertInquiryEligible(ctx, user);
+      const profile = await ctx.db.get(conv.profileId);
+      if (profile && !(await canViewProfile(ctx, access, profile))) inquiryTierRequired();
       if (conv.status === "resolved") {
         throw new ConvexError({ code: "INQUIRY_RESOLVED", message: "This inquiry is resolved. Start a new one from the profile page." });
       }
@@ -369,7 +372,10 @@ export const getProfileInquiryMessages = query({
       messages,
     };
     if (side === "member") {
-      return { ...base, canSend: (await inquiryAccess(ctx, viewer)).eligible && conv.status !== "resolved", member: null, assignee: null };
+      const { eligible, access } = await inquiryAccess(ctx, viewer);
+      const profileDoc = await ctx.db.get(conv.profileId);
+      const covered = !profileDoc || (await canViewProfile(ctx, access, profileDoc));
+      return { ...base, canSend: eligible && covered && conv.status !== "resolved", member: null, assignee: null };
     }
     const member = await ctx.db.get(conv.userId);
     const assignee = conv.assignedAdminId ? await ctx.db.get(conv.assignedAdminId) : null;
@@ -556,9 +562,9 @@ export const notifyStaffNewInquiry = internalAction({
     try {
       await sendEmail({
         to: a.to,
-        subject: `New Super VVIP profile inquiry (${a.profileRef})`,
-        text: `A Super VVIP member asked about profile ${a.profileRef}. Reply at ${link}`,
-        html: `<p>A Super VVIP member asked about profile <strong>${escapeHtml(a.profileRef)}</strong>.</p><p><a href="${link}">Open the inquiry</a></p>`,
+        subject: `New profile inquiry (${a.profileRef})`,
+        text: `A member asked about profile ${a.profileRef}. Reply at ${link}`,
+        html: `<p>A member asked about profile <strong>${escapeHtml(a.profileRef)}</strong>.</p><p><a href="${link}">Open the inquiry</a></p>`,
       });
     } catch (err) {
       console.error("Inquiry staff email failed", err instanceof Error ? err.message : "unknown");

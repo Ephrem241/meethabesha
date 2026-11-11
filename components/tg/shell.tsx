@@ -188,7 +188,7 @@ function Frame({ children, preview }: { children: ReactNode; preview?: boolean }
       <nav aria-label={siteConfig.name} className="tg-safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-tg-line bg-tg-bg/90 backdrop-blur-xl">
         <ul className="mx-auto grid max-w-xl grid-cols-5">
           {TABS.map(({ href, key, icon: Icon }) => {
-            const active = pathname.startsWith(href) || (href === "/tg/me" && pathname.startsWith("/tg/safety")) || (href === "/tg/discover" && pathname.startsWith("/tg/profile"));
+            const active = pathname.startsWith(href) || (href === "/tg/me" && (pathname.startsWith("/tg/safety") || pathname.startsWith("/tg/inquiries"))) || (href === "/tg/discover" && pathname.startsWith("/tg/profile"));
             return (
               <li key={href}>
                 <Link

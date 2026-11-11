@@ -125,7 +125,7 @@ function SidePanel({ data }: { data: InquiryView }) {
             <Row label="Membership">{m.subscription?.tier ? <TierBadge tier={m.subscription.tier} /> : "None"}</Row>
             <Row label="Subscription">{m.subscription ? <StatusBadge status={m.subscription.status} /> : "—"}</Row>
             {m.subscription && <Row label={m.subscription.status === "active" ? "Expires" : "Ended"}>{formatDate(m.subscription.currentPeriodEnd)}</Row>}
-            <Row label="Can message">{m.eligible ? "Yes" : "No (Super VVIP inactive)"}</Row>
+            <Row label="Can message">{m.eligible ? "Yes" : "No (membership inactive)"}</Row>
             {m.accountStatus !== "active" && <Row label="Account"><StatusBadge status={m.accountStatus} /></Row>}
           </dl>
         ) : (

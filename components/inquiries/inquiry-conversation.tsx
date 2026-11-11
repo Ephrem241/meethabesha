@@ -26,8 +26,15 @@ type Message = InquiryView["messages"][number];
 type Perspective = "member" | "admin";
 
 export const MAX_MESSAGE_LENGTH = 2000;
-const ATTACHMENT_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+export const ATTACHMENT_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+/** Client-side check matching server attachment rules; returns an error message or null. */
+export function validateAttachmentFile(file: File): string | null {
+  if (!ATTACHMENT_TYPES.includes(file.type)) return "Attach a JPEG, PNG or WebP image.";
+  if (file.size > MAX_ATTACHMENT_BYTES) return "Images can be at most 5 MB.";
+  return null;
+}
 
 export const CONCIERGE_NAME = `${siteConfig.name} Admin`;
 
@@ -336,9 +343,9 @@ function ReadOnlyNotice({ resolved, profileId, profileAvailable }: { resolved: b
         </>
       ) : (
         <>
-          Your conversation history stays here. Messaging is available with an active Super VVIP membership.{" "}
+          Your conversation history stays here. Sending new messages needs an active membership that covers this profile.{" "}
           <Link href="/plans" className="text-gold hover:underline">
-            Renew Super VVIP
+            View memberships
           </Link>
         </>
       )}
@@ -374,8 +381,8 @@ function Composer({ conversationId, perspective }: { conversationId: Id<"profile
 
   const pick = (f: File | undefined) => {
     if (!f) return;
-    if (!ATTACHMENT_TYPES.includes(f.type)) return toast.error("Attach a JPEG, PNG or WebP image.");
-    if (f.size > MAX_ATTACHMENT_BYTES) return toast.error("Images can be at most 5 MB.");
+    const err = validateAttachmentFile(f);
+    if (err) return toast.error(err);
     setFile(f);
   };
 

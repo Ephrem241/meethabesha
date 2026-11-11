@@ -1,6 +1,6 @@
 "use client";
 
-import { Gem, Heart, Home, User } from "lucide-react";
+import { Compass, Gem, Heart, Home, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/", label: "Home", icon: Home, auth: false, match: (p: string) => p === "/" },
+  { href: "/profiles", label: "Discover", icon: Compass, auth: false, match: (p: string) => p.startsWith("/profiles") },
   { href: "/dashboard/favorites", label: "Saved", icon: Heart, auth: true, match: (p: string) => p.startsWith("/dashboard/favorites") },
   { href: "/plans", label: "Plans", icon: Gem, auth: false, match: (p: string) => p.startsWith("/plans") || p.startsWith("/checkout") },
   {
