@@ -39,6 +39,10 @@ export const PERMISSIONS = {
   // Bot settings (webhook, welcome text, maintenance) and AI assistant configuration.
   "bot.manage": ["super_admin"],
   "ai.manage": ["super_admin"],
+  // Meeting requests: view requests, notification status and history.
+  "meetings.read": ["admin", "super_admin"],
+  // Meeting requests: availability, owner notification setup, cancel, revoke and resend links.
+  "meetings.manage": ["admin", "super_admin"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

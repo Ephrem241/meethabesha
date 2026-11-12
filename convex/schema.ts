@@ -14,6 +14,12 @@ import {
   inquirySenderRole,
   inquiryStatus,
   locale,
+  meetingActorType,
+  meetingChannel,
+  meetingNotificationStatus,
+  meetingStatus,
+  meetingTokenChannel,
+  meetingType,
   reportReason,
   reportStatus,
   role,
@@ -590,4 +596,159 @@ export default defineSchema({
     languages: v.array(v.string()),
     updatedAt: v.number(),
   }).index("by_user", ["userId"]),
+
+  // ---------- Meeting requests ----------
+  // Consent-based meetings between members and profile owners (who have no accounts).
+  // Owners respond through private, hashed, expiring links (see convex/lib/meetings/tokens.ts).
+  // None of these tables ever hold a profile's private contact details.
+
+  // Per-profile booking rules, set by admins. All times are local to `timezone` (IANA).
+  meetingAvailability: defineTable({
+    profileId: v.id("profiles"),
+    enabled: v.boolean(),
+    timezone: v.string(),
+    // Weekly windows in minutes from local midnight; weekday 0 = Sunday.
+    weeklyAvailability: v.array(v.object({ weekday: v.number(), startMin: v.number(), endMin: v.number() })),
+    blockedDates: v.array(v.string()), // local YYYY-MM-DD
+    slotDuration: v.number(), // minutes
+    bufferDuration: v.number(), // minutes kept free around held meetings
+    minNoticeHours: v.number(),
+    maxAdvanceDays: v.number(),
+    allowedTypes: v.array(meetingType),
+    updatedAt: v.number(),
+    updatedBy: v.optional(v.id("users")),
+  })
+    .index("by_profile", ["profileId"])
+    .index("by_enabled", ["enabled", "updatedAt"]),
+
+  // Verified notification channels of a profile's owner. Kept apart from `privateContacts`:
+  // agreeing to meeting notifications is a separate consent from contact sharing.
+  meetingOwnerChannels: defineTable({
+    profileId: v.id("profiles"),
+    locale, // language of owner messages and the response page
+    // WhatsApp (E.164 digits with +). Messages are only sent with a recorded opt-in and no opt-out.
+    whatsappNumber: v.optional(v.string()),
+    whatsappOptInAt: v.optional(v.number()),
+    whatsappOptInSource: v.optional(v.string()),
+    whatsappOptInRecordedBy: v.optional(v.id("users")),
+    whatsappOptOutAt: v.optional(v.number()),
+    // Telegram private chat id, bound only through the owner setup deep link (never a username).
+    telegramChatId: v.optional(v.string()),
+    telegramLinkedAt: v.optional(v.number()),
+    telegramBlockedAt: v.optional(v.number()),
+    telegramOptOutAt: v.optional(v.number()),
+    updatedAt: v.number(),
+  })
+    .index("by_profile", ["profileId"])
+    .index("by_telegram_chat", ["telegramChatId"]),
+
+  // Single-use owner Telegram setup links (t.me/<bot>?start=mo_<token>). Only a hash is stored.
+  meetingOwnerLinkTokens: defineTable({
+    profileId: v.id("profiles"),
+    tokenHash: v.string(),
+    expiresAt: v.number(),
+    usedAt: v.optional(v.number()),
+    revokedAt: v.optional(v.number()),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+  })
+    .index("by_hash", ["tokenHash"])
+    .index("by_profile", ["profileId", "createdAt"])
+    .index("by_expires", ["expiresAt"]),
+
+  meetingRequests: defineTable({
+    profileId: v.id("profiles"),
+    subscriberId: v.id("users"),
+    // All instants are UTC milliseconds; `timezone` is the profile's IANA zone at request time.
+    requestedStartAt: v.number(),
+    requestedEndAt: v.number(),
+    timezone: v.string(),
+    meetingType,
+    optionalMessage: v.optional(v.string()), // subscriber's introduction
+    venueNote: v.optional(v.string()), // subscriber's suggested public venue or area
+    status: meetingStatus,
+    proposedStartAt: v.optional(v.number()),
+    proposedEndAt: v.optional(v.number()),
+    ownerNote: v.optional(v.string()), // owner's venue / video note
+    confirmedStartAt: v.optional(v.number()),
+    confirmedEndAt: v.optional(v.number()),
+    // The interval this request blocks on the profile's calendar. Set only while the
+    // status holds a slot (confirmed, or an owner proposal awaiting the subscriber).
+    heldStartAt: v.optional(v.number()),
+    heldEndAt: v.optional(v.number()),
+    // When the system acts on the current status (expire, or complete a confirmed meeting).
+    deadlineAt: v.optional(v.number()),
+    ownerRespondedAt: v.optional(v.number()),
+    subscriberRespondedAt: v.optional(v.number()),
+    closedAt: v.optional(v.number()),
+    closedReason: v.optional(v.string()),
+    // No owner channel could be used: an admin must pass the link on.
+    needsAdminAssist: v.boolean(),
+    // An update the subscriber has not seen yet (in-app badge).
+    subscriberUnread: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_subscriber", ["subscriberId", "createdAt"])
+    .index("by_subscriber_profile", ["subscriberId", "profileId"])
+    .index("by_subscriber_unread", ["subscriberId", "subscriberUnread"])
+    .index("by_profile", ["profileId", "createdAt"])
+    .index("by_profile_held", ["profileId", "heldStartAt"])
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_status_deadline", ["status", "deadlineAt"])
+    .index("by_assist", ["needsAdminAssist", "createdAt"])
+    .index("by_created", ["createdAt"]),
+
+  // Owner response links. Only an HMAC of the token is stored; each link belongs to one request.
+  meetingResponseTokens: defineTable({
+    requestId: v.id("meetingRequests"),
+    tokenHash: v.string(),
+    channel: meetingTokenChannel,
+    // respond: may decide while the request awaits the owner; view: status only.
+    purpose: v.union(v.literal("respond"), v.literal("view")),
+    notificationId: v.optional(v.id("meetingNotifications")),
+    expiresAt: v.number(),
+    revokedAt: v.optional(v.number()),
+    usedAt: v.optional(v.number()),
+    createdBy: v.optional(v.id("users")), // admin who generated a manual link
+    createdAt: v.number(),
+  })
+    .index("by_hash", ["tokenHash"])
+    .index("by_request", ["requestId", "createdAt"])
+    .index("by_expires", ["expiresAt"]),
+
+  // One row per owner notification per channel; each is delivered and retried independently.
+  meetingNotifications: defineTable({
+    requestId: v.id("meetingRequests"),
+    channel: meetingChannel,
+    kind: v.union(v.literal("new_request"), v.literal("update")),
+    event: v.optional(v.string()), // for updates: confirmed, cancelled
+    destinationReference: v.string(), // masked, e.g. "+2519•••11" or "chat •••42"
+    status: meetingNotificationStatus,
+    attempts: v.number(),
+    providerMessageId: v.optional(v.string()),
+    lastError: v.optional(v.string()), // sanitized, never contains tokens or credentials
+    nextRetryAt: v.optional(v.number()),
+    tokenId: v.optional(v.id("meetingResponseTokens")),
+    deliveredAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_request", ["requestId", "createdAt"])
+    .index("by_provider_message", ["providerMessageId"])
+    .index("by_status_retry", ["status", "nextRetryAt"]),
+
+  // Every state change and sensitive action on a meeting request. Never holds tokens or contact details.
+  meetingAuditLogs: defineTable({
+    requestId: v.id("meetingRequests"),
+    actorType: meetingActorType,
+    actorId: v.optional(v.id("users")),
+    action: v.string(),
+    fromStatus: v.optional(meetingStatus),
+    toStatus: v.optional(meetingStatus),
+    timestamp: v.number(),
+    safeMetadata: v.optional(v.record(v.string(), v.union(v.string(), v.number(), v.boolean(), v.null()))),
+  })
+    .index("by_request", ["requestId", "timestamp"])
+    .index("by_timestamp", ["timestamp"]),
 });
