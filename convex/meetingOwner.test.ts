@@ -129,6 +129,13 @@ describe("owner response links", () => {
     });
     expect(await t.mutation(api.meetingOwner.open, { token })).toEqual({ state: "expired" });
     expect(await t.mutation(api.meetingOwner.respond, { token, action: "accept" })).toEqual({ ok: false, state: "expired" });
+    // A request past its response deadline (not yet swept) reads as expired, not "already answered".
+    await t.run(async (ctx) => {
+      for (const tk of await ctx.db.query("meetingResponseTokens").collect()) await ctx.db.patch(tk._id, { expiresAt: Date.now() + 3600_000 });
+      await ctx.db.patch(requestId, { deadlineAt: Date.now() - 1 });
+    });
+    expect(await t.mutation(api.meetingOwner.open, { token })).toEqual({ state: "expired" });
+    await t.run((ctx) => ctx.db.patch(requestId, { deadlineAt: Date.now() + 3600_000 }));
 
     const fresh = tokenFromUrl((await admin.as.mutation(api.meetingAdmin.manualLink, { requestId })).url);
     expect((await t.mutation(api.meetingOwner.open, { token: fresh })).state).toBe("ok");

@@ -110,6 +110,8 @@ export const open = mutation({
     const { token, request } = l;
     const channels = await getOwnerChannels(ctx, request.profileId);
     if (isTerminal(request.status)) return { state: "closed" as const, locale: channels?.locale ?? "en" };
+    // Past the response deadline but not yet swept: the link has run out.
+    if (request.status === "pending_owner_response" && token.purpose === "respond" && (request.deadlineAt ?? 0) <= Date.now()) return { state: "expired" as const };
     const view = await ownerView(ctx, token, request);
     return { state: view.canRespond ? ("ok" as const) : ("responded" as const), view };
   },
