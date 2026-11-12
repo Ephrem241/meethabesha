@@ -3,6 +3,7 @@ import { internalMutation, internalQuery, mutation, query } from "./_generated/s
 import { logAudit } from "./lib/audit";
 import { subscriptionTier } from "./lib/access";
 import { purgeMemberInquiries } from "./lib/inquiries";
+import { closeSubscriberMeetings } from "./lib/meetings/lifecycle";
 import { purgePushSubscriptions } from "./lib/push";
 import { authUserId, getViewer, permissionsFor, requireUser, roleOf } from "./lib/permissions";
 import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
@@ -131,6 +132,11 @@ export const closeMyAccount = mutation({
     const purged = await purgeMemberInquiries(ctx, user._id);
     if (purged.conversations) {
       await logAudit(ctx, { adminId: user._id, action: "inquiry.account_purged", targetType: "user", targetId: user._id, metadata: purged });
+    }
+    // Meeting requests: cancel those in progress (owners are told) and clear their free text.
+    const meetings = await closeSubscriberMeetings(ctx, user._id);
+    if (meetings.requests) {
+      await logAudit(ctx, { adminId: user._id, action: "meeting.account_closed", targetType: "user", targetId: user._id, metadata: meetings });
     }
     const accounts = await ctx.db
       .query("authAccounts")

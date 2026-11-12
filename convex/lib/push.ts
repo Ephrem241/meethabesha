@@ -17,6 +17,15 @@ export function inquiryReplyPayload(conversationId: string): PushPayload {
   };
 }
 
+export function meetingUpdatePayload(requestId: string): PushPayload {
+  return {
+    title: "Meeting request update",
+    body: "There's an update on your meeting request.",
+    url: `/dashboard/meetings/${requestId}`,
+    tag: `meeting-${requestId}`,
+  };
+}
+
 export const MAX_ENDPOINT_LENGTH = 1024;
 export const PUSH_SUBSCRIBE_RATE = { max: 20, windowMs: 60 * 60 * 1000 };
 

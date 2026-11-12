@@ -37,9 +37,15 @@ import type * as lib_i18n_en from "../lib/i18n/en.js";
 import type * as lib_i18n_index from "../lib/i18n/index.js";
 import type * as lib_imageTokens from "../lib/imageTokens.js";
 import type * as lib_inquiries from "../lib/inquiries.js";
+import type * as lib_meetings_access from "../lib/meetings/access.js";
 import type * as lib_meetings_availability from "../lib/meetings/availability.js";
+import type * as lib_meetings_booking from "../lib/meetings/booking.js";
+import type * as lib_meetings_lifecycle from "../lib/meetings/lifecycle.js";
+import type * as lib_meetings_notify from "../lib/meetings/notify.js";
 import type * as lib_meetings_status from "../lib/meetings/status.js";
+import type * as lib_meetings_text from "../lib/meetings/text.js";
 import type * as lib_meetings_time from "../lib/meetings/time.js";
+import type * as lib_meetings_tokens from "../lib/meetings/tokens.js";
 import type * as lib_permissions from "../lib/permissions.js";
 import type * as lib_photos from "../lib/photos.js";
 import type * as lib_planFeatures from "../lib/planFeatures.js";
@@ -61,6 +67,11 @@ import type * as lib_tiers from "../lib/tiers.js";
 import type * as lib_unlock from "../lib/unlock.js";
 import type * as lib_username from "../lib/username.js";
 import type * as lib_validators from "../lib/validators.js";
+import type * as lib_whatsapp from "../lib/whatsapp.js";
+import type * as meetingAdmin from "../meetingAdmin.js";
+import type * as meetingNotify from "../meetingNotify.js";
+import type * as meetingOwner from "../meetingOwner.js";
+import type * as meetings from "../meetings.js";
 import type * as migrations from "../migrations.js";
 import type * as passwordReset from "../passwordReset.js";
 import type * as paymentAccounts from "../paymentAccounts.js";
@@ -80,6 +91,7 @@ import type * as telegram_auth from "../telegram/auth.js";
 import type * as telegram_bot from "../telegram/bot.js";
 import type * as telegram_botData from "../telegram/botData.js";
 import type * as telegram_linking from "../telegram/linking.js";
+import type * as telegram_meetingOwners from "../telegram/meetingOwners.js";
 import type * as telegram_notify from "../telegram/notify.js";
 import type * as telegram_updates from "../telegram/updates.js";
 import type * as telegram_views from "../telegram/views.js";
@@ -87,6 +99,7 @@ import type * as telegram_webhook from "../telegram/webhook.js";
 import type * as telegramPayments from "../telegramPayments.js";
 import type * as unlocks from "../unlocks.js";
 import type * as users from "../users.js";
+import type * as whatsapp_webhook from "../whatsapp/webhook.js";
 
 import type {
   ApiFromModules,
@@ -124,9 +137,15 @@ declare const fullApi: ApiFromModules<{
   "lib/i18n/index": typeof lib_i18n_index;
   "lib/imageTokens": typeof lib_imageTokens;
   "lib/inquiries": typeof lib_inquiries;
+  "lib/meetings/access": typeof lib_meetings_access;
   "lib/meetings/availability": typeof lib_meetings_availability;
+  "lib/meetings/booking": typeof lib_meetings_booking;
+  "lib/meetings/lifecycle": typeof lib_meetings_lifecycle;
+  "lib/meetings/notify": typeof lib_meetings_notify;
   "lib/meetings/status": typeof lib_meetings_status;
+  "lib/meetings/text": typeof lib_meetings_text;
   "lib/meetings/time": typeof lib_meetings_time;
+  "lib/meetings/tokens": typeof lib_meetings_tokens;
   "lib/permissions": typeof lib_permissions;
   "lib/photos": typeof lib_photos;
   "lib/planFeatures": typeof lib_planFeatures;
@@ -148,6 +167,11 @@ declare const fullApi: ApiFromModules<{
   "lib/unlock": typeof lib_unlock;
   "lib/username": typeof lib_username;
   "lib/validators": typeof lib_validators;
+  "lib/whatsapp": typeof lib_whatsapp;
+  meetingAdmin: typeof meetingAdmin;
+  meetingNotify: typeof meetingNotify;
+  meetingOwner: typeof meetingOwner;
+  meetings: typeof meetings;
   migrations: typeof migrations;
   passwordReset: typeof passwordReset;
   paymentAccounts: typeof paymentAccounts;
@@ -167,6 +191,7 @@ declare const fullApi: ApiFromModules<{
   "telegram/bot": typeof telegram_bot;
   "telegram/botData": typeof telegram_botData;
   "telegram/linking": typeof telegram_linking;
+  "telegram/meetingOwners": typeof telegram_meetingOwners;
   "telegram/notify": typeof telegram_notify;
   "telegram/updates": typeof telegram_updates;
   "telegram/views": typeof telegram_views;
@@ -174,6 +199,7 @@ declare const fullApi: ApiFromModules<{
   telegramPayments: typeof telegramPayments;
   unlocks: typeof unlocks;
   users: typeof users;
+  "whatsapp/webhook": typeof whatsapp_webhook;
 }>;
 
 /**

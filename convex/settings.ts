@@ -39,6 +39,8 @@ export const update = mutation({
     creditsRollover: v.boolean(),
     supportEmail: v.string(),
     pendingPaymentTtlHours: v.number(),
+    // Optional so older clients keep working; omitted means unchanged.
+    meetingResponseTtlHours: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const admin = await requirePermission(ctx, "settings.manage");
@@ -46,7 +48,10 @@ export const update = mutation({
     if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) throw new ConvexError("Support email is not valid.");
     if (!Number.isInteger(args.pendingPaymentTtlHours) || args.pendingPaymentTtlHours < 1 || args.pendingPaymentTtlHours > 168)
       throw new ConvexError("Pending payment expiry must be between 1 and 168 hours.");
-    const values = { ...args, supportEmail };
+    const meetingResponseTtlHours = args.meetingResponseTtlHours ?? (await getSettings(ctx)).meetingResponseTtlHours;
+    if (!Number.isInteger(meetingResponseTtlHours) || meetingResponseTtlHours < 6 || meetingResponseTtlHours > 168)
+      throw new ConvexError("Meeting response time must be between 6 and 168 hours.");
+    const values = { ...args, supportEmail, meetingResponseTtlHours };
     const now = Date.now();
     for (const key of Object.keys(SETTINGS_DEFAULTS) as (keyof typeof SETTINGS_DEFAULTS)[]) {
       const row = await ctx.db.query("settings").withIndex("by_key", (q) => q.eq("key", key)).unique();

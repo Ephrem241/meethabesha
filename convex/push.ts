@@ -66,6 +66,19 @@ export const subscriptionsFor = internalQuery({
   },
 });
 
+/** Devices of the subscriber who owns a meeting request (active accounts only). */
+export const subscriptionsForMeeting = internalQuery({
+  args: { requestId: v.id("meetingRequests") },
+  handler: async (ctx, a) => {
+    const req = await ctx.db.get(a.requestId);
+    if (!req) return [];
+    const member = await ctx.db.get(req.subscriberId);
+    if (!member || (member.status ?? "active") !== "active") return [];
+    const rows = await ctx.db.query("pushSubscriptions").withIndex("by_user", (q) => q.eq("userId", req.subscriberId)).collect();
+    return rows.map((r) => ({ _id: r._id, endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth }));
+  },
+});
+
 export const recordResult = internalMutation({
   args: { id: v.id("pushSubscriptions"), ok: v.boolean(), gone: v.boolean() },
   handler: async (ctx, a) => {

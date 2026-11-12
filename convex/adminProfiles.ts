@@ -5,6 +5,7 @@ import { SAMPLE_LIMIT } from "./lib/access";
 import { logAudit } from "./lib/audit";
 import { ageFromDob, isValidIsoDate, MIN_AGE } from "./lib/dates";
 import { expiringTokenDeadline, staffImageUrl } from "./lib/imageTokens";
+import { purgeProfileMeetings } from "./lib/meetings/lifecycle";
 import { hasPermission, requirePermission } from "./lib/permissions";
 import { BLUR_VERSION, isPublishable, markAllForReprocessing, newPhoto, queued, scheduleProcessing, type Photo } from "./lib/photos";
 import { buildSearchText, categoryOf } from "./lib/profiles";
@@ -747,6 +748,8 @@ export const remove = mutation({
       const rows = await ctx.db.query(table).withIndex("by_profile", (q) => q.eq("profileId", p._id)).collect();
       for (const r of rows) await ctx.db.delete(r._id);
     }
+    // Meeting requests in progress are cancelled; links, availability and owner channels are erased.
+    await purgeProfileMeetings(ctx, p._id, admin._id);
     await ctx.db.delete(p._id);
     await logAudit(ctx, { adminId: admin._id, action: "profile.deleted", targetType: "profile", targetId: args.id, metadata: { displayName: p.displayName } });
   },

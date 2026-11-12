@@ -20,12 +20,18 @@ export default function AdminSettingsPage() {
   const staff = useQuery(api.admin.staff, {});
   const save = useMutation(api.settings.update);
   const setRole = useMutation(api.admin.setRoleByEmail);
-  const [form, setForm] = useState<{ creditsRollover: boolean; supportEmail: string; pendingPaymentTtlHours: string } | null>(null);
+  const [form, setForm] = useState<{ creditsRollover: boolean; supportEmail: string; pendingPaymentTtlHours: string; meetingResponseTtlHours: string } | null>(null);
   const [roleForm, setRoleForm] = useState<{ email: string; role: Role }>({ email: "", role: "moderator" });
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
-    if (data && !form) setForm({ creditsRollover: data.settings.creditsRollover, supportEmail: data.settings.supportEmail, pendingPaymentTtlHours: String(data.settings.pendingPaymentTtlHours) });
+    if (data && !form)
+      setForm({
+        creditsRollover: data.settings.creditsRollover,
+        supportEmail: data.settings.supportEmail,
+        pendingPaymentTtlHours: String(data.settings.pendingPaymentTtlHours),
+        meetingResponseTtlHours: String(data.settings.meetingResponseTtlHours),
+      });
   }, [data, form]);
 
   if (data === undefined || !form) return <Skeleton className="h-96" />;
@@ -46,7 +52,7 @@ export default function AdminSettingsPage() {
         <form className="mt-5 space-y-5" onSubmit={async (e) => {
           e.preventDefault();
           setBusy("settings");
-          try { await save({ creditsRollover: form.creditsRollover, supportEmail: form.supportEmail, pendingPaymentTtlHours: Number(form.pendingPaymentTtlHours) }); toast.success("Settings saved"); } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(null); }
+          try { await save({ creditsRollover: form.creditsRollover, supportEmail: form.supportEmail, pendingPaymentTtlHours: Number(form.pendingPaymentTtlHours), meetingResponseTtlHours: Number(form.meetingResponseTtlHours) }); toast.success("Settings saved"); } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(null); }
         }}>
           <div className="rounded-xl bg-midnight/40 p-4 ring-1 ring-line">
             <Switch checked={form.creditsRollover} onCheckedChange={(v) => setForm({ ...form, creditsRollover: v })} label="Roll over unused credits" description="When off (default), each renewal or plan change starts with exactly the plan's allowance." />
@@ -54,6 +60,9 @@ export default function AdminSettingsPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Support email" htmlFor="st-email"><Input id="st-email" type="email" value={form.supportEmail} onChange={(e) => setForm({ ...form, supportEmail: e.target.value })} /></Field>
             <Field label="Cancel payments with no receipt after (hours)" htmlFor="st-ttl"><Input id="st-ttl" type="number" min={1} max={168} value={form.pendingPaymentTtlHours} onChange={(e) => setForm({ ...form, pendingPaymentTtlHours: e.target.value })} /></Field>
+            <Field label="Meeting response links expire after (hours)" htmlFor="st-meeting-ttl" hint="How long a profile owner has to answer a meeting request (6–168).">
+              <Input id="st-meeting-ttl" type="number" min={6} max={168} value={form.meetingResponseTtlHours} onChange={(e) => setForm({ ...form, meetingResponseTtlHours: e.target.value })} />
+            </Field>
           </div>
           <Button type="submit" loading={busy === "settings"}>Save settings</Button>
         </form>

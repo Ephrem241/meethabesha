@@ -281,6 +281,10 @@ export type FetchCall = { url: string; method: string; body: Record<string, unkn
  */
 export function stubFetch(opts: {
   telegram?: (method: string, body: Record<string, unknown>) => unknown;
+  /** Return an error to make a Telegram call fail (e.g. { status: 500, description: "Internal" }). */
+  telegramError?: (method: string, body: Record<string, unknown>) => { status: number; description: string } | null;
+  /** WhatsApp Cloud API responses (default: accepted, with a fresh wamid). */
+  whatsapp?: (body: Record<string, unknown>) => { status: number; json: unknown };
   anthropic?: Record<string, unknown>[];
 } = {}) {
   const calls: FetchCall[] = [];
@@ -297,7 +301,16 @@ export function stubFetch(opts: {
     calls.push({ url, method: url.split("/").pop()?.split("?")[0] ?? "", body, raw });
     if (url.startsWith("https://api.telegram.org/")) {
       const method = url.split("/").pop() ?? "";
+      const err = opts.telegramError?.(method, body ?? {});
+      if (err) return Response.json({ ok: false, error_code: err.status, description: err.description }, { status: err.status });
       return Response.json({ ok: true, result: opts.telegram?.(method, body ?? {}) ?? (method === "createInvoiceLink" ? "https://t.me/$invoice-test" : true) });
+    }
+    if (url.startsWith("https://graph.facebook.com/")) {
+      const r = opts.whatsapp?.(body ?? {}) ?? {
+        status: 200,
+        json: { messaging_product: "whatsapp", contacts: [{ input: String(body?.to ?? ""), wa_id: "1" }], messages: [{ id: `wamid.${crypto.randomUUID()}` }] },
+      };
+      return Response.json(r.json, { status: r.status });
     }
     if (url.startsWith("https://api.anthropic.com/")) {
       const next = anthropicQueue.shift();
@@ -341,4 +354,47 @@ export function tgCallback(updateId: number, from: TgTestUser, data: string) {
     update_id: updateId,
     callback_query: { id: `cb${updateId}`, from: { is_bot: false, first_name: "Test", ...from }, message: { message_id: 1, chat: { id: from.id, type: "private" } }, data },
   };
+}
+
+// ---------- Meeting requests ----------
+
+export const TEST_MEETING_SECRET = "test-meeting-response-secret-0123456789abcdef";
+export const TEST_WA_APP_SECRET = "test-whatsapp-app-secret-0123456789";
+export const TEST_WA_VERIFY_TOKEN = "test-whatsapp-verify-token-0123456789";
+
+/** Turns meeting requests on for this test process (token secret; links use SITE_URL). */
+export function enableMeetings() {
+  process.env.MEETING_RESPONSE_TOKEN_SECRET = TEST_MEETING_SECRET;
+  delete process.env.MEETING_RESPONSE_BASE_URL;
+}
+
+export function enableWhatsApp() {
+  process.env.WHATSAPP_ACCESS_TOKEN = "test-wa-access-token";
+  process.env.WHATSAPP_PHONE_NUMBER_ID = "1234567890";
+  process.env.WHATSAPP_TEMPLATE_MEETING_REQUEST = "meeting_request";
+  process.env.WHATSAPP_TEMPLATE_MEETING_UPDATE = "meeting_update";
+  process.env.WHATSAPP_APP_SECRET = TEST_WA_APP_SECRET;
+  process.env.WHATSAPP_VERIFY_TOKEN = TEST_WA_VERIFY_TOKEN;
+}
+
+export function disableWhatsApp() {
+  for (const k of ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_TEMPLATE_MEETING_REQUEST", "WHATSAPP_TEMPLATE_MEETING_UPDATE", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"]) delete process.env[k];
+}
+
+/** Every day 09:00–21:00 Addis Ababa time, one-hour meetings, 30-minute buffer. */
+export const OPEN_WEEK = {
+  enabled: true,
+  timezone: "Africa/Addis_Ababa",
+  weeklyAvailability: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, startMin: 9 * 60, endMin: 21 * 60 })),
+  blockedDates: [] as string[],
+  slotDuration: 60,
+  bufferDuration: 30,
+  minNoticeHours: 24,
+  maxAdvanceDays: 30,
+  allowedTypes: ["public_place" as const, "video" as const, "other" as const],
+};
+
+/** Response token at the end of a /meeting/respond/<token> URL. */
+export function tokenFromUrl(url: string) {
+  return url.split("/meeting/respond/")[1] ?? "";
 }

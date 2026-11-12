@@ -132,7 +132,21 @@ async function handleError(c: Chat, e: unknown) {
 
 // ---------- Features ----------
 
+/** A profile owner opening their meeting-notification setup link. Never shows member menus or plans. */
+async function ownerSetup(c: Chat, token: string) {
+  const res = await c.ctx.runMutation(internal.telegram.meetingOwners.claim, { token, chatId: c.chatId, languageCode: c.tg.language_code });
+  if (res.status === "linked") return await say(c, t(res.locale, "owner.linked", { site: site() }));
+  return await say(c, tt(c, "owner.linkInvalid"));
+}
+
+async function stopMeetings(c: Chat) {
+  const res = await c.ctx.runMutation(internal.telegram.meetingOwners.optOut, { chatId: c.chatId });
+  if (!res.count) return await say(c, tt(c, "owner.notLinked"));
+  return await say(c, t(res.locale ?? c.info.locale, "owner.stopped", { site: site() }));
+}
+
 async function start(c: Chat, payload: string | undefined) {
+  if (payload?.startsWith("mo_")) return await ownerSetup(c, payload.slice(3));
   if (payload?.startsWith("link_")) {
     const res = await c.ctx.runMutation(internal.telegram.linking.claimLinkToken, {
       token: payload.slice(5),
@@ -462,6 +476,8 @@ async function onCommand(c: Chat, text: string) {
       return await say(c, tt(c, "language.prompt"), languageMenu());
     case "stop":
       return await showMenu(c, tt(c, "ai.stopped"));
+    case "stopmeetings":
+      return await stopMeetings(c);
     case "help":
       return await say(c, `${tt(c, "help.body")}${c.info.supportEmail ? `\n\n${tt(c, "help.support", { email: c.info.supportEmail })}` : ""}`, menuKeyboard(c));
     default:
@@ -628,6 +644,8 @@ export async function route(ctx: ActionCtx, u: TgUpdate) {
       const status = m.new_chat_member.status;
       if (status === "kicked" || status === "member") {
         await ctx.runMutation(internal.telegram.notify.markBlocked, { telegramUserId: String(m.from.id), blocked: status === "kicked" });
+        // Profile owners' meeting-notification chats too.
+        await ctx.runMutation(internal.telegram.meetingOwners.setBlocked, { chatId: String(m.chat.id), blocked: status === "kicked" });
       }
     }
     return;

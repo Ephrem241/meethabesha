@@ -8,6 +8,8 @@ export const SETTINGS_DEFAULTS = {
   supportEmail: "",
   /** Hours before a pending checkout is considered abandoned. */
   pendingPaymentTtlHours: 24,
+  /** Hours a profile owner has to answer a meeting request (and how long each response link works). */
+  meetingResponseTtlHours: 72,
 };
 export type Settings = typeof SETTINGS_DEFAULTS;
 export type SettingKey = keyof Settings;

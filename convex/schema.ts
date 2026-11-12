@@ -640,7 +640,8 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_profile", ["profileId"])
-    .index("by_telegram_chat", ["telegramChatId"]),
+    .index("by_telegram_chat", ["telegramChatId"])
+    .index("by_whatsapp", ["whatsappNumber"]),
 
   // Single-use owner Telegram setup links (t.me/<bot>?start=mo_<token>). Only a hash is stored.
   meetingOwnerLinkTokens: defineTable({
@@ -697,7 +698,8 @@ export default defineSchema({
     .index("by_status", ["status", "updatedAt"])
     .index("by_status_deadline", ["status", "deadlineAt"])
     .index("by_assist", ["needsAdminAssist", "createdAt"])
-    .index("by_created", ["createdAt"]),
+    .index("by_created", ["createdAt"])
+    .index("by_closed", ["closedAt"]),
 
   // Owner response links. Only an HMAC of the token is stored; each link belongs to one request.
   meetingResponseTokens: defineTable({
