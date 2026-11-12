@@ -8,3 +8,4 @@ coverage
 .convex
 /test-results
 /screenshots
+.claude/
