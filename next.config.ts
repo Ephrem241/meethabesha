@@ -11,6 +11,16 @@ const convexSiteHost = convexHost.replace(/\.convex\.cloud$/, ".convex.site");
 
 const noCache = [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }];
 
+/**
+ * The profile owner's private meeting response page. Its link carries a secret
+ * token, so: never cached, never indexed, no referrer sent anywhere, not framed.
+ */
+const ownerResponseHeaders = [
+  { key: "Cache-Control", value: "private, no-store, max-age=0" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
@@ -38,6 +48,11 @@ const nextConfig: NextConfig = {
       { source: "/account/:path*", destination: "/dashboard/:path*", permanent: true },
     ];
   },
+  // /meeting/respond/<token> is served by the static, token-free /meeting/respond page,
+  // so the token never reaches server rendering, the HTML or the RSC payload.
+  async rewrites() {
+    return [{ source: "/meeting/respond/:token", destination: "/meeting/respond" }];
+  },
   async headers() {
     const common = [
       { key: "X-Content-Type-Options", value: "nosniff" },
@@ -50,6 +65,9 @@ const nextConfig: NextConfig = {
       { source: "/sw-version.js", headers: noCache },
       // Everything except the Telegram Mini App refuses to be framed.
       { source: "/((?!tg$|tg/).*)", headers: [...common, { key: "X-Frame-Options", value: "DENY" }] },
+      // Later entries win for the same header key, so these override the common Referrer-Policy.
+      { source: "/meeting/respond", headers: ownerResponseHeaders },
+      { source: "/meeting/respond/:token", headers: ownerResponseHeaders },
       // The Mini App (/tg) is embedded by Telegram Web and Telegram Desktop, and by nothing else.
       {
         source: "/tg/:path*",

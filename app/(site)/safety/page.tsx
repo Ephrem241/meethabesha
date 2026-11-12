@@ -33,6 +33,13 @@ export default function SafetyPage() {
         <li>Meet in public places and tell a friend where you&apos;re going.</li>
         <li>Harassment, threats or requests for money lead to permanent suspension.</li>
       </ul>
+      <h2>Meeting requests</h2>
+      <ul>
+        <li>Every meeting needs both people&apos;s agreement. A request is never confirmed just because it was sent.</li>
+        <li>The person featured answers through a private link only they receive. Neither side&apos;s phone number or email is shared through a request.</li>
+        <li>Meet in a busy public place or start with a video call. Arrange your own transport, tell someone you trust where you&apos;ll be, and never send money.</li>
+        <li>If something feels wrong, cancel the request and report the profile. Our team can cancel any meeting request for safety reasons.</li>
+      </ul>
       <h2>Reporting & blocking</h2>
       <p>Every profile page has <strong>Report</strong> and <strong>Block</strong> options for signed-in members. Our moderation team reviews every report.</p>
       <h2>Featured on a profile?</h2>

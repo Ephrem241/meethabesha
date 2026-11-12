@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConsentFields, type ConsentValue } from "@/components/admin/consent-fields";
 import { HeadPicker } from "@/components/admin/head-picker";
+import { MeetingSetupCard } from "@/components/admin/meeting-setup-card";
 import type { ManualHead } from "@/lib/head-region";
 import { ACCEPTED_IMAGES, uploadImages } from "@/lib/upload";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
@@ -271,6 +272,8 @@ export default function AdminProfileDetail() {
           <Button size="sm" className="mt-4" loading={busy === "consent"} onClick={() => run("consent", () => updateConsent({ id, ...consent }), "Consent saved")}>Save consent</Button>
         </Card>
       )}
+
+      <MeetingSetupCard profileId={id} />
 
       <Card className="mt-5">
         <h2 className="font-display text-xl">History</h2>

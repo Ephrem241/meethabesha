@@ -127,6 +127,23 @@ real-time conversation with the admin team about that profile. It is member↔st
   inquiry. Emails never include message text.
 - **Privacy:** closing an account deletes that member's inquiries, messages and attachment files.
 
+## Meeting requests
+
+Members whose active membership covers a profile can **Request a meeting** at one of the times an admin made available
+for that profile. Owners (who have no accounts) get a private link by **WhatsApp** and/or **Telegram** and accept,
+decline or suggest another time; a suggested time needs the member's confirmation. Nothing is confirmed until both agree.
+
+- Requests are free (no contact credit) and never reveal contact details on either side; free text with phone numbers,
+  emails or handles is refused.
+- Owner links are 256-bit tokens stored only as HMACs, single-decision, expiring and revocable, served from a static page
+  with no-store / no-referrer / noindex headers.
+- Each channel is delivered and retried independently; owners nobody can reach are flagged for admins, who can send a
+  manual link. Double booking is prevented inside serializable Convex mutations.
+- Members: `/dashboard/meetings`. Admins: `/admin/meetings` and the **Meeting requests** card on each profile.
+
+Setup (WhatsApp templates, webhook, Telegram owner links, environment variables) and the security model:
+[`docs/meetings.md`](docs/meetings.md).
+
 ## Installable app (PWA) and mobile layout
 
 The site installs as an Android app: manifest (`app/manifest.ts`), PNG and maskable icons (`app/icons/[name]`),
@@ -204,6 +221,9 @@ See [`.env.example`](.env.example).
 | Convex | `TELEGRAM_BOT_USERNAME` | Bot username without `@`, for `t.me` deep links |
 | Convex | `TELEGRAM_WEBHOOK_SECRET` | 16–256 characters from `A–Z a–z 0–9 _ -`. Telegram sends it with every webhook call. Without it the webhook rejects everything. |
 | Convex | `ANTHROPIC_API_KEY` | AI matchmaker (Claude). Without it the matchmaker is off. |
+| Convex | `MEETING_RESPONSE_TOKEN_SECRET` | 32+ random characters. Required for meeting requests (HMAC key for owner-link hashes). |
+| Convex | `MEETING_RESPONSE_BASE_URL` | Base URL of owner links (optional; defaults to `SITE_URL`, must be https). |
+| Convex | `WHATSAPP_*` | WhatsApp Cloud API for owner notifications: access token, phone number ID, template names and language, app secret and verify token. See [`docs/meetings.md`](docs/meetings.md#environment-variables-convex-npx-convex-env-set-name-value---prod-for-production). |
 | Convex | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web push for concierge replies (`npx web-push generate-vapid-keys`). Without them the push option is hidden. |
 | Convex | `VAPID_SUBJECT` | `mailto:` contact for push services (optional; defaults to the `EMAIL_FROM` address) |
 
@@ -228,6 +248,9 @@ See [`.env.example`](.env.example).
    [`docs/telegram.md`](docs/telegram.md#deployment-checklist). In short: set the four Convex variables above, create
    the bot and its Mini App in @BotFather (URL `https://<your-site>/tg`), run
    `npx convex run --prod telegram/admin:cliRegisterWebhook`, and set Stars prices in `/admin/plans`.
-7. **Web push (optional):** generate keys with `npx web-push generate-vapid-keys`, then
+7. **Meeting requests:** set `MEETING_RESPONSE_TOKEN_SECRET` (and the WhatsApp variables once your templates are
+   approved), subscribe the Meta webhook to `https://<deployment>.convex.site/whatsapp/webhook`, then enable meetings
+   and set up owner channels per profile. Full checklist: [`docs/meetings.md`](docs/meetings.md).
+8. **Web push (optional):** generate keys with `npx web-push generate-vapid-keys`, then
    `npx convex env set --prod VAPID_PUBLIC_KEY <public>` and `npx convex env set --prod VAPID_PRIVATE_KEY <private>`
    (optionally `VAPID_SUBJECT mailto:you@example.com`). Test the install prompt and a push on a real Android phone.

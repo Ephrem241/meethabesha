@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useInquiryUnread } from "@/hooks/use-inquiry-notifications";
+import { useMeetingUnread } from "@/hooks/use-meeting-notifications";
 import { useViewer } from "@/hooks/use-viewer";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +53,7 @@ function useKeyboardOpen() {
 export function BottomNav() {
   const pathname = usePathname();
   const { viewer, isLoading } = useViewer();
-  const unread = useInquiryUnread(!!viewer);
+  const unread = useInquiryUnread(!!viewer) + useMeetingUnread(!!viewer);
   const keyboard = useKeyboardOpen();
   const hidden = keyboard || FULL_SCREEN.some((re) => re.test(pathname));
 
@@ -105,7 +106,7 @@ export function BottomNav() {
                     {dot && <span className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-rose ring-2 ring-midnight" aria-hidden />}
                   </span>
                   {label}
-                  {dot && <span className="sr-only">, {unread} unread inquiry replies</span>}
+                  {dot && <span className="sr-only">, {unread} unread updates</span>}
                   <span
                     aria-hidden
                     className={cn(

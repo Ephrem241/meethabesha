@@ -10,7 +10,7 @@ export const metadata = pageMetadata({
 
 export default function TermsPage() {
   return (
-    <ProsePage eyebrow="Legal" title="Terms of service" updated="31 October 2026">
+    <ProsePage eyebrow="Legal" title="Terms of service" updated="12 November 2026">
       <p className="rounded-xl bg-warning/10 p-4 text-sm text-warning ring-1 ring-warning/30">These terms are a starting template and must be reviewed by a qualified lawyer before launch.</p>
       <h2>Eligibility</h2>
       <p>You must be at least 21 years old to use {siteConfig.name}.</p>
@@ -23,6 +23,13 @@ export default function TermsPage() {
         <li>Credits are valid for the current period only and reset when you renew or change plan, unless the plans page states otherwise.</li>
         <li>You pay by transfer to one of the accounts shown at checkout and upload proof of payment. A subscription activates only after our team confirms the payment. Submitting a false or reused receipt may lead to account suspension.</li>
         <li>Cancelling ends the subscription immediately and forfeits remaining credits. Refunds are handled case by case.</li>
+      </ul>
+      <h2>Meeting requests</h2>
+      <ul>
+        <li>Members with an active membership that includes a profile may request a meeting at one of the times offered. Requests are free and do not use contact credits.</li>
+        <li>A request is only an invitation. Nothing is confirmed until the person featured accepts, or until you accept a different time they suggest. They may decline or not answer, and we cannot guarantee a meeting.</li>
+        <li>Choose public places or video meetings. Do not ask for or share home addresses, phone numbers, emails or social media handles in requests; messages containing them are refused.</li>
+        <li>You may have a limited number of requests waiting at once. Please cancel in good time if your plans change. We may cancel requests, and suspend accounts, for safety or moderation reasons, including repeated no-shows.</li>
       </ul>
       <h2>Acceptable use</h2>
       <ul>

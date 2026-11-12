@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AskAdminButton } from "@/components/inquiries/ask-admin-button";
+import { RequestMeetingButton } from "@/components/meetings/request-meeting-button";
 import { FavoriteButton } from "@/components/profile/favorite-button";
 import { ProfileCard } from "@/components/profile/profile-card";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
@@ -110,6 +111,9 @@ export function ProfileDetail({ id, initialProfile }: { id: string; initialProfi
 
             <div className="mt-7">
               <UnlockPanel profileId={profile._id} profileName={profile.displayName} status={status} />
+            </div>
+            <div className="mt-3">
+              <RequestMeetingButton profileId={profile._id} />
             </div>
             <div className="mt-3">
               <AskAdminButton profileId={profile._id} profileName={profile.displayName} />

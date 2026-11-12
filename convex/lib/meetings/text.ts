@@ -1,5 +1,8 @@
 import { ConvexError } from "convex/values";
 import { containsContactDetails } from "../inquiries";
+import { TEXT_LIMITS, type TextField } from "./limits";
+
+export { TEXT_LIMITS, type TextField };
 
 /**
  * Free text in meeting requests: the subscriber's introduction and venue
@@ -8,8 +11,6 @@ import { containsContactDetails } from "../inquiries";
  * requests can never be used to get around the paid contact-unlock system.
  */
 
-export const TEXT_LIMITS = { message: 500, venue: 120, ownerNote: 300, reason: 300 } as const;
-export type TextField = keyof typeof TEXT_LIMITS;
 
 const LABEL: Record<TextField, string> = {
   message: "Your message",

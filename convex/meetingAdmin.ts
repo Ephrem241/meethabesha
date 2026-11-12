@@ -142,7 +142,9 @@ export const get = query({
   args: { requestId: v.string() },
   handler: async (ctx, { requestId }) => {
     const admin = await requirePermission(ctx, "meetings.read");
-    const r = await loadRequest(ctx, requestId);
+    const rid = ctx.db.normalizeId("meetingRequests", requestId);
+    const r = rid ? await ctx.db.get(rid) : null;
+    if (!r) return null;
     const [notes, tokens, history] = await Promise.all([
       ctx.db.query("meetingNotifications").withIndex("by_request", (q) => q.eq("requestId", r._id)).collect(),
       ctx.db.query("meetingResponseTokens").withIndex("by_request", (q) => q.eq("requestId", r._id)).collect(),

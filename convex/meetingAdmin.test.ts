@@ -94,7 +94,7 @@ describe("meeting admin: moderation", () => {
     await admin.as.mutation(api.meetingAdmin.cancel, { requestId, reason: "Safety report received" });
     expect(await getReq(t, requestId)).toMatchObject({ status: "cancelled_by_admin", closedReason: "admin_cancelled", subscriberUnread: true });
     expect(await t.mutation(api.meetingOwner.open, { token: tokenFromUrl(url) })).toEqual({ state: "revoked" });
-    const detail = await admin.as.query(api.meetingAdmin.get, { requestId });
+    const detail = (await admin.as.query(api.meetingAdmin.get, { requestId }))!;
     expect(detail.history.map((h) => h.action)).toContain("cancelled_by_admin");
     expect(detail.history.find((h) => h.action === "cancelled_by_admin")).toMatchObject({ actorType: "admin", actorName: "Admin Abebe", metadata: { reason: "Safety report received" } });
     expect(detail.links).toMatchObject({ active: 0, revoked: 1 });

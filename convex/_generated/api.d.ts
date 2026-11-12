@@ -41,6 +41,7 @@ import type * as lib_meetings_access from "../lib/meetings/access.js";
 import type * as lib_meetings_availability from "../lib/meetings/availability.js";
 import type * as lib_meetings_booking from "../lib/meetings/booking.js";
 import type * as lib_meetings_lifecycle from "../lib/meetings/lifecycle.js";
+import type * as lib_meetings_limits from "../lib/meetings/limits.js";
 import type * as lib_meetings_notify from "../lib/meetings/notify.js";
 import type * as lib_meetings_status from "../lib/meetings/status.js";
 import type * as lib_meetings_text from "../lib/meetings/text.js";
@@ -141,6 +142,7 @@ declare const fullApi: ApiFromModules<{
   "lib/meetings/availability": typeof lib_meetings_availability;
   "lib/meetings/booking": typeof lib_meetings_booking;
   "lib/meetings/lifecycle": typeof lib_meetings_lifecycle;
+  "lib/meetings/limits": typeof lib_meetings_limits;
   "lib/meetings/notify": typeof lib_meetings_notify;
   "lib/meetings/status": typeof lib_meetings_status;
   "lib/meetings/text": typeof lib_meetings_text;

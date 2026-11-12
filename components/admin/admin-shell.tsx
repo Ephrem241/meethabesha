@@ -2,7 +2,7 @@
 
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "convex/react";
-import { BarChart3, CreditCard, Flag, Gem, LayoutDashboard, Menu, MessageCircleQuestion, ScrollText, Send, Settings, Ticket, Unlock, UserRound, Users, X } from "lucide-react";
+import { BarChart3, CalendarHeart, CreditCard, Flag, Gem, LayoutDashboard, Menu, MessageCircleQuestion, ScrollText, Send, Settings, Ticket, Unlock, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -20,6 +20,7 @@ const NAV: { href: string; label: string; icon: typeof Users; perm: Perm }[] = [
   { href: "/admin/profiles", label: "Profiles", icon: UserRound, perm: "profiles.read" },
   { href: "/admin/reports", label: "Moderation", icon: Flag, perm: "reports.manage" },
   { href: "/admin/inquiries", label: "Profile inquiries", icon: MessageCircleQuestion, perm: "inquiries.manage" },
+  { href: "/admin/meetings", label: "Meetings", icon: CalendarHeart, perm: "meetings.read" },
   { href: "/admin/customers", label: "Customers", icon: Users, perm: "customers.read" },
   { href: "/admin/subscriptions", label: "Subscriptions", icon: Ticket, perm: "subscriptions.read" },
   { href: "/admin/payments", label: "Payments", icon: CreditCard, perm: "payments.read" },
@@ -38,6 +39,8 @@ function NavList({ perms, onNavigate }: { perms: string[]; onNavigate?: () => vo
   const toReview = useQuery(api.payments.reviewCount, perms.includes("payments.review") ? {} : "skip");
   // Super VVIP inquiries with unread member messages.
   const unreadInquiries = useQuery(api.profileInquiries.adminProfileInquiryUnreadCount, perms.includes("inquiries.manage") ? {} : "skip");
+  // Meeting requests whose owner couldn't be notified automatically.
+  const meetingAssist = useQuery(api.meetingAdmin.counts, perms.includes("meetings.read") ? {} : "skip")?.needsAssist;
   return (
     <ul className="space-y-0.5">
       {NAV.filter((n) => perms.includes(n.perm)).map(({ href, label, icon: Icon }) => {
@@ -57,6 +60,9 @@ function NavList({ perms, onNavigate }: { perms: string[]; onNavigate?: () => vo
               <Icon className={cn("size-4", active ? "text-gold" : "text-muted")} /> {label}
               {href === "/admin/inquiries" && !!unreadInquiries && (
                 <span className="ml-auto rounded-full bg-rose px-2 py-0.5 text-[11px] font-semibold text-ivory" aria-label={`${unreadInquiries} inquiries with unread messages`}>{unreadInquiries}</span>
+              )}
+              {href === "/admin/meetings" && !!meetingAssist && (
+                <span className="ml-auto rounded-full bg-gold px-2 py-0.5 text-[11px] font-semibold text-midnight" aria-label={`${meetingAssist} meeting requests need help reaching the owner`}>{meetingAssist}</span>
               )}
               {href === "/admin/payments" && !!toReview && (
                 <span className="ml-auto rounded-full bg-rose px-2 py-0.5 text-[11px] font-semibold text-ivory" aria-label={`${toReview} payments awaiting review`}>{toReview}</span>

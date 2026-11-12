@@ -63,7 +63,8 @@ sessions are recorded in `telegramSessions`. It is stored for audit and analytic
 
 | Command | Behaviour |
 | --- | --- |
-| `/start` | Welcome in English or Amharic, menu, Mini App button. Handles `link_<code>`. |
+| `/start` | Welcome in English or Amharic, menu, Mini App button. Handles `link_<code>` (account linking) and `mo_<code>` (profile-owner meeting notifications, see [meetings.md](meetings.md)). |
+| `/stopmeetings` | Profile owners: stop meeting-request notifications in this chat. |
 | `/discover` | One card at a time with a face-blurred photo, ◀ ▶, save, unlock, report, block, filters (city, age, intention*). Unlinked users see the free samples only. |
 | `/ai` | Matchmaker mode until `/stop` or another command. |
 | `/membership` | Current plan and credits. Pay with Stars (`sendInvoice`) or by bank / Telebirr on the website. |
