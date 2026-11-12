@@ -106,21 +106,20 @@ export default function AdminMeetingPage() {
           <div>
             <h2 className="mb-2 font-display text-xl">Owner notifications</h2>
             <p className="mb-3 text-xs text-muted">“Sent” means the provider accepted the message. Only WhatsApp reports “Delivered”.</p>
-            <Table head={["Channel", "Kind", "Status", "Attempts", "Destination", "Last error", "Updated", ""]} empty={m.notificationRows.length === 0}>
+            <Table head={["Channel", "Kind", "Status", "Attempts", "Destination", "Reason / last error", ""]} empty={m.notificationRows.length === 0}>
               {m.notificationRows.map((n) => (
                 <tr key={n._id}>
-                  <Td className="capitalize">{n.channel}</Td>
+                  <Td>{n.channel === "whatsapp" ? "WhatsApp" : "Telegram"}</Td>
                   <Td>{n.kind === "new_request" ? "Request" : `Update · ${humanize(n.event ?? "")}`}</Td>
                   <Td>
                     <StatusBadge status={n.status} />
-                    {n.nextRetryAt && n.status === "retry_scheduled" && <span className="ml-1.5 text-xs text-muted">{formatDateTime(n.nextRetryAt)}</span>}
+                    <span className="mt-0.5 block text-[11px] text-muted">{n.nextRetryAt && n.status === "retry_scheduled" ? `Retry ${formatDateTime(n.nextRetryAt)}` : formatDateTime(n.updatedAt)}</span>
                   </Td>
                   <Td>{n.attempts}</Td>
                   <Td className="font-mono text-xs">{n.destination}</Td>
                   <Td truncate="md" className="text-xs text-muted">
                     {n.lastError ? humanize(n.lastError) : "—"}
                   </Td>
-                  <Td className="text-xs text-muted">{formatDateTime(n.updatedAt)}</Td>
                   <Td>
                     {canManage && (n.status === "failed" || n.status === "skipped" || n.status === "retry_scheduled") && (n.kind === "update" || m.status === "pending_owner_response") ? (
                       <Button size="sm" variant="secondary" loading={busy === n._id} onClick={() => run(n._id, () => retry({ notificationId: n._id as Id<"meetingNotifications"> }), "Retry scheduled")}>

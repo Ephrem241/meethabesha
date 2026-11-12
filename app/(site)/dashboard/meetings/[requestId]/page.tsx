@@ -148,10 +148,12 @@ export default function MeetingDetailPage() {
           </p>
           <p className="mt-3 flex items-start gap-2 rounded-xl bg-success/[0.06] p-3 text-xs leading-relaxed text-ivory/80 ring-1 ring-success/20">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden />
-            Meet somewhere public, arrange your own transport, tell someone you trust where you’ll be, and never send money.{" "}
-            <Link href="/safety" className="text-ivory underline-offset-2 hover:underline">
-              Safety tips
-            </Link>
+            <span>
+              Meet somewhere public, arrange your own transport, tell someone you trust where you’ll be, and never send money.{" "}
+              <Link href="/safety" className="text-ivory underline-offset-2 hover:underline">
+                Safety tips
+              </Link>
+            </span>
           </p>
         </Card>
       )}
