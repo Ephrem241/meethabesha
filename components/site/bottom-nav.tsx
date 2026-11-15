@@ -3,8 +3,9 @@
 import { Compass, Gem, Heart, Home, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useInquiryUnread } from "@/hooks/use-inquiry-notifications";
+import { useKeyboardOpen } from "@/hooks/use-keyboard-open";
 import { useMeetingUnread } from "@/hooks/use-meeting-notifications";
 import { useViewer } from "@/hooks/use-viewer";
 import { cn } from "@/lib/utils";
@@ -24,26 +25,7 @@ const ITEMS = [
 ];
 
 /** Routes that use the whole screen (their own composer sits at the bottom). */
-const FULL_SCREEN = [/^\/dashboard\/inquiries\/[^/]+$/];
-
-/** True while a text field has focus on a touch device, i.e. the on-screen keyboard is likely open. */
-function useKeyboardOpen() {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!window.matchMedia("(pointer: coarse)").matches) return;
-    const editable = (el: EventTarget | null) =>
-      el instanceof HTMLElement && (el.isContentEditable || el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range"].includes((el as HTMLInputElement).type)));
-    const onIn = (e: FocusEvent) => setOpen(editable(e.target));
-    const onOut = () => setTimeout(() => setOpen(editable(document.activeElement)), 50);
-    document.addEventListener("focusin", onIn);
-    document.addEventListener("focusout", onOut);
-    return () => {
-      document.removeEventListener("focusin", onIn);
-      document.removeEventListener("focusout", onOut);
-    };
-  }, []);
-  return open;
-}
+export const FULL_SCREEN = [/^\/dashboard\/inquiries\/[^/]+$/];
 
 /**
  * Android-style bottom navigation for phones: a floating bar above the
