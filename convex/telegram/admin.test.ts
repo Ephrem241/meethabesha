@@ -104,6 +104,17 @@ describe("Telegram and AI admin permissions", () => {
     calls = withWebhook("https://old-deployment.convex.site/telegram/webhook");
     expect(await superAdmin.action(api.telegram.admin.webhookInfo, {})).toMatchObject({ configured: true, matches: false });
   });
+
+  test("bot status names the bot the token belongs to, and flags a different TELEGRAM_BOT_USERNAME", async () => {
+    const t = setup();
+    const withBot = (username: string) => stubFetch({ telegram: (m) => (m === "getMe" ? { id: 1, is_bot: true, username } : m === "getWebhookInfo" ? { url: "", pending_update_count: 0 } : true) });
+    calls = withBot("meethabesha_test_bot");
+    expect(await t.action(internal.telegram.admin.cliBotStatus, {})).toMatchObject({ tokenBot: "meethabesha_test_bot", configuredBot: "meethabesha_test_bot", botMatches: true });
+    calls = withBot("some_other_bot");
+    const status = await t.action(internal.telegram.admin.cliBotStatus, {});
+    expect(status).toMatchObject({ tokenBot: "some_other_bot", botMatches: false });
+    expect(JSON.stringify(status)).not.toContain(process.env.TELEGRAM_BOT_TOKEN!);
+  });
 });
 
 describe("command-line bot and AI settings (no dashboard screens)", () => {

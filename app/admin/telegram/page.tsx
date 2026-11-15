@@ -179,6 +179,12 @@ function WebhookStatus() {
       </p>
       {state && (
         <div className="mt-2 space-y-1 text-xs text-muted">
+          {state.tokenBot && <p>The bot token belongs to @{state.tokenBot}. Only messages to this bot reach the site.</p>}
+          {!state.botMatches && (
+            <p className="text-error">
+              TELEGRAM_BOT_USERNAME is @{state.configuredBot}, but the token is for @{state.tokenBot}. Use the token and username of the same bot.
+            </p>
+          )}
           <p className="break-all">{state.configured ? `Registered: ${state.url}` : "Not registered"}</p>
           {!state.matches && (
             <p className="break-all text-error">

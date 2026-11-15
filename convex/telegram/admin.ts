@@ -380,23 +380,53 @@ type WebhookInfo = {
   pending: number;
   lastError: string | null;
   lastErrorAt: number | null;
+  /** The bot TELEGRAM_BOT_TOKEN belongs to (from getMe). Messages sent to any other bot never reach this site. */
+  tokenBot: string | null;
+  /** TELEGRAM_BOT_USERNAME, used for t.me links. */
+  configuredBot: string | null;
+  /** False when the token and TELEGRAM_BOT_USERNAME name different bots. */
+  botMatches: boolean;
 };
+
+/** Webhook and bot identity, straight from Telegram. Never includes the token. */
+async function botStatus(): Promise<WebhookInfo> {
+  const expectedUrl = `${(process.env.CONVEX_SITE_URL ?? "").replace(/\/$/, "")}/telegram/webhook`;
+  const configuredBot = botUsername();
+  if (!botConfigured()) {
+    return { configured: false, url: null, expectedUrl, matches: false, pending: 0, lastError: null, lastErrorAt: null, tokenBot: null, configuredBot, botMatches: false };
+  }
+  const [me, info] = await Promise.all([
+    callTelegram<{ username?: string } | true>("getMe", {}),
+    callTelegram<{ url: string; pending_update_count: number; last_error_message?: string; last_error_date?: number }>("getWebhookInfo", {}),
+  ]);
+  const tokenBot = typeof me === "object" && me.username ? me.username : null;
+  return {
+    configured: !!info.url,
+    url: info.url || null,
+    expectedUrl,
+    matches: !!info.url && info.url === expectedUrl,
+    pending: info.pending_update_count ?? 0,
+    lastError: info.last_error_message ?? null,
+    lastErrorAt: info.last_error_date ? info.last_error_date * 1000 : null,
+    tokenBot,
+    configuredBot,
+    botMatches: !tokenBot || !configuredBot || tokenBot.toLowerCase() === configuredBot.toLowerCase(),
+  };
+}
 
 export const webhookInfo = action({
   args: {},
   handler: async (ctx): Promise<WebhookInfo> => {
     await ctx.runQuery(internal.telegram.admin.setupCheck, {});
-    const expectedUrl = `${(process.env.CONVEX_SITE_URL ?? "").replace(/\/$/, "")}/telegram/webhook`;
-    if (!botConfigured()) return { configured: false, url: null, expectedUrl, matches: false, pending: 0, lastError: null, lastErrorAt: null };
-    const info = await callTelegram<{ url: string; pending_update_count: number; last_error_message?: string; last_error_date?: number }>("getWebhookInfo", {});
-    return {
-      configured: !!info.url,
-      url: info.url || null,
-      expectedUrl,
-      matches: !!info.url && info.url === expectedUrl,
-      pending: info.pending_update_count ?? 0,
-      lastError: info.last_error_message ?? null,
-      lastErrorAt: info.last_error_date ? info.last_error_date * 1000 : null,
-    };
+    return await botStatus();
   },
+});
+
+/**
+ * Command-line only: which bot the token belongs to and where Telegram sends its updates. Example:
+ *   npx convex run --prod telegram/admin:cliBotStatus
+ */
+export const cliBotStatus = internalAction({
+  args: {},
+  handler: async (): Promise<WebhookInfo> => await botStatus(),
 });
