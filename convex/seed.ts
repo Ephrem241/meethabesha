@@ -51,6 +51,7 @@ export const demoProfiles = internalMutation({
         publicationStatus: "published",
         publishedAt: now - i * 3600_000,
         featured: i <= 4, // the 4 free sample profiles
+        listRank: 0,
         category: DEMO_CATEGORIES[(i - 1) % DEMO_CATEGORIES.length],
         searchText: buildSearchText(profile),
         isDemo: true,

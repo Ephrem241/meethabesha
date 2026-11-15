@@ -118,6 +118,35 @@ export const backfillMembershipTiers = internalMutation({
 });
 
 /**
+ * One-off backfill for discovery pins: gives every profile saved before pins
+ * existed `listRank: 0` (not pinned). Until it runs, those rows sort after
+ * every other profile, because an unset index field sorts below every number.
+ * Safe to re-run: rows that already have a listRank are left alone.
+ *
+ *   npx convex run --prod migrations:backfillListRank
+ *
+ * Processes one page per run and schedules itself until every profile is done.
+ */
+export const backfillListRank = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())), changed: v.optional(v.number()) },
+  handler: async (ctx, args): Promise<string> => {
+    const page = await ctx.db.query("profiles").paginate({ numItems: PAGE, cursor: args.cursor ?? null });
+    let changed = args.changed ?? 0;
+    for (const doc of page.page) {
+      if (doc.listRank !== undefined) continue;
+      await ctx.db.patch(doc._id, { listRank: 0 });
+      changed++;
+    }
+    if (page.isDone) {
+      await logAudit(ctx, { action: "migration.list_rank_done", targetType: "system", metadata: { changed } });
+      return `Done: updated ${changed} profiles.`;
+    }
+    await ctx.scheduler.runAfter(0, internal.migrations.backfillListRank, { cursor: page.continueCursor, changed });
+    return `Updated ${changed} so far; continuing in the background.`;
+  },
+});
+
+/**
  * OBSOLETE: members whose tier covers a profile see its unblurred originals
  * again, so don't run this now; it would strip valid plan features.
  *

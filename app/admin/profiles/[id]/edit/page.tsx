@@ -24,7 +24,7 @@ export default function EditProfilePage() {
   useEffect(() => {
     if (data && !form) {
       const p = data.profile;
-      setForm({ displayName: p.displayName, dateOfBirth: p.dateOfBirth, gender: p.gender, city: p.city, approximateLocation: p.approximateLocation, bio: p.bio, interests: p.interests, languages: p.languages, datingIntentions: p.datingIntentions, category: p.category });
+      setForm({ displayName: p.displayName, dateOfBirth: p.dateOfBirth, gender: p.gender, city: p.city, approximateLocation: p.approximateLocation, bio: p.bio, interests: p.interests, languages: p.languages, datingIntentions: p.datingIntentions, category: p.category, placement: p.placement });
     }
   }, [data, form]);
 

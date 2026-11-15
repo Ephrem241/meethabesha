@@ -35,6 +35,10 @@ export const publicationStatus = v.union(
 );
 export type PublicationStatus = Infer<typeof publicationStatus>;
 
+/** Admin pin for a profile's position in discovery (stored as `profiles.listRank`). */
+export const listPlacement = v.union(v.literal("none"), v.literal("top"), v.literal("bottom"));
+export type ListPlacement = Infer<typeof listPlacement>;
+
 export const consentStatus = v.union(
   v.literal("not_requested"),
   v.literal("pending"),

@@ -62,6 +62,10 @@ export async function insertProfile(
     category?: MembershipTier;
     /** Legacy plan-code tier, for profiles saved before categories existed. */
     tier?: string;
+    /** Discovery pin (see lib/profiles.ts placementOf); null leaves it unset, as on rows from before pins. */
+    listRank?: number | null;
+    /** Defaults to now. */
+    publishedAt?: number;
   } = {},
 ) {
   return await t.run(async (ctx) => {
@@ -77,8 +81,9 @@ export async function insertProfile(
       photos: [],
       verificationStatus: "verified",
       publicationStatus: opts.status ?? "published",
-      publishedAt: now,
+      publishedAt: opts.publishedAt ?? now,
       featured: opts.featured ?? false,
+      listRank: opts.listRank === null ? undefined : (opts.listRank ?? 0),
       category: opts.category,
       tier: opts.tier,
       searchText: `${(opts.name ?? "Test Profile").toLowerCase()} test bio`,

@@ -111,6 +111,11 @@ export default defineSchema({
     publishedAt: v.optional(v.number()),
     // Free sample: shown to everyone, including visitors without a plan (max 4).
     featured: v.boolean(),
+    // Admin pin in discovery: the pin time for "top" (positive), minus the pin
+    // time for "bottom" (negative), 0 for none (see lib/profiles.ts placementOf).
+    // Optional only for rows saved before pins existed; migrations:backfillListRank
+    // sets those to 0 (unset sorts below every number, i.e. after bottom pins).
+    listRank: v.optional(v.number()),
     // Admin-assigned membership category. Members see this profile when their
     // membership tier is the same or higher (see lib/tiers.ts).
     category: v.optional(membershipTier),
@@ -125,8 +130,9 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
-    .index("by_publication", ["publicationStatus", "publishedAt"])
-    .index("by_publication_city", ["publicationStatus", "city", "publishedAt"])
+    // Read in descending order: pinned to top, then newest published, then pinned to bottom.
+    .index("by_publication", ["publicationStatus", "listRank", "publishedAt"])
+    .index("by_publication_city", ["publicationStatus", "city", "listRank", "publishedAt"])
     .index("by_publication_featured", ["publicationStatus", "featured", "publishedAt"])
     .index("by_updated", ["updatedAt"])
     .searchIndex("search_text", {

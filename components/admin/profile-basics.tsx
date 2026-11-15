@@ -3,6 +3,7 @@
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { MIN_AGE } from "@/convex/lib/dates";
 import { canAccessCategory, MEMBERSHIP_TIERS, TIER_LABEL, type MembershipTier } from "@/convex/lib/tiers";
+import type { ListPlacement } from "@/convex/lib/validators";
 import { TagInput } from "./tag-input";
 
 export type ProfileBasics = {
@@ -17,9 +18,17 @@ export type ProfileBasics = {
   datingIntentions: string[];
   /** Membership category: members of this tier or higher can see the profile. */
   category: MembershipTier;
+  /** Pin in Discover: before (top) or after (bottom) every unpinned profile. */
+  placement: ListPlacement;
 };
 
-export const EMPTY_BASICS: ProfileBasics = { displayName: "", dateOfBirth: "", gender: "", city: "", approximateLocation: "", bio: "", interests: [], languages: [], datingIntentions: [], category: "VIP" };
+export const EMPTY_BASICS: ProfileBasics = { displayName: "", dateOfBirth: "", gender: "", city: "", approximateLocation: "", bio: "", interests: [], languages: [], datingIntentions: [], category: "VIP", placement: "none" };
+
+const PIN_HINT: Record<ListPlacement, string> = {
+  none: "Sorted with the other profiles, newest first.",
+  top: "Shown before every unpinned profile in Discover.",
+  bottom: "Shown after every unpinned profile in Discover.",
+};
 
 /** Which memberships include a profile of this category. */
 function whoSees(category: MembershipTier) {
@@ -67,6 +76,13 @@ export function ProfileBasicsFields({ value, onChange }: { value: ProfileBasics;
         </Select>
       </Field>
       <Field label="City" htmlFor="pb-city"><Input id="pb-city" required maxLength={60} value={value.city} onChange={(e) => set("city", e.target.value)} placeholder="Addis Ababa" /></Field>
+      <Field label="Pin in Discover" htmlFor="pb-pin" hint={PIN_HINT[value.placement]}>
+        <Select id="pb-pin" value={value.placement} onChange={(e) => set("placement", e.target.value as ListPlacement)}>
+          <option value="none">No pin (newest first)</option>
+          <option value="top">Pin to top</option>
+          <option value="bottom">Pin to bottom</option>
+        </Select>
+      </Field>
       <Field label="Approximate location (optional)" htmlFor="pb-loc" hint="Neighbourhood only — never an exact address" className="sm:col-span-2">
         <Input id="pb-loc" maxLength={80} value={value.approximateLocation} onChange={(e) => set("approximateLocation", e.target.value)} placeholder="Bole" />
       </Field>

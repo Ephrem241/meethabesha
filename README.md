@@ -244,6 +244,9 @@ See [`.env.example`](.env.example).
      them in batches). To start straight away, run `npx convex run --prod photos:reprocessAll`.
    - Afterwards, check `/admin/profiles` for photos marked "need review" (no face found). They stay hidden until you
      place the blur.
+6. **After upgrading to discovery pins** (admins pin a profile to the top or bottom of Discover), run once:
+   `npx convex run --prod migrations:backfillListRank`. It marks every existing profile as unpinned. Until it runs,
+   profiles saved before the upgrade are listed after the newer ones. Safe to re-run.
 6. **Telegram bot, Mini App and AI matchmaker:** follow the deployment checklist in
    [`docs/telegram.md`](docs/telegram.md#deployment-checklist). In short: set the four Convex variables above, create
    the bot and its Mini App in @BotFather (URL `https://<your-site>/tg`), run

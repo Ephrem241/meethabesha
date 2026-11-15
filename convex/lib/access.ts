@@ -82,14 +82,17 @@ export function canAccessPremium(access: Access, p: Doc<"profiles">) {
   return access.staff || canAccessCategory(access.tier, categoryOf(p));
 }
 
-/** The free sample profiles, newest first. */
+/** The free sample profiles: pinned to top first, then newest, then pinned to bottom. */
 export async function getSampleProfiles(ctx: QueryCtx) {
   const rows = await ctx.db
     .query("profiles")
     .withIndex("by_publication_featured", (q) => q.eq("publicationStatus", "published").eq("featured", true))
     .order("desc")
     .take(SAMPLE_LIMIT * 3);
-  return rows.filter(isPubliclyVisible).slice(0, SAMPLE_LIMIT);
+  return rows
+    .filter(isPubliclyVisible)
+    .sort((a, b) => (b.listRank ?? 0) - (a.listRank ?? 0) || (b.publishedAt ?? 0) - (a.publishedAt ?? 0))
+    .slice(0, SAMPLE_LIMIT);
 }
 
 export async function isSample(ctx: QueryCtx, p: Doc<"profiles">) {

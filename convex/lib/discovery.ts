@@ -203,7 +203,8 @@ export function scoreProfile(p: Doc<"profiles">, prefs: Preferences, now = Date.
 export function rankProfiles<T extends Doc<"profiles">>(profiles: T[], prefs: Preferences, now = Date.now()) {
   return profiles
     .map((p) => ({ profile: p, ...scoreProfile(p, prefs, now) }))
-    .sort((a, b) => b.score - a.score || (b.profile.publishedAt ?? 0) - (a.profile.publishedAt ?? 0));
+    // Equal scores: the admin's discovery pin decides, then recency.
+    .sort((a, b) => b.score - a.score || (b.profile.listRank ?? 0) - (a.profile.listRank ?? 0) || (b.profile.publishedAt ?? 0) - (a.profile.publishedAt ?? 0));
 }
 
 export async function getPreferences(ctx: QueryCtx, userId: Doc<"users">["_id"]): Promise<Preferences | null> {

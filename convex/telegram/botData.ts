@@ -226,6 +226,12 @@ export const step = internalMutation({
           d.intention = undefined;
           return null;
         }
+        // A saved cursor can go stale (e.g. it predates an index change): start over once.
+        // Profiles already in the queue are skipped below, so nothing is shown twice.
+        if (d.cursor) {
+          d.cursor = null;
+          return null;
+        }
         throw e;
       });
       if (!res) continue;

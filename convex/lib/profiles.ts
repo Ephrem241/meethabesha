@@ -4,6 +4,21 @@ import { ageFromDob, MIN_AGE } from "./dates";
 import { previewImageUrl } from "./imageTokens";
 import { isPublishable } from "./photos";
 import { DEFAULT_CATEGORY, parseTier, type MembershipTier } from "./tiers";
+import type { ListPlacement } from "./validators";
+
+/** The admin pin encoded in `listRank`: positive = top, negative = bottom, 0/unset = none. */
+export function placementOf(p: Pick<Doc<"profiles">, "listRank">): ListPlacement {
+  const rank = p.listRank ?? 0;
+  return rank > 0 ? "top" : rank < 0 ? "bottom" : "none";
+}
+
+/**
+ * The `listRank` for a pin set at `now`. Discovery reads profiles in descending
+ * `listRank` order, so the latest top pin comes first and the latest bottom pin last.
+ */
+export function listRankFor(placement: ListPlacement, now: number) {
+  return placement === "top" ? now : placement === "bottom" ? -now : 0;
+}
 
 /**
  * The profile's membership category. Rows saved before categories existed fall

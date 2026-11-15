@@ -8,9 +8,9 @@ import { expiringTokenDeadline, staffImageUrl } from "./lib/imageTokens";
 import { purgeProfileMeetings } from "./lib/meetings/lifecycle";
 import { hasPermission, requirePermission } from "./lib/permissions";
 import { BLUR_VERSION, isPublishable, markAllForReprocessing, newPhoto, queued, scheduleProcessing, type Photo } from "./lib/photos";
-import { buildSearchText, categoryOf } from "./lib/profiles";
+import { buildSearchText, categoryOf, listRankFor, placementOf } from "./lib/profiles";
 import { validateUploadedImages } from "./lib/storage";
-import { consentStatus, manualHead, membershipTier, publicationStatus, verificationStatus } from "./lib/validators";
+import { consentStatus, listPlacement, manualHead, membershipTier, publicationStatus, verificationStatus } from "./lib/validators";
 
 const MAX_PHOTOS = 12;
 const PHONE_RE = /^\+?[0-9 ()-]{7,20}$/;
@@ -27,6 +27,8 @@ const profileFields = {
   datingIntentions: v.array(v.string()),
   // Membership category. Members with this tier or higher can see the profile.
   category: membershipTier,
+  // Pin in discovery. Omitted on create means no pin; omitted on update keeps the current pin.
+  placement: v.optional(listPlacement),
 };
 
 const contactFields = {
@@ -228,6 +230,7 @@ export const list = query({
           publicationStatus: p.publicationStatus,
           verificationStatus: p.verificationStatus,
           featured: p.featured,
+          placement: placementOf(p),
           category: categoryOf(p),
           photoCount: p.photos.length,
           // Photos customers can't see yet: still processing, or quarantined for review.
@@ -298,6 +301,9 @@ export const get = query({
         publicationStatus: p.publicationStatus,
         publishedAt: p.publishedAt ?? null,
         featured: p.featured,
+        placement: placementOf(p),
+        // When the pin was set (for "top" and "bottom"), from its listRank.
+        pinnedAt: placementOf(p) === "none" ? null : Math.abs(p.listRank ?? 0),
         category: categoryOf(p),
         isDemo: p.isDemo ?? false,
         createdAt: p.createdAt,
@@ -402,6 +408,7 @@ export const create = mutation({
     if (args.photos.length > MAX_PHOTOS) throw new ConvexError(`At most ${MAX_PHOTOS} photos.`);
     const now = Date.now();
     const photos = await validatePhotos(ctx, args.photos, now);
+    const placement = args.placement ?? "none";
     const id = await ctx.db.insert("profiles", {
       ...profile,
       category,
@@ -409,6 +416,7 @@ export const create = mutation({
       verificationStatus: "unverified",
       publicationStatus: "draft",
       featured: false,
+      listRank: listRankFor(placement, now),
       searchText: buildSearchText(profile),
       createdBy: admin._id,
       updatedBy: admin._id,
@@ -429,7 +437,7 @@ export const create = mutation({
       action: "profile.created",
       targetType: "profile",
       targetId: id,
-      metadata: { displayName: profile.displayName, category, photos: args.photos.length, consentStatus: consent.consentStatus, ageVerified: !!args.ageVerified },
+      metadata: { displayName: profile.displayName, category, placement, photos: args.photos.length, consentStatus: consent.consentStatus, ageVerified: !!args.ageVerified },
     });
     // Every photo is face-blurred on the server before anyone but staff can see it.
     await scheduleProcessing(ctx, id, photos);
@@ -463,20 +471,30 @@ export const update = mutation({
     );
     const previousCategory = categoryOf(existing);
     if (args.category !== previousCategory) changed.push("category");
+    // Only a changed pin is re-stamped, so saving other edits never bumps a pinned profile.
+    const previousPlacement = placementOf(existing);
+    const placementChanged = args.placement !== undefined && args.placement !== previousPlacement;
+    if (placementChanged) changed.push("placement");
+    const now = Date.now();
     await ctx.db.patch(id, {
       ...profile,
       category: args.category,
       tier: undefined, // legacy field, superseded by `category`
       searchText: buildSearchText(profile),
+      ...(placementChanged ? { listRank: listRankFor(args.placement!, now) } : {}),
       updatedBy: admin._id,
-      updatedAt: Date.now(),
+      updatedAt: now,
     });
     await logAudit(ctx, {
       adminId: admin._id,
       action: "profile.updated",
       targetType: "profile",
       targetId: id,
-      metadata: { fields: changed, ...(args.category !== previousCategory ? { categoryFrom: previousCategory, categoryTo: args.category } : {}) },
+      metadata: {
+        fields: changed,
+        ...(args.category !== previousCategory ? { categoryFrom: previousCategory, categoryTo: args.category } : {}),
+        ...(placementChanged ? { placementFrom: previousPlacement, placementTo: args.placement } : {}),
+      },
     });
   },
 });
@@ -589,6 +607,7 @@ export const setPublication = mutation({
       publicationStatus: args.status,
       publishedAt: args.status === "published" ? (p.publishedAt ?? now) : p.publishedAt,
       featured,
+      listRank: p.listRank ?? 0, // rows from before pins existed sort after everything when unset
       updatedAt: now,
       updatedBy: admin._id,
     });
@@ -612,6 +631,28 @@ export const setFeatured = mutation({
     }
     await ctx.db.patch(args.id, { featured: args.featured, updatedAt: Date.now(), updatedBy: admin._id });
     await logAudit(ctx, { adminId: admin._id, action: "profile.featured_changed", targetType: "profile", targetId: args.id, metadata: { featured: args.featured } });
+  },
+});
+
+/**
+ * Pins a profile to the top or bottom of discovery, or unpins it. Pinning to
+ * the top again moves the profile back above every other top pin. The pin is
+ * kept through hide/republish, so a draft can be pinned before it goes live.
+ */
+export const setPlacement = mutation({
+  args: { id: v.id("profiles"), placement: listPlacement },
+  handler: async (ctx, args) => {
+    const admin = await requirePermission(ctx, "profiles.write");
+    const p = await loadProfile(ctx, args.id);
+    const now = Date.now();
+    await ctx.db.patch(args.id, { listRank: listRankFor(args.placement, now), updatedAt: now, updatedBy: admin._id });
+    await logAudit(ctx, {
+      adminId: admin._id,
+      action: "profile.placement_changed",
+      targetType: "profile",
+      targetId: args.id,
+      metadata: { from: placementOf(p), to: args.placement },
+    });
   },
 });
 

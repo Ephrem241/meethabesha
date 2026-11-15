@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Crosshair, ExternalLink, Eye, EyeOff, ImagePlus, Loader2, Pencil, RefreshCcw, ScanFace, ShieldAlert, Star, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, CheckCircle2, Crosshair, ExternalLink, Eye, EyeOff, ImagePlus, Loader2, Pencil, Pin, RefreshCcw, ScanFace, ShieldAlert, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -55,6 +55,7 @@ export default function AdminProfileDetail() {
   const { busy, run } = useRun();
   const setPublication = useMutation(api.adminProfiles.setPublication);
   const setFeatured = useMutation(api.adminProfiles.setFeatured);
+  const setPlacement = useMutation(api.adminProfiles.setPlacement);
   const setVerification = useMutation(api.adminProfiles.setVerification);
   const updateConsent = useMutation(api.adminProfiles.updateConsent);
   const updateContact = useMutation(api.adminProfiles.updateContact);
@@ -121,6 +122,13 @@ export default function AdminProfileDetail() {
     if (picking && (await reprocess(picking.storageId, "manual", heads))) setPicking(null);
   };
 
+  const pin = (placement: "none" | "top" | "bottom") =>
+    run(`pin:${placement}`, () => setPlacement({ id, placement }), placement === "top" ? "Pinned to the top of Discover" : placement === "bottom" ? "Pinned to the bottom of Discover" : "Unpinned");
+  const pinStatus =
+    p.placement === "top" ? `Pinned to the top since ${formatDateTime(p.pinnedAt!)}. The most recent top pin is shown first.`
+    : p.placement === "bottom" ? `Pinned to the bottom since ${formatDateTime(p.pinnedAt!)}. The most recent bottom pin is shown last.`
+    : "Not pinned: sorted with the other profiles, newest first.";
+
   const pubActions: { status: PubStatus; label: string; variant: "primary" | "secondary" | "danger" }[] = [];
   if (p.publicationStatus !== "published") pubActions.push({ status: "published", label: "Publish", variant: "primary" });
   if (p.publicationStatus === "published") pubActions.push({ status: "hidden", label: "Hide", variant: "secondary" });
@@ -135,6 +143,7 @@ export default function AdminProfileDetail() {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-3xl sm:text-4xl">{p.displayName}</h1>
             {p.isDemo && <Badge tone="warning">Demo data</Badge>}
+            {p.placement !== "none" && <Badge tone="gold"><Pin /> Pinned to {p.placement}</Badge>}
             <span title="Members of this tier or higher see this profile in full"><TierBadge tier={p.category} size="md" /></span>
             {data.consent && !data.consent.ageVerified && <Badge tone="error">Age not verified</Badge>}
           </div>
@@ -171,6 +180,21 @@ export default function AdminProfileDetail() {
               <Switch checked={p.featured} disabled={busy === "feature"} onCheckedChange={(v) => run("feature", () => setFeatured({ id, featured: v }), v ? "Now a free sample" : "No longer a free sample")} label="Free sample on homepage" description="Exactly 4 profiles at most. Anyone can preview them without a membership; unlocking still needs a membership that covers the profile's category. Faces stay blurred for visitors." />
             </div>
           )}
+          <div className="mt-4 flex flex-col gap-3 rounded-xl bg-midnight/40 p-4 ring-1 ring-line sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-medium">Pin in Discover</p>
+              <p className="mt-0.5 text-sm text-muted">{pinStatus}{p.publicationStatus !== "published" && " It takes effect once the profile is published."}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant={p.placement === "top" ? "gold" : "secondary"} loading={busy === "pin:top"} disabled={!!busy} onClick={() => pin("top")} title={p.placement === "top" ? "Move above the other top pins" : undefined}>
+                {busy !== "pin:top" && <ArrowUpToLine />} {p.placement === "top" ? "Move to #1" : "Pin to top"}
+              </Button>
+              {p.placement !== "none" && <Button size="sm" variant="ghost" loading={busy === "pin:none"} disabled={!!busy} onClick={() => pin("none")}>Unpin</Button>}
+              <Button size="sm" variant={p.placement === "bottom" ? "gold" : "secondary"} loading={busy === "pin:bottom"} disabled={!!busy} onClick={() => pin("bottom")} title={p.placement === "bottom" ? "Move below the other bottom pins" : undefined}>
+                {busy !== "pin:bottom" && <ArrowDownToLine />} {p.placement === "bottom" ? "Move to last" : "Pin to bottom"}
+              </Button>
+            </div>
+          </div>
         </Card>
       )}
 

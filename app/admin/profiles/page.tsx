@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { Plus, Search } from "lucide-react";
+import { Pin, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { PhotoProcessingBanner } from "@/components/admin/blur-backfill";
@@ -59,6 +59,7 @@ export default function AdminProfilesPage() {
                     <span className="font-medium hover:text-gold">{p.displayName}</span>
                     {p.isDemo && <Badge tone="warning" className="ml-2">Demo</Badge>}
                     {p.featured && <Badge tone="gold" className="ml-2">Free sample</Badge>}
+                    {p.placement !== "none" && <Badge tone="gold" className="ml-2"><Pin /> Pinned {p.placement}</Badge>}
                     {p.ageVerified === false && <Badge tone="error" className="ml-2">Age not verified</Badge>}
                     <span className="mt-0.5 flex items-center gap-2 text-xs text-muted">{p.age} · {p.city} <TierBadge tier={p.category} /></span>
                   </span>

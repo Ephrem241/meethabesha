@@ -102,7 +102,7 @@ export const related = query({
     const score = (p: (typeof profiles)[number]) => (p.city === base.city ? 2 : 0) + (categoryOf(p) === cat ? 1 : 0);
     const picks = profiles
       .filter((p) => p._id !== base._id)
-      .sort((a, b) => score(b) - score(a) || (b.publishedAt ?? b.createdAt) - (a.publishedAt ?? a.createdAt))
+      .sort((a, b) => score(b) - score(a) || (b.listRank ?? 0) - (a.listRank ?? 0) || (b.publishedAt ?? b.createdAt) - (a.publishedAt ?? a.createdAt))
       .slice(0, limit);
     return await Promise.all(picks.map((p) => toPublicProfile(ctx, p)));
   },

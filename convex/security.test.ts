@@ -57,6 +57,7 @@ describe("role-based access control", () => {
       () => customer.as.query(api.admin.auditLogs, {}),
       () => customer.as.mutation(api.admin.setRoleByEmail, { email: "c@test.local", role: "super_admin" }),
       () => customer.as.mutation(api.adminProfiles.setFeatured, { id: profileId, featured: true }),
+      () => customer.as.mutation(api.adminProfiles.setPlacement, { id: profileId, placement: "top" }),
       () => customer.as.mutation(api.plans.update, {
         id: plans.vip, name: "VIP", code: "vip", price: 1, currency: "ETB", billingInterval: "month", tier: "VIP",
         contactAllowance: 999, features: [], advancedFilters: true, prioritySupport: true, isPopular: true, isActive: true, displayOrder: 1,
@@ -104,6 +105,8 @@ describe("role-based access control", () => {
     expect(detail?.contact).toBeNull(); // no phone numbers for moderators
     expect(detail?.consent?.consentStatus).toBe("granted");
     await expect(mod.as.mutation(api.adminProfiles.setPublication, { id: profileId, status: "hidden" })).rejects.toThrow(/permission/);
+    await expect(mod.as.mutation(api.adminProfiles.setPlacement, { id: profileId, placement: "top" })).rejects.toThrow(/permission/);
+    expect((await t.run((ctx) => ctx.db.get(profileId)))?.listRank).toBe(0);
     await expect(mod.as.mutation(api.plans.setActive, { id: plans.vip, isActive: false })).rejects.toThrow(/permission/);
     // Moderators can't re-make customer photos or see originals.
     await expect(mod.as.mutation(api.adminProfiles.reprocessAll, {})).rejects.toThrow(/permission/);
