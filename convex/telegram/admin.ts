@@ -281,7 +281,7 @@ const COMMANDS = {
   en: [
     ["start", "Main menu"],
     ["discover", "Browse profiles"],
-    ["ai", "AI matchmaker"],
+    ["ai", "AI assistant"],
     ["membership", "Plans and your membership"],
     ["unlocks", "Your unlocked contacts"],
     ["report", "Report a profile"],

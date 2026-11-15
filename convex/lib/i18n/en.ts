@@ -35,7 +35,7 @@ export const en = {
   "welcome.adultNotice": "21+ only. By continuing you confirm you are an adult.",
   "welcome.cta": "Get started",
   "menu.discover": "🔎 Discover",
-  "menu.ai": "✨ AI matchmaker",
+  "menu.ai": "✨ AI assistant",
   "menu.membership": "💎 Membership",
   "menu.unlocks": "🔓 My unlocks",
   "menu.openApp": "📱 Open app",
@@ -268,12 +268,12 @@ export const en = {
 
   // ---------- AI assistant ----------
   "ai.intro":
-    "Hi! I'm your {site} matchmaker. Tell me what you're looking for — city, interests, what kind of relationship — in English or Amharic. I only suggest real, verified profiles you can access, and I can help you write a respectful first message.\n\nSend /stop to leave.",
+    "Hi! I'm your {site} AI assistant. Tell me what you're looking for — city, interests, what kind of relationship — in English or Amharic. I only suggest real, verified profiles you can access, and I can help you write a respectful first message.\n\nSend /stop to leave.",
   "ai.thinking": "Thinking…",
-  "ai.disabled": "The AI matchmaker is not available right now.",
-  "ai.limit": "You've reached today's limit for the AI matchmaker. Please come back tomorrow.",
+  "ai.disabled": "The AI assistant is not available right now.",
+  "ai.limit": "You've reached today's limit for the AI assistant. Please come back tomorrow.",
   "ai.tooLong": "Please keep your message under {max} characters.",
-  "ai.stopped": "Left the AI matchmaker. Use /ai to come back.",
+  "ai.stopped": "Left the AI assistant. Use /ai to come back.",
   "ai.reset": "Started a new conversation.",
   "ai.resetButton": "New conversation",
   "ai.placeholder": "Ask for matches or help with an intro…",
@@ -287,12 +287,12 @@ export const en = {
   "ai.blocked.harassment": "Let's keep things respectful. I can help you write a kind, genuine message instead.",
   "ai.cardsTitle": "Suggested profiles",
   "ai.refused": "I can't help with that request. I'm happy to help you find people who share your interests or write a respectful first message.",
-  "ai.error": "The matchmaker is having trouble right now. Please try again in a moment.",
-  "ai.adultRequired": "Please confirm you are 21 or older to use the matchmaker.",
+  "ai.error": "The AI assistant is having trouble right now. Please try again in a moment.",
+  "ai.adultRequired": "Please confirm you are 21 or older to use the AI assistant.",
 
   // ---------- Help ----------
   "help.body":
-    "Commands:\n/start — main menu\n/discover — browse profiles\n/ai — AI matchmaker\n/membership — plans and your membership\n/unlocks — your unlocked contacts\n/report — report a profile\n/settings — language, notifications, unlink\n/help — this message\n\nSafety: never send money to someone you haven't met, meet in public places, and report anything that feels wrong.",
+    "Commands:\n/start — main menu\n/discover — browse profiles\n/ai — AI assistant\n/membership — plans and your membership\n/unlocks — your unlocked contacts\n/report — report a profile\n/settings — language, notifications, unlink\n/help — this message\n\nSafety: never send money to someone you haven't met, meet in public places, and report anything that feels wrong.",
   "help.support": "Support: {email}",
 
   // ---------- Settings ----------
@@ -311,7 +311,7 @@ export const en = {
   // ---------- Mini App ----------
   "tg.nav.discover": "Discover",
   "tg.nav.swipe": "Swipe",
-  "tg.nav.ai": "Matchmaker",
+  "tg.nav.ai": "AI Assistant",
   "tg.nav.unlocks": "Unlocks",
   "tg.nav.me": "Me",
   "tg.auth.title": "Sign in to continue",
@@ -377,7 +377,7 @@ export const en = {
   "tg.profile.interests": "Interests",
   "tg.profile.languages": "Languages",
   "tg.profile.verified": "Verified profile",
-  "tg.profile.askIntro": "Ask the matchmaker for an intro",
+  "tg.profile.askIntro": "Ask the AI assistant for an intro",
   "tg.profile.contactPrivate": "Contact details are private",
   "tg.profile.unlockExplain": "Unlocking needs a {tier} membership or higher and uses one contact unlock. Reopening is always free.",
   "tg.profile.unlock": "Unlock contact",
@@ -405,7 +405,7 @@ export const en = {
   "tg.contact.whatsapp": "Message on WhatsApp",
   "tg.contact.phone": "Phone",
   "tg.contact.other": "Other contact",
-  "tg.ai.title": "Matchmaker",
+  "tg.ai.title": "AI Assistant",
   "tg.ai.send": "Send",
   "tg.ai.disclaimer": "Suggestions only include verified profiles you can access. Never share private information in chat.",
   "tg.membership.unlocks": "{credits} contact unlocks",

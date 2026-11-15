@@ -94,7 +94,7 @@ function Overview() {
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card><h2 className="mb-3 font-display text-lg">Daily active Telegram users</h2><BarChart data={s.activeSeries} format={n} label="Daily active users" /></Card>
-        <Card><h2 className="mb-3 font-display text-lg">AI matchmaker messages</h2><BarChart data={s.series.ai_messages} format={n} label="AI messages" /></Card>
+        <Card><h2 className="mb-3 font-display text-lg">AI assistant messages</h2><BarChart data={s.series.ai_messages} format={n} label="AI messages" /></Card>
         <Card><h2 className="mb-3 font-display text-lg">Profiles viewed in the bot</h2><BarChart data={s.series.discover_views} format={n} label="Bot profile views" /></Card>
         <Card><h2 className="mb-3 font-display text-lg">Stars revenue</h2><BarChart data={s.series.stars_revenue} format={(v) => `${n(v)} ⭐`} label="Stars revenue" /></Card>
       </div>
@@ -224,7 +224,7 @@ function Safety() {
         <Select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="sm:w-48" aria-label="Filter by status">
           <option value="open">Open</option><option value="reviewed">Reviewed</option><option value="actioned">Actioned</option>
         </Select>
-        <p className="text-sm text-muted">Requests the AI matchmaker declined (minors, explicit or transactional requests, locating people, abuse). Phone numbers and emails are redacted.</p>
+        <p className="text-sm text-muted">Requests the AI assistant declined (minors, explicit or transactional requests, locating people, abuse). Phone numbers and emails are redacted.</p>
       </FilterBar>
       {rows === undefined ? <Skeleton className="h-64" /> : rows.length === 0 ? (
         <EmptyState icon={<ShieldAlert />} title="Nothing to review" description={`No ${status} AI safety flags.`} />

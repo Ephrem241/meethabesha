@@ -221,7 +221,7 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
             <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
               <Button asChild variant="outline" size="sm" className="rounded-full">
                 <Link href="/assistant">
-                  <Sparkles className="size-3.5 text-gold" /> AI Matchmaker
+                  <Sparkles className="size-3.5 text-gold" /> AI Assistant
                 </Link>
               </Button>
               <ModeToggle mode={mode} setMode={setMode} className="max-md:hidden" />

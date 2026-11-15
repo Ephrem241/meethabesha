@@ -39,8 +39,8 @@ export function WebAssistant() {
       <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
         <EmptyState
           icon={<Sparkles />}
-          title="AI Matchmaker"
-          description="Sign in to chat privately with our AI matchmaker, explore compatible verified profiles, and get thoughtful introduction ideas."
+          title="AI Assistant"
+          description="Sign in to chat privately with our AI assistant, explore compatible verified profiles, and get thoughtful introduction ideas."
           action={
             <div className="flex flex-wrap justify-center gap-3">
               <Button asChild size="lg">
@@ -62,7 +62,7 @@ export function WebAssistant() {
         <EmptyState
           icon={<UserCheck />}
           title="Confirm you are 21 or older"
-          description="Our platform and AI matchmaker are strictly for adults aged 21 and above."
+          description="Our platform and AI assistant are strictly for adults aged 21 and above."
           action={
             <Button
               size="lg"
@@ -110,8 +110,8 @@ function AuthenticatedAssistant() {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_60%_100%_at_50%_0%,rgba(200,45,105,0.14),transparent_70%)]" aria-hidden />
       <div className="relative mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
         <PageHeader
-          eyebrow="Private matchmaker"
-          title="AI Matchmaker"
+          eyebrow="Private assistant"
+          title="AI Assistant"
           description="Ask for tailored suggestions across profiles covered by your membership, or get help crafting an introduction."
           actions={
             <div className="flex flex-wrap items-center gap-2">
@@ -208,7 +208,7 @@ function AuthenticatedAssistant() {
               rows={1}
               maxLength={1000}
               placeholder="Describe who you'd like to meet…"
-              aria-label="Message AI Matchmaker"
+              aria-label="Message AI Assistant"
               className="block max-h-36 min-h-11 flex-1 resize-none rounded-[1.25rem] bg-ivory/[0.05] px-4 py-2.5 text-[15px] text-ivory ring-1 ring-inset ring-line placeholder:text-muted focus:outline-none focus:ring-gold/50"
             />
             <Button type="submit" size="icon" className="shrink-0" loading={busy} disabled={!draft.trim()} aria-label="Send message">

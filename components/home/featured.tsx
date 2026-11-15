@@ -59,7 +59,7 @@ export function FeaturedProfiles() {
               <Link href="/profiles">Browse profiles <ArrowRight /></Link>
             </Button>
             <Button asChild variant="outline" size="lg">
-              <Link href="/assistant"><Sparkles className="text-gold" /> AI Matchmaker</Link>
+              <Link href="/assistant"><Sparkles className="text-gold" /> AI Assistant</Link>
             </Button>
           </div>
         </>
