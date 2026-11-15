@@ -71,6 +71,8 @@ export const stats = query({
         botUsername: botUsername(),
         webhookSecretSet: (process.env.TELEGRAM_WEBHOOK_SECRET ?? "").length >= 16,
         aiKeyConfigured: aiKeyConfigured(),
+        // The assistant answers only when this is on AND the key is set.
+        aiEnabled: (await getAiConfig(ctx)).enabled,
         miniAppUrl: miniAppUrl(),
         miniAppUrlValid: isPublicHttps(miniAppUrl()),
       },

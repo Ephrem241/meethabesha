@@ -114,6 +114,11 @@ function Overview() {
             <Check ok={s.config.botConfigured} label={s.config.botUsername ? `Bot token set (@${s.config.botUsername})` : "Bot token set"} hint={s.config.botConfigured ? undefined : "Set TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME in Convex."} />
             <Check ok={s.config.webhookSecretSet} label="Webhook secret set" hint={s.config.webhookSecretSet ? undefined : "Set TELEGRAM_WEBHOOK_SECRET (16+ characters) in Convex."} />
             <Check ok={s.config.aiKeyConfigured} label="AI key set" hint={s.config.aiKeyConfigured ? undefined : "Set ANTHROPIC_API_KEY in Convex."} />
+            <Check
+              ok={s.config.aiEnabled}
+              label="AI assistant turned on"
+              hint={s.config.aiEnabled ? undefined : `Turned off in settings, so members see "not available". Run: npx convex run --prod telegram/admin:cliSetAiConfig '{"enabled":true}'`}
+            />
             <Check ok={s.config.miniAppUrlValid} label={<span className="break-all">Mini App URL: {s.config.miniAppUrl}</span>} hint={s.config.miniAppUrlValid ? undefined : "SITE_URL must be a public https URL."} />
           </ul>
           <WebhookStatus />

@@ -55,6 +55,11 @@ describe("Telegram and AI admin permissions", () => {
 
     const stats = await admin.query(api.telegram.admin.stats, {});
     expect(stats.linkedAccounts).toBe(1);
+    // The dashboard shows whether the assistant is switched on (it answers "not available" when off).
+    expect(stats.config.aiEnabled).toBe(true);
+    await t.mutation(internal.telegram.admin.cliSetAiConfig, { enabled: false });
+    expect((await admin.query(api.telegram.admin.stats, {})).config.aiEnabled).toBe(false);
+    await t.mutation(internal.telegram.admin.cliSetAiConfig, { enabled: true });
     const accounts = await admin.query(api.telegram.admin.accounts, { search: "abebe" });
     expect(accounts.map((a) => a.email)).toEqual(["u@test.local"]);
     expect(await errorCode(admin.mutation(api.telegram.admin.updateBotSettings, botSettings))).toBe("FORBIDDEN");
