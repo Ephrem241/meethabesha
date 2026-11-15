@@ -4,10 +4,10 @@ import type { Id } from "../_generated/dataModel";
 import { internalAction, type ActionCtx } from "../_generated/server";
 import type { BotSettings } from "../lib/botConfig";
 import type { ChatMode } from "../lib/validators";
-import { t, type Locale, type MessageKey } from "../lib/i18n";
+import { localeFromLanguageCode, t, type Locale, type MessageKey } from "../lib/i18n";
 import { botToken, callTelegram, isPublicHttps, TelegramApiError } from "../lib/telegram/api";
 import { decodeCallback, type Callback } from "../lib/telegram/callbacks";
-import type { InlineKeyboard, TgCallbackQuery, TgFile, TgMessage, TgUpdate, TgUser } from "../lib/telegram/types";
+import type { InlineButton, ReplyMarkup, TgCallbackQuery, TgFile, TgMessage, TgUpdate, TgUser } from "../lib/telegram/types";
 import type { BotCard } from "./botData";
 import {
   btn,
@@ -19,10 +19,13 @@ import {
   languageMenu,
   mainMenu,
   reasonKeyboard,
+  replyAction,
+  replyMenu,
   rows,
   site,
   webAppButton,
   websiteButton,
+  type ReplyAction,
 } from "./views";
 
 /**
@@ -56,7 +59,7 @@ async function api(c: Chat, method: string, params: Record<string, unknown>) {
   }
 }
 
-async function say(c: Chat, text: string, keyboard?: InlineKeyboard, protect = false) {
+async function say(c: Chat, text: string, keyboard?: ReplyMarkup, protect = false) {
   return await api(c, "sendMessage", {
     chat_id: c.chatId,
     text: text.slice(0, 4096),
@@ -169,8 +172,82 @@ async function start(c: Chat, payload: string | undefined) {
   }
   const extra = c.info.locale === "am" ? c.info.settings.welcomeAm : c.info.settings.welcomeEn;
   const status = c.info.linked ? tt(c, "welcome.linked", { email: c.info.linked.email }) : tt(c, "welcome.notLinked");
-  await say(c, [tt(c, "welcome.title"), "", tt(c, "welcome.body"), extra ? `\n${extra}` : "", "", status].join("\n").replace(/\n{3,}/g, "\n\n"), menuKeyboard(c));
+  // The welcome carries the bottom keyboard (Plans, Sample Profiles, How it works, Menu); the plans follow.
+  await say(c, [tt(c, "welcome.title"), "", tt(c, "welcome.body"), extra ? `\n${extra}` : "", "", status].join("\n").replace(/\n{3,}/g, "\n\n"), replyMenu(c.info.locale));
   await plansMessage(c);
+}
+
+/** A tap on the bottom keyboard. Leaves AI, receipt and report modes first. */
+async function onReply(c: Chat, action: ReplyAction) {
+  if (c.info.mode !== "menu") await c.ctx.runMutation(internal.telegram.botData.setMode, { telegramUserId: c.chatId, mode: "menu" });
+  switch (action) {
+    case "plans":
+      return await plansMessage(c);
+    case "samples":
+      return await samplesView(c);
+    case "how":
+      return await howItWorks(c);
+    case "menu":
+      return await showMenu(c);
+  }
+}
+
+// ---------- Sample profiles and how it works ----------
+
+/** Photos for the samples album. A failed fetch on Telegram's side only drops the album; the list still goes out. */
+async function sendAlbum(c: Chat, urls: string[], caption: string) {
+  try {
+    if (urls.length === 1) {
+      await api(c, "sendPhoto", { chat_id: c.chatId, photo: urls[0], caption, protect_content: true });
+      return;
+    }
+    await api(c, "sendMediaGroup", {
+      chat_id: c.chatId,
+      media: urls.slice(0, 10).map((media, i) => ({ type: "photo", media, ...(i === 0 ? { caption } : {}) })),
+      protect_content: true,
+    });
+  } catch {
+    // Telegram couldn't fetch a photo.
+  }
+}
+
+/** The homepage's free sample profiles: a blurred photo album, then a list with a button per profile. */
+async function samplesView(c: Chat) {
+  const cards = await c.ctx.runQuery(internal.telegram.botData.samples, { telegramUserId: c.chatId });
+  const plansButton = btn(tt(c, "samples.seePlans"), { k: "plans" });
+  if (cards.length === 0) return await say(c, tt(c, "samples.empty"), rows([plansButton], [btn("☰", { k: "menu" })]));
+  // Only the server-made face-blurred derivatives are ever sent (signed /img preview URLs).
+  const photos = c.info.settings.sendPhotos ? cards.map((x) => x.photoUrl).filter((u): u is string => !!u && isPublicHttps(u)) : [];
+  if (photos.length > 0) await sendAlbum(c, photos, tt(c, "samples.albumCaption"));
+  const lines = cards.map((x, i) => {
+    const place = [x.city, x.area].filter(Boolean).join(" · ");
+    const head = `${i + 1}. <b>${esc(x.name)}</b>, ${x.age}${x.verified ? " ✅" : ""}${place ? ` — ${esc(place)}` : ""} · 💎 ${esc(x.category)}`;
+    return x.intentions.length ? `${head}\n    ${esc(tt(c, "profile.lookingFor", { value: x.intentions.slice(0, 2).join(", ") }))}` : head;
+  });
+  const viewButtons = cards.map((x) => btn(`ℹ️ ${x.name}, ${x.age}`, { k: "view", profileId: x.profileId }));
+  const viewRows: InlineButton[][] = [];
+  for (let i = 0; i < viewButtons.length; i += 2) viewRows.push(viewButtons.slice(i, i + 2));
+  await sayHtml(
+    c,
+    [`🔥 <b>${esc(tt(c, "samples.title"))}</b>`, "", lines.join("\n\n"), "", `<i>${esc(tt(c, "samples.note"))}</i>`].join("\n"),
+    rows(...viewRows, [plansButton], [btn("☰", { k: "menu" })]),
+    true,
+  );
+}
+
+/** Steps from sample to unlocked contact, and the common questions. */
+async function howItWorks(c: Chat) {
+  const faq = esc(tt(c, "how.faq")).replace(/^(❓[^\n]*)$/gm, "<b>$1</b>");
+  const support = c.info.supportEmail ? `\n\n${esc(tt(c, "help.support", { email: c.info.supportEmail }))}` : "";
+  await sayHtml(
+    c,
+    `ℹ️ <b>${esc(tt(c, "how.title"))}</b>\n\n${esc(tt(c, "how.steps"))}\n\n<b>${esc(tt(c, "how.faqTitle"))}</b>\n\n${faq}${support}`,
+    rows(
+      [btn(tt(c, "kb.plans"), { k: "plans" }), btn(tt(c, "kb.samples"), { k: "samples" })],
+      [websiteButton(tt(c, "how.allQuestions"), "/#faq")],
+      [btn("☰", { k: "menu" })],
+    ),
+  );
 }
 
 // ---------- Plans and manual payment ----------
@@ -179,12 +256,13 @@ const esc = (s: string) => s.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&l
 const money = (amount: number, currency: string) => `${amount.toLocaleString("en-US")} ${currency === "ETB" ? "Birr" : currency}`;
 
 /** HTML-formatted message. Every dynamic value must go through `esc`. */
-async function sayHtml(c: Chat, html: string, keyboard?: InlineKeyboard) {
+async function sayHtml(c: Chat, html: string, keyboard?: ReplyMarkup, protect = false) {
   return await api(c, "sendMessage", {
     chat_id: c.chatId,
     text: html.slice(0, 4096),
     parse_mode: "HTML",
     reply_markup: keyboard,
+    protect_content: protect,
     link_preview_options: { is_disabled: true },
   });
 }
@@ -197,7 +275,7 @@ function supportButton(c: Chat) {
 /** Every plan with its price and features, and one button per plan. */
 async function plansMessage(c: Chat) {
   const m = await c.ctx.runQuery(internal.telegram.botData.membership, { telegramUserId: c.chatId });
-  if (m.plans.length === 0) return;
+  if (m.plans.length === 0) return await say(c, tt(c, "pay.noPlans"), menuKeyboard(c));
   const blocks = m.plans.map((p) =>
     [
       `👇 <b>${esc(p.name)}</b>${p.isPopular ? ` · ${esc(tt(c, "pay.popular"))}` : ""}`,
@@ -208,7 +286,12 @@ async function plansMessage(c: Chat) {
   const planButtons = m.plans.map((p) => btn(p.name, { k: "plan", planId: p._id }));
   const planRows: (typeof planButtons)[] = [];
   for (let i = 0; i < planButtons.length; i += 3) planRows.push(planButtons.slice(i, i + 3));
-  await sayHtml(c, [`💎 <b>${esc(tt(c, "membership.choose"))}</b>`, "", blocks.join("\n\n"), "", `👇 ${esc(tt(c, "pay.pickPlan"))}`].join("\n"), rows(...planRows, [btn("☰", { k: "menu" })]));
+  await sayHtml(
+    c,
+    [`💎 <b>${esc(tt(c, "membership.choose"))}</b>`, "", blocks.join("\n\n"), "", `👇 ${esc(tt(c, "pay.pickPlan"))}`].join("\n"),
+    // Paying needs a linked account, so unlinked users get the link button right here.
+    rows(...planRows, [c.info.linked ? null : btn(tt(c, "menu.link"), { k: "link" })], [btn("☰", { k: "menu" })]),
+  );
 }
 
 /** A plan was tapped: ask for the payment method (or ask to link first). */
@@ -460,6 +543,12 @@ async function onCommand(c: Chat, text: string) {
   switch (cmd) {
     case "start":
       return await start(c, payload);
+    case "plans":
+      return await plansMessage(c);
+    case "samples":
+      return await samplesView(c);
+    case "how":
+      return await howItWorks(c);
     case "discover":
       return await discoverStep(c, "reset");
     case "ai":
@@ -598,7 +687,9 @@ async function onCallback(c: Chat, cq: TgCallbackQuery, data: Callback) {
     case "setLocale":
       await c.ctx.runMutation(internal.telegram.botData.setLocale, { telegramUserId: c.chatId, locale: data.locale });
       c.info.locale = data.locale;
-      await showMenu(c, tt(c, "language.set"));
+      // Re-send the bottom keyboard so its labels switch language too.
+      await say(c, tt(c, "language.set"), replyMenu(c.info.locale));
+      await showMenu(c);
       break;
     case "notifications": {
       const on = await c.ctx.runMutation(internal.telegram.botData.toggleNotifications, { telegramUserId: c.chatId });
@@ -627,14 +718,26 @@ async function onCallback(c: Chat, cq: TgCallbackQuery, data: Callback) {
     case "link":
       await say(c, tt(c, "link.instructions"), linkKeyboard(c));
       break;
+    case "plans":
+    case "samples":
+    case "how":
+      await onReply(c, data.k);
+      break;
   }
   return toast;
 }
 
-async function begin(ctx: ActionCtx, tg: TgUser, kind: "command" | "callback" | "text" | "other"): Promise<Chat> {
+/** Loads the chat. If that fails, tells the user something went wrong (instead of staying silent) and returns null. */
+async function begin(ctx: ActionCtx, tg: TgUser, kind: "command" | "callback" | "text" | "other"): Promise<Chat | null> {
   const chatId = String(tg.id);
-  const info = await ctx.runMutation(internal.telegram.botData.begin, { telegramUserId: chatId, languageCode: tg.language_code, kind });
-  return { ctx, tg, chatId, info };
+  try {
+    const info = await ctx.runMutation(internal.telegram.botData.begin, { telegramUserId: chatId, languageCode: tg.language_code, kind });
+    return { ctx, tg, chatId, info };
+  } catch (e) {
+    console.error("Telegram begin failed", e instanceof Error ? e.message : "unknown");
+    await callTelegram("sendMessage", { chat_id: chatId, text: t(localeFromLanguageCode(tg.language_code), "error.generic", { site: site() }) }).catch(() => null);
+    return null;
+  }
 }
 
 export async function route(ctx: ActionCtx, u: TgUpdate) {
@@ -656,10 +759,15 @@ export async function route(ctx: ActionCtx, u: TgUpdate) {
     if (m.chat.type !== "private" || !m.from || m.from.is_bot) return;
     const text = m.text ?? "";
     const c = await begin(ctx, m.from, m.successful_payment ? "other" : text.startsWith("/") ? "command" : "text");
+    if (!c) return;
     try {
       if (m.successful_payment) return await successfulPayment(c, m); // never blocked by maintenance
       if (c.info.settings.maintenance) return await say(c, tt(c, "error.maintenance"));
       if (text.startsWith("/")) return await onCommand(c, text);
+      // Bottom-keyboard taps come before every mode, so "💎 Plans" is never sent to the AI or read as a
+      // transaction ID. Typed words ("plans") only count in the menu.
+      const action = text ? replyAction(text, c.info.mode === "menu") : null;
+      if (action) return await onReply(c, action);
       if (c.info.mode === "receipt_photo") {
         if (m.photo || m.document) return await receiptPhoto(c, m);
         return await say(c, tt(c, "pay.sendPhoto"), rows([btn(tt(c, "common.cancel"), { k: "menu" })]));
@@ -679,6 +787,10 @@ export async function route(ctx: ActionCtx, u: TgUpdate) {
     const cq = u.callback_query;
     if (cq.from.is_bot || (cq.message && cq.message.chat.type !== "private")) return;
     const c = await begin(ctx, cq.from, "callback");
+    if (!c) {
+      await callTelegram("answerCallbackQuery", { callback_query_id: cq.id }).catch(() => null);
+      return;
+    }
     let toast: string | undefined;
     try {
       const data = decodeCallback(cq.data);

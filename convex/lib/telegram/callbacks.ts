@@ -42,7 +42,10 @@ export type Callback =
   | { k: "unlinkConfirm" }
   | { k: "adult" }
   | { k: "help" }
-  | { k: "link" };
+  | { k: "link" }
+  | { k: "plans" }
+  | { k: "samples" }
+  | { k: "how" };
 
 export const AGE_BANDS = ["21-25", "26-35", "36-45", "46-99"] as const;
 
@@ -87,6 +90,9 @@ export function encodeCallback(c: Callback): string {
     case "adult": return "ad";
     case "help": return "h";
     case "link": return "lk";
+    case "plans": return "pn";
+    case "samples": return "sp";
+    case "how": return "hw";
   }
 }
 
@@ -134,6 +140,9 @@ export function decodeCallback(data: string | undefined): Callback | null {
     case "ad": return { k: "adult" };
     case "h": return { k: "help" };
     case "lk": return { k: "link" };
+    case "pn": return { k: "plans" };
+    case "sp": return { k: "samples" };
+    case "hw": return { k: "how" };
     default: return null;
   }
 }

@@ -282,6 +282,9 @@ export const recordSetup = internalMutation({
 const COMMANDS = {
   en: [
     ["start", "Main menu"],
+    ["plans", "Plans and prices"],
+    ["samples", "Sample profiles"],
+    ["how", "How it works"],
     ["discover", "Browse profiles"],
     ["ai", "AI assistant"],
     ["membership", "Plans and your membership"],
@@ -292,6 +295,9 @@ const COMMANDS = {
   ],
   am: [
     ["start", "ዋና ምናሌ"],
+    ["plans", "እቅዶች እና ዋጋዎች"],
+    ["samples", "ናሙና መገለጫዎች"],
+    ["how", "እንዴት ይሰራል"],
     ["discover", "መገለጫዎችን ያስሱ"],
     ["ai", "AI አገናኝ"],
     ["membership", "እቅዶች እና አባልነትዎ"],
@@ -364,15 +370,30 @@ export const cliRegisterWebhook = internalAction({
   },
 });
 
+type WebhookInfo = {
+  configured: boolean;
+  url: string | null;
+  /** Where this deployment receives updates. */
+  expectedUrl: string;
+  /** Telegram sends updates to this deployment. False means the bot stays silent until the webhook is registered. */
+  matches: boolean;
+  pending: number;
+  lastError: string | null;
+  lastErrorAt: number | null;
+};
+
 export const webhookInfo = action({
   args: {},
-  handler: async (ctx): Promise<{ configured: boolean; url: string | null; pending: number; lastError: string | null; lastErrorAt: number | null }> => {
+  handler: async (ctx): Promise<WebhookInfo> => {
     await ctx.runQuery(internal.telegram.admin.setupCheck, {});
-    if (!botConfigured()) return { configured: false, url: null, pending: 0, lastError: null, lastErrorAt: null };
+    const expectedUrl = `${(process.env.CONVEX_SITE_URL ?? "").replace(/\/$/, "")}/telegram/webhook`;
+    if (!botConfigured()) return { configured: false, url: null, expectedUrl, matches: false, pending: 0, lastError: null, lastErrorAt: null };
     const info = await callTelegram<{ url: string; pending_update_count: number; last_error_message?: string; last_error_date?: number }>("getWebhookInfo", {});
     return {
       configured: !!info.url,
       url: info.url || null,
+      expectedUrl,
+      matches: !!info.url && info.url === expectedUrl,
       pending: info.pending_update_count ?? 0,
       lastError: info.last_error_message ?? null,
       lastErrorAt: info.last_error_date ? info.last_error_date * 1000 : null,

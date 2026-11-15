@@ -132,23 +132,72 @@ function Overview() {
 function WebhookStatus() {
   const { viewer } = useViewer();
   const info = useAction(api.telegram.admin.webhookInfo);
+  const setup = useAction(api.telegram.admin.setup);
   const [state, setState] = useState<Awaited<ReturnType<typeof info>> | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [steps, setSteps] = useState<Awaited<ReturnType<typeof setup>>["steps"] | null>(null);
+  const [busy, setBusy] = useState<"check" | "register" | null>(null);
   if (!(viewer?.permissions as string[] | undefined)?.includes("bot.manage")) return null;
+  const check = async () => {
+    setBusy("check");
+    try {
+      setState(await info({}));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const register = async () => {
+    setBusy("register");
+    try {
+      const res = await setup({});
+      setSteps(res.steps);
+      if (res.ok) toast.success("Webhook, commands and menu button registered. Send /start to the bot to try it.");
+      else toast.error("Some steps failed. See the list below.");
+      setState(await info({}));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
   return (
     <div className="mt-5 rounded-2xl bg-midnight/50 p-4 text-sm ring-1 ring-line">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium">Webhook</span>
-        <Button size="sm" variant="secondary" loading={busy} onClick={async () => { setBusy(true); try { setState(await info({})); } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); } }}>
-          <RefreshCw /> Check
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="secondary" loading={busy === "check"} disabled={!!busy} onClick={check}>
+            <RefreshCw /> Check
+          </Button>
+          <Button size="sm" loading={busy === "register"} disabled={!!busy} onClick={register}>
+            <Link2 /> Register webhook
+          </Button>
+        </div>
       </div>
+      <p className="mt-2 text-xs text-muted">
+        If the bot doesn&apos;t answer /start, press Register webhook. It connects the bot to this site and sets its commands and menu button. Do it again after changing the bot token.
+      </p>
       {state && (
         <div className="mt-2 space-y-1 text-xs text-muted">
           <p className="break-all">{state.configured ? `Registered: ${state.url}` : "Not registered"}</p>
+          {!state.matches && (
+            <p className="break-all text-error">
+              {state.configured ? "The webhook points somewhere else" : "The bot can't receive messages"}, so /start gets no reply. Press Register webhook. Expected: {state.expectedUrl}
+            </p>
+          )}
           <p>Pending updates: {state.pending}</p>
           {state.lastError && <p className="break-words text-error">Last error ({state.lastErrorAt ? formatDateTime(state.lastErrorAt) : ""}): {state.lastError}</p>}
         </div>
+      )}
+      {steps && (
+        <ul className="mt-2 space-y-1 text-xs">
+          {steps.map((s) => (
+            <li key={s.step} className={cn("flex items-start gap-1.5", s.ok ? "text-success" : "text-error")}>
+              {s.ok ? <CheckCircle2 className="mt-px size-3.5 shrink-0" /> : <XCircle className="mt-px size-3.5 shrink-0" />}
+              <span className="break-words">{s.step}{s.detail ? `: ${s.detail}` : ""}</span>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

@@ -45,6 +45,27 @@ export const en = {
   "menu.language": "🌐 Language",
   "menu.report": "🚩 Report",
   "menu.prompt": "What would you like to do?",
+
+  // ---------- Bottom keyboard (reply keyboard) ----------
+  "kb.plans": "💎 Plans",
+  "kb.samples": "🔥 Sample Profiles",
+  "kb.how": "ℹ️ How it works",
+  "kb.menu": "☰ Menu",
+  "kb.placeholder": "Choose an option below",
+
+  // ---------- Sample profiles and how it works ----------
+  "samples.title": "Sample profiles",
+  "samples.albumCaption": "🔥 Sample profiles from {site}. Faces are blurred for privacy.",
+  "samples.note": "These are free previews. Choose a plan to browse every profile, see full photos and unlock contact details.",
+  "samples.empty": "There are no sample profiles to show right now. Have a look at the plans in the meantime.",
+  "samples.seePlans": "💎 See plans",
+  "how.title": "How {site} works",
+  "how.steps":
+    "1️⃣ Look at the free sample profiles. Faces are blurred for privacy.\n2️⃣ Choose a plan: VIP, VVIP or Super VVIP. Each plan opens its profile categories and comes with contact unlocks.\n3️⃣ Pay by bank or Telebirr transfer, then send a photo of the receipt here. Our team checks it and turns your plan on.\n4️⃣ Browse every profile your plan includes, see full photos, and unlock the contact details people agreed to share.",
+  "how.faqTitle": "Common questions",
+  "how.faq":
+    "❓ Who creates the profiles?\nOnly our team, and only after the person shown has given documented permission.\n\n❓ What do VIP, VVIP and Super VVIP include?\nVIP opens VIP profiles; VVIP opens VIP and VVIP; Super VVIP opens all three.\n\n❓ How does unlocking work?\nEach new profile you unlock uses one contact unlock. Reopening a profile you already unlocked is free.\n\n❓ How do I pay?\nPick a plan and we'll show our bank and Telebirr accounts. Transfer the exact amount, then send the receipt. We never ask for your PIN or password.\n\n❓ I'm on a profile and want it removed.\nUse the correction and removal form on the website. Consent withdrawals are handled first.",
+  "how.allQuestions": "🌐 All questions",
   "language.prompt": "Choose your language",
   "language.set": "Language set to English.",
 
@@ -245,6 +266,7 @@ export const en = {
   "pay.sendRef": "Now type the transaction ID shown on your receipt.",
   "pay.received": "✅ Receipt received for payment {reference}. We'll check it and activate your membership. You'll get a message here when it's done.",
   "pay.receiptClosed": "This payment is no longer open. Please choose your plan again.",
+  "pay.noPlans": "There are no plans available right now. Please check back soon.",
 
   // ---------- Report / block ----------
   "report.choose": "Which profile would you like to report?",
@@ -292,7 +314,7 @@ export const en = {
 
   // ---------- Help ----------
   "help.body":
-    "Commands:\n/start — main menu\n/discover — browse profiles\n/ai — AI assistant\n/membership — plans and your membership\n/unlocks — your unlocked contacts\n/report — report a profile\n/settings — language, notifications, unlink\n/help — this message\n\nSafety: never send money to someone you haven't met, meet in public places, and report anything that feels wrong.",
+    "Commands:\n/start — main menu\n/plans — plans and prices\n/samples — sample profiles\n/how — how it works\n/discover — browse profiles\n/ai — AI assistant\n/membership — plans and your membership\n/unlocks — your unlocked contacts\n/report — report a profile\n/settings — language, notifications, unlink\n/help — this message\n\nSafety: never send money to someone you haven't met, meet in public places, and report anything that feels wrong.",
   "help.support": "Support: {email}",
 
   // ---------- Settings ----------

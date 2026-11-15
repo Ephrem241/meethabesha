@@ -70,3 +70,13 @@ export type InlineButton =
   | { text: string; web_app: { url: string } };
 
 export type InlineKeyboard = { inline_keyboard: InlineButton[][] };
+
+/** The persistent keyboard shown in place of the phone keyboard. A tap sends the label as text. */
+export type ReplyKeyboard = {
+  keyboard: { text: string }[][];
+  resize_keyboard: true;
+  is_persistent: true;
+  input_field_placeholder?: string;
+};
+
+export type ReplyMarkup = InlineKeyboard | ReplyKeyboard;

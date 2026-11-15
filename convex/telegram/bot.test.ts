@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { api, internal } from "../_generated/api";
 import {
+  addPhotoPair,
   createUser,
   enableTelegram,
   getPayment,
@@ -9,6 +10,7 @@ import {
   markAdult,
   seedPlans,
   setup,
+  storageIdsOf,
   stubFetch,
   subscribe,
   telegramCalls,
@@ -223,6 +225,154 @@ describe("Telegram bot plans and manual payment", () => {
     await linkTelegram(t, u.as, TG);
     await send(t, tgCallback(n++, TG, encodeCallback({ k: "receipt", reference, accountIndex: 0 })));
     expect(String(last(bodies()).text)).toMatch(/no longer open/);
+  });
+});
+
+describe("Telegram bot bottom keyboard, sample profiles and how it works", () => {
+  const sent = () => telegramCalls(calls).filter((c) => c.method === "sendMessage").map((c) => c.body!);
+  const chatState = (t: T) => t.run((ctx) => ctx.db.query("telegramChatState").withIndex("by_telegram", (q) => q.eq("telegramUserId", String(TG.id))).unique());
+
+  test("/start shows the bottom keyboard: Plans, Sample Profiles, How it works, Menu", async () => {
+    const t = setup();
+    await seedPlans(t);
+    await send(t, tgMessage(n++, TG, "/start"));
+    const [welcome, plansMsg] = sent();
+    expect(String(welcome.text)).toContain("Welcome to");
+    expect(welcome.reply_markup).toEqual({
+      keyboard: [
+        [{ text: "💎 Plans" }, { text: "🔥 Sample Profiles" }],
+        [{ text: "ℹ️ How it works" }, { text: "☰ Menu" }],
+      ],
+      resize_keyboard: true,
+      is_persistent: true,
+      input_field_placeholder: "Choose an option below",
+    });
+    // Unlinked users can't pay yet, so the plan list offers linking.
+    expect(JSON.stringify(plansMsg.reply_markup)).toContain(encodeCallback({ k: "link" }));
+  });
+
+  test("/start without any active plan says so instead of staying silent", async () => {
+    const t = setup();
+    await send(t, tgMessage(n++, TG, "/start"));
+    expect(sent()).toHaveLength(2);
+    expect(String(last(sent()).text)).toMatch(/no plans available/);
+  });
+
+  test("the Plans key lists the plans, even from AI mode or while a transaction ID is expected", async () => {
+    const t = setup();
+    const plans = await seedPlans(t);
+    for (const mode of ["ai", "receipt_ref"] as const) {
+      await send(t, tgMessage(n++, TG, "/help")); // creates the chat state
+      const s = (await chatState(t))!;
+      await t.run((ctx) => ctx.db.patch(s._id, { mode }));
+      await send(t, tgMessage(n++, TG, "💎 Plans"));
+      const msg = last(sent());
+      expect(String(msg.text), mode).toMatch(/<b>VIP<\/b>[\s\S]*99 Birr/);
+      expect(JSON.stringify(msg.reply_markup)).toContain(encodeCallback({ k: "plan", planId: plans.vip }));
+      expect((await chatState(t))!.mode).toBe("menu");
+    }
+    expect(calls.some((c) => c.url.startsWith("https://api.anthropic.com/"))).toBe(false);
+    expect(await t.run((ctx) => ctx.db.query("payments").collect())).toHaveLength(0);
+  });
+
+  test("Sample Profiles shows the homepage samples as a protected blurred album and a list", async () => {
+    const t = setup();
+    await seedPlans(t);
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const sara = await insertProfile(t, admin.id, { name: "Sample Sara", featured: true });
+    const hana = await insertProfile(t, admin.id, { name: "Sample Hana", featured: true });
+    const hidden = await insertProfile(t, admin.id, { name: "Members Only" });
+    const blurred = [(await addPhotoPair(t, sara)).blurred, (await addPhotoPair(t, hana)).blurred];
+    await addPhotoPair(t, hidden);
+
+    await send(t, tgMessage(n++, TG, "🔥 Sample Profiles"));
+    const albums = telegramCalls(calls, "sendMediaGroup");
+    expect(albums).toHaveLength(1);
+    expect(albums[0].body?.protect_content).toBe(true);
+    const media = albums[0].body!.media as { type: string; media: string; caption?: string }[];
+    expect(media.map((m) => m.type)).toEqual(["photo", "photo"]);
+    // Only the face-blurred derivatives, through signed /img URLs.
+    expect(storageIdsOf(media.map((m) => m.media)).sort()).toEqual([...blurred].sort());
+    expect(media[0].caption).toMatch(/blurred for privacy/);
+
+    const list = last(sent());
+    expect(list.parse_mode).toBe("HTML");
+    expect(list.protect_content).toBe(true);
+    expect(String(list.text)).toContain("Sample Sara");
+    expect(String(list.text)).toContain("Sample Hana");
+    expect(String(list.text)).not.toContain("Members Only");
+    const kb = JSON.stringify(list.reply_markup);
+    expect(kb).toContain(encodeCallback({ k: "view", profileId: sara }));
+    expect(kb).toContain(encodeCallback({ k: "plans" }));
+    expect(kb).not.toContain(hidden);
+  });
+
+  test("Sample Profiles in Amharic, and with photos turned off, sends the list only", async () => {
+    const t = setup();
+    await t.run((ctx) => ctx.db.insert("settings", { key: "telegram.bot", value: { sendPhotos: false }, updatedAt: Date.now() }));
+    const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
+    const sara = await insertProfile(t, admin.id, { name: "Sample Sara", featured: true });
+    await addPhotoPair(t, sara);
+    await send(t, tgMessage(n++, { ...TG, language_code: "am" }, "🔥 ናሙና መገለጫዎች"));
+    expect(telegramCalls(calls, "sendMediaGroup")).toHaveLength(0);
+    expect(telegramCalls(calls, "sendPhoto")).toHaveLength(0);
+    expect(String(last(sent()).text)).toContain("Sample Sara");
+  });
+
+  test("Sample Profiles with no samples points to the plans", async () => {
+    const t = setup();
+    await send(t, tgMessage(n++, TG, "🔥 Sample Profiles"));
+    expect(String(last(sent()).text)).toMatch(/no sample profiles/);
+    expect(JSON.stringify(last(sent()).reply_markup)).toContain(encodeCallback({ k: "plans" }));
+  });
+
+  test("How it works explains the steps and common questions; Menu opens the full menu", async () => {
+    const t = setup();
+    await send(t, tgMessage(n++, TG, "ℹ️ How it works"));
+    const how = String(last(sent()).text);
+    expect(how).toMatch(/<b>How .* works<\/b>/);
+    expect(how).toContain("Telebirr");
+    expect(how).toMatch(/<b>❓ How do I pay\?<\/b>/);
+    await send(t, tgMessage(n++, TG, "☰ Menu"));
+    expect(JSON.stringify(last(sent()).reply_markup)).toContain(encodeCallback({ k: "discover", reset: true }));
+  });
+
+  test("typed words work in the menu, and the new commands and buttons reach the same screens", async () => {
+    const t = setup();
+    await seedPlans(t);
+    await send(t, tgMessage(n++, TG, "plans"));
+    expect(String(last(sent()).text)).toMatch(/<b>VIP<\/b>/);
+    await send(t, tgMessage(n++, TG, "/how"));
+    expect(String(last(sent()).text)).toMatch(/<b>How .* works<\/b>/);
+    await send(t, tgMessage(n++, TG, "/samples"));
+    expect(String(last(sent()).text)).toMatch(/no sample profiles/);
+    await send(t, tgCallback(n++, TG, encodeCallback({ k: "how" })));
+    expect(String(last(sent()).text)).toMatch(/<b>How .* works<\/b>/);
+    await send(t, tgCallback(n++, TG, encodeCallback({ k: "plans" })));
+    expect(String(last(sent()).text)).toMatch(/<b>VIP<\/b>/);
+  });
+
+  test("changing language re-sends the bottom keyboard in that language", async () => {
+    const t = setup();
+    await send(t, tgCallback(n++, TG, encodeCallback({ k: "setLocale", locale: "am" })));
+    expect(JSON.stringify(sent()[0].reply_markup)).toContain("💎 እቅዶች");
+  });
+
+  test("if loading the chat fails, the user still gets an error message instead of silence", async () => {
+    const t = setup();
+    // Two rows for one settings key make every read of it throw.
+    await t.run(async (ctx) => {
+      await ctx.db.insert("settings", { key: "telegram.bot", value: {}, updatedAt: Date.now() });
+      await ctx.db.insert("settings", { key: "telegram.bot", value: {}, updatedAt: Date.now() });
+    });
+    await send(t, tgMessage(n++, TG, "/start"));
+    expect(sent().map((b) => String(b.text))).toEqual(["Something went wrong. Please try again."]);
+    await send(t, tgCallback(n++, TG, encodeCallback({ k: "menu" })));
+    expect(telegramCalls(calls, "answerCallbackQuery")).toHaveLength(1);
+  });
+
+  test("new callbacks round-trip", () => {
+    for (const cb of [{ k: "plans" }, { k: "samples" }, { k: "how" }] as const) expect(decodeCallback(encodeCallback(cb))).toEqual(cb);
   });
 });
 

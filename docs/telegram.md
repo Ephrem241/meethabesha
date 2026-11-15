@@ -63,7 +63,10 @@ sessions are recorded in `telegramSessions`. It is stored for audit and analytic
 
 | Command | Behaviour |
 | --- | --- |
-| `/start` | Welcome in English or Amharic, menu, Mini App button. Handles `link_<code>` (account linking) and `mo_<code>` (profile-owner meeting notifications, see [meetings.md](meetings.md)). |
+| `/start` | Welcome in English or Amharic with the bottom keyboard (below), then the plan list. Handles `link_<code>` (account linking) and `mo_<code>` (profile-owner meeting notifications, see [meetings.md](meetings.md)). |
+| `/plans` | Every active plan with price, unlocks and features, and a button per plan (plan → payment method → receipt). |
+| `/samples` | The homepage's free sample profiles: one face-blurred photo album (`sendMediaGroup`, protected), then a list with a View button per profile and "See plans". |
+| `/how` | How it works in 4 steps, then short FAQ answers and a link to the website FAQ. |
 | `/stopmeetings` | Profile owners: stop meeting-request notifications in this chat. |
 | `/discover` | One card at a time with a face-blurred photo, ◀ ▶, save, unlock, report, block, filters (city, age, intention*). Unlinked users see the free samples only. |
 | `/ai` | Matchmaker mode until `/stop` or another command. |
@@ -73,6 +76,12 @@ sessions are recorded in `telegramSessions`. It is stored for audit and analytic
 | `/settings`, `/help`, `/language`, `/stop` | Language, notifications, unlink, account deletion (in the Mini App), help and safety tips. |
 
 \* Intention is an advanced filter, as on the website (VVIP and Super VVIP).
+
+**Bottom keyboard.** `/start` sends a persistent reply keyboard: **💎 Plans**, **🔥 Sample Profiles**, **ℹ️ How it works**
+and **☰ Menu**. The last one opens the inline menu with Discover, AI assistant, membership, unlocks, settings and help.
+A tap sends the label as text, and `replyAction` in `views.ts` matches it in both languages before any chat mode, so a
+tap in AI or receipt mode never goes to the AI or gets read as a transaction ID. Typed words ("plans") work in the menu.
+Changing the language re-sends the keyboard.
 
 - Profile and contact messages use `protect_content` (no forwarding or saving).
 - Callback data is a compact code of at most 64 bytes. It is untrusted, and every handler re-checks access.
@@ -203,9 +212,10 @@ Everything else is internal.
    npx convex env set --prod ANTHROPIC_API_KEY "sk-ant-..."
    npx convex env set --prod SITE_URL "https://<your-site>"   # must be public https for Mini App buttons
    ```
-3. Register the webhook: `npx convex run --prod telegram/admin:cliRegisterWebhook`.
-   This calls `setWebhook` with the secret token, `setMyCommands` (English and Amharic) and `setChatMenuButton`.
-   **Overview** → **Check** shows the webhook status.
+3. Register the webhook: in `/admin/telegram` → **Overview** press **Register webhook** (super admin), or run
+   `npx convex run --prod telegram/admin:cliRegisterWebhook`. This calls `setWebhook` with the secret token,
+   `setMyCommands` (English and Amharic) and `setChatMenuButton`. **Until this is done the bot doesn't answer `/start`.**
+   **Check** shows the registered URL and warns when it isn't this deployment's `CONVEX_SITE_URL/telegram/webhook`.
 4. Set a Stars price on each plan in `/admin/plans`. A plan without one isn't sold with Stars.
 5. Review the AI matchmaker settings if needed (see below), then test end to end.
 
@@ -263,11 +273,15 @@ There are no new `NEXT_PUBLIC_*` variables: the website reads the bot username f
 
 **Telegram**
 - [ ] In @BotFather, the Mini App URL is `https://<site>/tg`.
-- [ ] `npx convex run --prod telegram/admin:cliRegisterWebhook` returns `ok: true` for every step.
+- [ ] **Register webhook** in `/admin/telegram` (or `npx convex run --prod telegram/admin:cliRegisterWebhook`) succeeds
+      for every step.
 - [ ] Overview → Check webhook shows the registered URL with no recent error.
 
 **Smoke test (production or staging)**
-- [ ] `/start` in the bot shows the welcome in your Telegram language. Switch the language with `/language`.
+- [ ] `/start` in the bot shows the welcome in your Telegram language with the bottom keyboard, then the plans. Switch
+      the language with `/language`.
+- [ ] **🔥 Sample Profiles** shows the blurred album and the list; **💎 Plans** leads to payment; **ℹ️ How it works**
+      shows the steps and FAQ.
 - [ ] On the website: Dashboard → Settings → Connect Telegram → open the bot → confirm on the website, and the bot
       says "linked".
 - [ ] `/discover` shows only what the account's membership allows. Unlock in the bot, and the website shows one credit

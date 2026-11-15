@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "../_generated/server";
-import { canAccessPremium, getAccess, getMemberAccess } from "../lib/access";
+import { canAccessPremium, getAccess, getMemberAccess, getSampleProfiles } from "../lib/access";
 import { getBotSettings } from "../lib/botConfig";
 import { ageFromDob } from "../lib/dates";
 import { blockedProfileIds, discoverPage, filterOptionsFor, viewableProfile } from "../lib/discovery";
@@ -180,6 +180,16 @@ export const card = internalQuery({
     const id = ctx.db.normalizeId("profiles", a.profileId);
     if (!id) return null;
     return await cardFor(ctx, (await linkedUser(ctx, a.telegramUserId))?.user ?? null, id);
+  },
+});
+
+/** The free sample profiles, the same ones the homepage shows, as bot cards (blurred photos only). */
+export const samples = internalQuery({
+  args: { telegramUserId: v.string() },
+  handler: async (ctx, a): Promise<BotCard[]> => {
+    const viewer = (await linkedUser(ctx, a.telegramUserId))?.user ?? null;
+    const cards = await Promise.all((await getSampleProfiles(ctx)).map((p) => cardFor(ctx, viewer, p._id)));
+    return cards.filter((c): c is BotCard => !!c);
   },
 });
 

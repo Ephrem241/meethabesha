@@ -88,6 +88,21 @@ describe("Telegram and AI admin permissions", () => {
     expect(telegramCalls(calls, "setWebhook")[0].body).toMatchObject({ url: "https://test-deployment.convex.site/telegram/webhook", secret_token: process.env.TELEGRAM_WEBHOOK_SECRET });
     expect(telegramCalls(calls, "setMyCommands").map((c) => c.body?.language_code ?? "default")).toEqual(["default", "am"]);
     expect(telegramCalls(calls, "setChatMenuButton")[0].body).toMatchObject({ menu_button: { type: "web_app", web_app: { url: "https://meethabesha.test/tg" } } });
+    const commands = (telegramCalls(calls, "setMyCommands")[0].body?.commands as { command: string }[]).map((c) => c.command);
+    expect(commands.slice(0, 4)).toEqual(["start", "plans", "samples", "how"]);
+  });
+
+  test("webhookInfo says whether Telegram sends updates to this deployment", async () => {
+    const t = setup();
+    const { superAdmin } = await staff(t);
+    const expectedUrl = "https://test-deployment.convex.site/telegram/webhook";
+    const withWebhook = (url: string) => stubFetch({ telegram: (m) => (m === "getWebhookInfo" ? { url, pending_update_count: 2 } : true) });
+    calls = withWebhook("");
+    expect(await superAdmin.action(api.telegram.admin.webhookInfo, {})).toMatchObject({ configured: false, matches: false, expectedUrl });
+    calls = withWebhook(expectedUrl);
+    expect(await superAdmin.action(api.telegram.admin.webhookInfo, {})).toMatchObject({ configured: true, matches: true, pending: 2 });
+    calls = withWebhook("https://old-deployment.convex.site/telegram/webhook");
+    expect(await superAdmin.action(api.telegram.admin.webhookInfo, {})).toMatchObject({ configured: true, matches: false });
   });
 });
 

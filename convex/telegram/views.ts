@@ -1,8 +1,8 @@
-import { t, type Locale } from "../lib/i18n";
+import { LOCALES, t, type Locale } from "../lib/i18n";
 import { REPORT_REASONS } from "../lib/reportReasons";
 import { encodeCallback as cb, AGE_BANDS } from "../lib/telegram/callbacks";
 import { isPublicHttps, miniAppUrl, siteUrl } from "../lib/telegram/api";
-import type { InlineButton, InlineKeyboard } from "../lib/telegram/types";
+import type { InlineButton, InlineKeyboard, ReplyKeyboard } from "../lib/telegram/types";
 import type { BotCard } from "./botData";
 
 /**
@@ -28,8 +28,44 @@ const rows = (...r: (InlineButton | null)[][]): InlineKeyboard => ({
   inline_keyboard: r.map((row) => row.filter((b): b is InlineButton => !!b)).filter((row) => row.length > 0),
 });
 
+/** The bottom keyboard: big buttons that stay in place of the phone keyboard. */
+export function replyMenu(locale: Locale): ReplyKeyboard {
+  return {
+    keyboard: [
+      [{ text: t(locale, "kb.plans") }, { text: t(locale, "kb.samples") }],
+      [{ text: t(locale, "kb.how") }, { text: t(locale, "kb.menu") }],
+    ],
+    resize_keyboard: true,
+    is_persistent: true,
+    input_field_placeholder: t(locale, "kb.placeholder"),
+  };
+}
+
+export type ReplyAction = "plans" | "samples" | "how" | "menu";
+const REPLY_KEYS = { plans: "kb.plans", samples: "kb.samples", how: "kb.how", menu: "kb.menu" } as const;
+/** Drops the leading emoji and spacing ("💎 Plans" → "plans"). Keeps Latin and Ethiopic letters. */
+const bare = (s: string) => s.trim().replace(/^[^A-Za-zሀ-፿]+/, "").toLowerCase();
+
+/**
+ * Which bottom-keyboard button a text message is. Matches the labels in every
+ * language, so a keyboard sent before a language change keeps working.
+ * `loose` also accepts the typed word without its emoji ("plans").
+ */
+export function replyAction(text: string, loose = false): ReplyAction | null {
+  const exact = text.trim();
+  for (const [action, key] of Object.entries(REPLY_KEYS) as [ReplyAction, (typeof REPLY_KEYS)[ReplyAction]][]) {
+    for (const locale of LOCALES) {
+      const label = t(locale, key);
+      if (exact === label || (loose && bare(exact) === bare(label))) return action;
+    }
+  }
+  if (loose && bare(exact) === "samples") return "samples";
+  return null;
+}
+
 export function mainMenu(locale: Locale, opts: { linked: boolean; miniApp: boolean }): InlineKeyboard {
   return rows(
+    [btn(t(locale, "kb.samples"), { k: "samples" }), btn(t(locale, "kb.how"), { k: "how" })],
     [btn(t(locale, "menu.discover"), { k: "discover", reset: true }), btn(t(locale, "menu.ai"), { k: "ai" })],
     [btn(t(locale, "menu.membership"), { k: "membership" }), btn(t(locale, "menu.unlocks"), { k: "unlocks" })],
     [opts.miniApp ? webAppButton(locale) : null],
