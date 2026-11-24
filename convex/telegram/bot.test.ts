@@ -94,7 +94,6 @@ describe("Telegram bot commands", () => {
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const profileId = await insertProfile(t, admin.id, { featured: true });
     await send(t, tgCallback(n++, TG, encodeCallback({ k: "unlock", profileId })));
-    await send(t, tgMessage(n++, TG, "/ai"));
     await send(t, tgMessage(n++, TG, "/unlocks"));
     for (const msg of texts()) expect(msg).toMatch(/Link your .* account first/);
   });
@@ -258,7 +257,7 @@ describe("Telegram bot bottom keyboard, sample profiles and how it works", () =>
     expect(String(last(sent()).text)).toMatch(/no plans available/);
   });
 
-  test("the Plans key lists the plans, even from AI mode or while a transaction ID is expected", async () => {
+  test("the Plans key lists the plans, even from a retired mode or while a transaction ID is expected", async () => {
     const t = setup();
     const plans = await seedPlans(t);
     for (const mode of ["ai", "receipt_ref"] as const) {
@@ -271,7 +270,6 @@ describe("Telegram bot bottom keyboard, sample profiles and how it works", () =>
       expect(JSON.stringify(msg.reply_markup)).toContain(encodeCallback({ k: "plan", planId: plans.vip }));
       expect((await chatState(t))!.mode).toBe("menu");
     }
-    expect(calls.some((c) => c.url.startsWith("https://api.anthropic.com/"))).toBe(false);
     expect(await t.run((ctx) => ctx.db.query("payments").collect())).toHaveLength(0);
   });
 

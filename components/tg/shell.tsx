@@ -3,7 +3,7 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { motion } from "framer-motion";
-import { Layers, LayoutGrid, ShieldCheck, Sparkles, Unlock, UserRound } from "lucide-react";
+import { Layers, LayoutGrid, ShieldCheck, Unlock, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -168,7 +168,6 @@ function Gate({ children }: { children: ReactNode }) {
 const TABS = [
   { href: "/tg/discover", key: "tg.nav.discover", icon: LayoutGrid },
   { href: "/tg/swipe", key: "tg.nav.swipe", icon: Layers },
-  { href: "/tg/assistant", key: "tg.nav.ai", icon: Sparkles },
   { href: "/tg/unlocks", key: "tg.nav.unlocks", icon: Unlock },
   { href: "/tg/me", key: "tg.nav.me", icon: UserRound },
 ] as const;
@@ -186,7 +185,7 @@ function Frame({ children, preview }: { children: ReactNode; preview?: boolean }
       )}
       <main className="tg-safe-top mx-auto w-full max-w-xl flex-1 px-4 pb-28 pt-4">{children}</main>
       <nav aria-label={siteConfig.name} className="tg-safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-tg-line bg-tg-bg/90 backdrop-blur-xl">
-        <ul className="mx-auto grid max-w-xl grid-cols-5">
+        <ul className="mx-auto grid max-w-xl grid-cols-4">
           {TABS.map(({ href, key, icon: Icon }) => {
             const active = pathname.startsWith(href) || (href === "/tg/me" && (pathname.startsWith("/tg/safety") || pathname.startsWith("/tg/inquiries"))) || (href === "/tg/discover" && pathname.startsWith("/tg/profile"));
             return (

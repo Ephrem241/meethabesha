@@ -122,9 +122,8 @@ export const closeMyAccount = mutation({
       const rows = await ctx.db.query(table).withIndex("by_user", (q) => q.eq("userId", user._id)).collect();
       for (const r of rows) await ctx.db.delete(r._id);
     }
-    // Telegram link, Telegram sessions, pairing codes, AI conversations and saved preferences.
+    // Telegram link, Telegram sessions, pairing codes and saved preferences.
     await removeLink(ctx, user._id, { adminId: user._id, reason: "account_closed" });
-    for (const c of await ctx.db.query("aiConversations").withIndex("by_user_channel", (q) => q.eq("userId", user._id)).collect()) await ctx.db.delete(c._id);
     for (const p of await ctx.db.query("discoveryPreferences").withIndex("by_user", (q) => q.eq("userId", user._id)).collect()) await ctx.db.delete(p._id);
     // Push subscriptions on every device.
     await purgePushSubscriptions(ctx, user._id);
@@ -169,7 +168,7 @@ export const closeMyAccount = mutation({
 
 /**
  * Records the 21+ confirmation for accounts created before it was collected
- * at sign-up. Required before using the Telegram bot, Mini App or AI matchmaker.
+ * at sign-up. Required before using the Telegram bot or Mini App.
  */
 export const confirmAdult = mutation({
   args: { confirm: v.literal(true) },

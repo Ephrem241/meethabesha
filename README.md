@@ -87,22 +87,19 @@ Apps). Stars payments use the same `payments`, `subscriptions` and `contactCredi
 code, so tiers, allowances and billing periods are identical. Each Telegram charge id is processed once. A charge that
 doesn't match its invoice is refunded automatically. Super admins set a Stars price per plan in `/admin/plans`.
 
-## Telegram bot, Mini App and AI matchmaker
+## Telegram bot and Mini App
 
-The official bot, the Mini App (`/tg`) and the AI matchmaker run on the same accounts, memberships, credits, access
+The official bot and the Mini App (`/tg`) run on the same accounts, memberships, credits, access
 rules and moderation as the website. A Telegram account is always linked to a website account (email + password, 21+
 confirmed), and is identified by its numeric Telegram id, never by username. See [`docs/telegram.md`](docs/telegram.md)
 for the architecture, security model, Telegram setup and the deployment checklist.
 
-- **Bot:** `/start`, `/discover`, `/ai`, `/membership`, `/unlocks`, `/report`, `/settings`, `/help`, in English and
+- **Bot:** `/start`, `/discover`, `/membership`, `/unlocks`, `/report`, `/settings`, `/help`, in English and
   Amharic. Profile and contact messages are sent as protected content.
 - **Mini App:** welcome, sign-in and linking, discover ("For you" and filters), swipe, profile details and contact
-  unlock, AI matchmaker, membership (Stars or website bank transfer), unlocked contacts, settings, safety and reporting.
-- **AI matchmaker:** Claude with server-side tools that can only return public fields of profiles the member may
-  already browse. It never sees contact details, and it can't present a profile its tools didn't return.
-- **Admin:** `/admin/telegram` has analytics, linked accounts and the AI safety queue. Bot settings, webhook setup
-  and AI configuration have no dashboard screen; change them from the command line (see
-  [`docs/telegram.md`](docs/telegram.md#changing-bot-and-ai-settings)).
+  unlock, membership (Stars or website bank transfer), unlocked contacts, settings, safety and reporting.
+- **Admin:** `/admin/telegram` has analytics and linked accounts. Bot settings have no dashboard screen; change
+  them from the command line (see [`docs/telegram.md`](docs/telegram.md#changing-bot-settings)).
 
 ## Profile inquiries (Super VVIP concierge)
 
@@ -220,7 +217,6 @@ See [`.env.example`](.env.example).
 | Convex | `TELEGRAM_BOT_TOKEN` | Bot token from @BotFather. Without it the bot, Mini App sign-in and Stars are off. |
 | Convex | `TELEGRAM_BOT_USERNAME` | Bot username without `@`, for `t.me` deep links |
 | Convex | `TELEGRAM_WEBHOOK_SECRET` | 16–256 characters from `A–Z a–z 0–9 _ -`. Telegram sends it with every webhook call. Without it the webhook rejects everything. |
-| Convex | `ANTHROPIC_API_KEY` | AI matchmaker (Claude). Without it the matchmaker is off. |
 | Convex | `MEETING_RESPONSE_TOKEN_SECRET` | 32+ random characters. Required for meeting requests (HMAC key for owner-link hashes). |
 | Convex | `MEETING_RESPONSE_BASE_URL` | Base URL of owner links (optional; defaults to `SITE_URL`, must be https). |
 | Convex | `WHATSAPP_*` | WhatsApp Cloud API for owner notifications: access token, phone number ID, template names and language, app secret and verify token. See [`docs/meetings.md`](docs/meetings.md#environment-variables-convex-npx-convex-env-set-name-value---prod-for-production). |
@@ -247,7 +243,7 @@ See [`.env.example`](.env.example).
 6. **After upgrading to discovery pins** (admins pin a profile to the top or bottom of Discover), run once:
    `npx convex run --prod migrations:backfillListRank`. It marks every existing profile as unpinned. Until it runs,
    profiles saved before the upgrade are listed after the newer ones. Safe to re-run.
-6. **Telegram bot, Mini App and AI matchmaker:** follow the deployment checklist in
+6. **Telegram bot and Mini App:** follow the deployment checklist in
    [`docs/telegram.md`](docs/telegram.md#deployment-checklist). In short: set the four Convex variables above, create
    the bot and its Mini App in @BotFather (URL `https://<your-site>/tg`), run
    `npx convex run --prod telegram/admin:cliRegisterWebhook`, and set Stars prices in `/admin/plans`.

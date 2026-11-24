@@ -72,6 +72,7 @@ export const paymentStatus = v.union(
 export type PaymentStatus = Infer<typeof paymentStatus>;
 
 /** What the bot expects the next plain message in a chat to be. */
+// "ai" is a retired mode kept so existing chat rows still validate; the bot treats it as the menu.
 export const chatMode = v.union(v.literal("menu"), v.literal("ai"), v.literal("report_note"), v.literal("receipt_photo"), v.literal("receipt_ref"));
 export type ChatMode = Infer<typeof chatMode>;
 

@@ -27,8 +27,7 @@ const NAV: { href: string; label: string; icon: typeof Users; perm: Perm }[] = [
   { href: "/admin/payments", label: "Payments", icon: CreditCard, perm: "payments.read" },
   { href: "/admin/credits", label: "Credits", icon: BarChart3, perm: "subscriptions.read" },
   { href: "/admin/unlocks", label: "Unlocks", icon: Unlock, perm: "unlocks.read" },
-  // Moderators see the AI safety queue there; analytics and settings need more (checked on the server).
-  { href: "/admin/telegram", label: "Telegram", icon: Send, perm: "reports.manage" },
+  { href: "/admin/telegram", label: "Telegram", icon: Send, perm: "telegram.read" },
   { href: "/admin/plans", label: "Plans", icon: Gem, perm: "dashboard.read" },
   { href: "/admin/audit-logs", label: "Audit logs", icon: ScrollText, perm: "audit.read" },
   { href: "/admin/settings", label: "Settings", icon: Settings, perm: "settings.manage" },

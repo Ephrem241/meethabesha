@@ -281,8 +281,7 @@ export async function telegramSignIn(t: T, tg: TgTestUser) {
 export type FetchCall = { url: string; method: string; body: Record<string, unknown> | null; raw: string };
 
 /**
- * Replaces global fetch. Telegram calls succeed (customizable per method);
- * Anthropic calls return the next canned Messages API response.
+ * Replaces global fetch. Telegram calls succeed (customizable per method).
  */
 export function stubFetch(opts: {
   telegram?: (method: string, body: Record<string, unknown>) => unknown;
@@ -290,10 +289,8 @@ export function stubFetch(opts: {
   telegramError?: (method: string, body: Record<string, unknown>) => { status: number; description: string } | null;
   /** WhatsApp Cloud API responses (default: accepted, with a fresh wamid). */
   whatsapp?: (body: Record<string, unknown>) => { status: number; json: unknown };
-  anthropic?: Record<string, unknown>[];
 } = {}) {
   const calls: FetchCall[] = [];
-  const anthropicQueue = [...(opts.anthropic ?? [])];
   const fake = async (input: string | URL | Request, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     const raw = init?.body ? String(init.body) : input instanceof Request ? await input.text() : "";
@@ -317,30 +314,11 @@ export function stubFetch(opts: {
       };
       return Response.json(r.json, { status: r.status });
     }
-    if (url.startsWith("https://api.anthropic.com/")) {
-      const next = anthropicQueue.shift();
-      if (!next) return Response.json({ type: "error", error: { type: "api_error", message: "no canned response" } }, { status: 500 });
-      return Response.json(next, { headers: { "request-id": "req_test" } });
-    }
     if (url.includes("resend.com")) return Response.json({ id: "email_test" });
     return new Response("not stubbed", { status: 404 });
   };
   globalThis.fetch = fake as typeof fetch;
   return calls;
-}
-
-/** A canned Messages API response. */
-export function claudeMessage(content: Record<string, unknown>[], stop_reason: string = content.some((c) => c.type === "tool_use") ? "tool_use" : "end_turn") {
-  return {
-    id: `msg_${Math.random().toString(36).slice(2)}`,
-    type: "message",
-    role: "assistant",
-    model: "claude-opus-5-5",
-    content,
-    stop_reason,
-    stop_sequence: null,
-    usage: { input_tokens: 10, output_tokens: 5 },
-  };
 }
 
 export const telegramCalls = (calls: FetchCall[], method?: string) =>

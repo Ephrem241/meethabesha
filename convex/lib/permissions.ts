@@ -38,9 +38,8 @@ export const PERMISSIONS = {
   // Telegram bot and Mini App: analytics and linked accounts; unlinking an account.
   "telegram.read": ["admin", "super_admin"],
   "telegram.manage": ["admin", "super_admin"],
-  // Bot settings (webhook, welcome text, maintenance) and AI assistant configuration.
+  // Bot settings (webhook, welcome text, maintenance).
   "bot.manage": ["super_admin"],
-  "ai.manage": ["super_admin"],
   // Meeting requests: view requests, notification status and history.
   "meetings.read": ["admin", "super_admin"],
   // Meeting requests: availability, owner notification setup, cancel, revoke and resend links.

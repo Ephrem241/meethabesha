@@ -149,9 +149,9 @@ export default function TgMe() {
 
 function Preferences() {
   const { t, haptic } = useTelegram();
-  const prefs = useQuery(api.ai.data.myPreferences, {});
+  const prefs = useQuery(api.preferences.mine, {});
   const options = useQuery(api.profiles.filterOptions, {});
-  const save = useMutation(api.ai.data.updatePreferences);
+  const save = useMutation(api.preferences.update);
   const [state, setState] = useState({ city: "", minAge: "", maxAge: "", interests: [] as string[], intentions: [] as string[], languages: [] as string[] });
   const [loaded, setLoaded] = useState(false);
 

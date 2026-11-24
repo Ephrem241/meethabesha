@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { motion } from "framer-motion";
-import { BadgeCheck, Ban, Check, Flag, Gem, Heart, Lock, MapPin, MessageCircle, MessageCircleQuestion, Phone, Sparkles, Unlock } from "lucide-react";
+import { BadgeCheck, Ban, Check, Flag, Gem, Heart, Lock, MapPin, MessageCircle, MessageCircleQuestion, Phone, Unlock } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
@@ -143,9 +143,6 @@ export default function TgProfile() {
         >
           <Heart className={cn(signedIn && status.isFavorite && "fill-current")} /> {signedIn && status.isFavorite ? t("tg.profile.saved") : t("tg.profile.save")}
         </TgButton>
-        <TgButton asChild variant="outline" className="flex-1">
-          <Link href={`/tg/assistant?q=${encodeURIComponent(t("tg.profile.introPrompt", { name: profile.displayName }))}`}><Sparkles /> {t("tg.nav.ai")}</Link>
-        </TgButton>
       </div>
       {inquiryStatus?.eligible && (
         inquiryStatus.conversationId ? (
@@ -280,7 +277,7 @@ export default function TgProfile() {
             }
           }}
         >
-          <MessageCircleQuestion /> {t("tg.ai.send")}
+          <MessageCircleQuestion /> {t("common.send")}
         </TgButton>
       </TgSheet>
     </div>

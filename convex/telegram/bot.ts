@@ -32,7 +32,7 @@ import {
  * The Telegram bot. Runs once per accepted webhook update (see webhook.ts).
  * The Telegram user id always comes from the authenticated update, and every
  * read or write goes through internal functions that apply the website's
- * rules (botData.ts, telegramPayments.ts, ai/assistant.ts).
+ * rules (botData.ts, telegramPayments.ts).
  */
 
 type Info = {
@@ -488,23 +488,6 @@ async function settingsView(c: Chat) {
   await say(c, lines.join("\n"), kb);
 }
 
-async function aiStart(c: Chat) {
-  if (!c.info.linked) return await handleError(c, new ConvexError({ code: "LINK_REQUIRED" }));
-  if (!c.info.linked.adult) return await handleError(c, new ConvexError({ code: "ADULT_REQUIRED" }));
-  await c.ctx.runMutation(internal.telegram.botData.setMode, { telegramUserId: c.chatId, mode: "ai" });
-  await say(c, tt(c, "ai.intro"), rows([btn(tt(c, "ai.resetButton"), { k: "aiReset" }), btn("☰", { k: "menu" })]));
-}
-
-async function aiMessage(c: Chat, text: string) {
-  if (!c.info.linked) return await handleError(c, new ConvexError({ code: "LINK_REQUIRED" }));
-  await api(c, "sendChatAction", { chat_id: c.chatId, action: "typing" }).catch(() => null);
-  const res = await c.ctx.runAction(internal.ai.assistant.respondInternal, { userId: c.info.linked.userId, channel: "telegram_bot", text });
-  const cardButtons = res.cards.map((card) => [btn(`ℹ️ ${card.profile.displayName}, ${card.profile.age}`, { k: "view", profileId: card.profile._id })]);
-  const reasons = res.cards.map((card) => `• ${card.profile.displayName}, ${card.profile.age} — ${card.reason}`).join("\n");
-  const body = reasons ? `${res.reply}\n\n${t(res.locale, "ai.cardsTitle")}:\n${reasons}` : res.reply;
-  await say(c, body, { inline_keyboard: [...cardButtons, ...rows([btn(t(res.locale, "ai.resetButton"), { k: "aiReset" }), btn("☰", { k: "menu" })]).inline_keyboard] });
-}
-
 async function reportPicker(c: Chat) {
   if (!c.info.linked) return await handleError(c, new ConvexError({ code: "LINK_REQUIRED" }));
   const targets = await c.ctx.runQuery(internal.telegram.botData.reportTargets, { telegramUserId: c.chatId });
@@ -539,7 +522,7 @@ async function onCommand(c: Chat, text: string) {
   const [head, ...rest] = text.trim().split(/\s+/);
   const cmd = head.slice(1).split("@")[0].toLowerCase();
   const payload = rest[0];
-  if (cmd !== "ai" && c.info.mode !== "menu") await c.ctx.runMutation(internal.telegram.botData.setMode, { telegramUserId: c.chatId, mode: "menu" });
+  if (c.info.mode !== "menu") await c.ctx.runMutation(internal.telegram.botData.setMode, { telegramUserId: c.chatId, mode: "menu" });
   switch (cmd) {
     case "start":
       return await start(c, payload);
@@ -551,8 +534,6 @@ async function onCommand(c: Chat, text: string) {
       return await howItWorks(c);
     case "discover":
       return await discoverStep(c, "reset");
-    case "ai":
-      return await aiStart(c);
     case "membership":
       return await membership(c);
     case "unlocks":
@@ -564,7 +545,7 @@ async function onCommand(c: Chat, text: string) {
     case "language":
       return await say(c, tt(c, "language.prompt"), languageMenu());
     case "stop":
-      return await showMenu(c, tt(c, "ai.stopped"));
+      return await showMenu(c);
     case "stopmeetings":
       return await stopMeetings(c);
     case "help":
@@ -646,14 +627,6 @@ async function onCallback(c: Chat, cq: TgCallbackQuery, data: Callback) {
       await showFilters(c, cq.message?.message_id);
       break;
     }
-    case "ai":
-      await aiStart(c);
-      break;
-    case "aiReset":
-      if (c.info.linked) await c.ctx.runMutation(internal.ai.data.resetForUser, { userId: c.info.linked.userId, channel: "telegram_bot" });
-      toast = tt(c, "ai.reset");
-      await aiStart(c);
-      break;
     case "membership":
       await membership(c);
       break;
@@ -764,7 +737,7 @@ export async function route(ctx: ActionCtx, u: TgUpdate) {
       if (m.successful_payment) return await successfulPayment(c, m); // never blocked by maintenance
       if (c.info.settings.maintenance) return await say(c, tt(c, "error.maintenance"));
       if (text.startsWith("/")) return await onCommand(c, text);
-      // Bottom-keyboard taps come before every mode, so "💎 Plans" is never sent to the AI or read as a
+      // Bottom-keyboard taps come before every mode, so "💎 Plans" is never read as a
       // transaction ID. Typed words ("plans") only count in the menu.
       const action = text ? replyAction(text, c.info.mode === "menu") : null;
       if (action) return await onReply(c, action);
@@ -774,7 +747,6 @@ export async function route(ctx: ActionCtx, u: TgUpdate) {
       }
       if (c.info.mode === "receipt_ref" && text) return await receiptRef(c, text);
       if (!text) return await showMenu(c);
-      if (c.info.mode === "ai") return await aiMessage(c, text);
       if (c.info.mode === "report_note") return await finishReport(c, text);
       return await showMenu(c);
     } catch (e) {

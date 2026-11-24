@@ -581,52 +581,9 @@ export default defineSchema({
     telegramUserId: v.string(),
   }).index("by_day_user", ["day", "telegramUserId"]),
 
-  // ---------- AI assistant ----------
+  // ---------- Discovery preferences ----------
 
-  // Append-only transcript per user and channel (thinking and tool blocks
-  // included, as the API's history check requires). Rotated, never edited.
-  aiConversations: defineTable({
-    userId: v.id("users"),
-    channel,
-    // JSON-encoded Anthropic `messages` array, replayed unchanged on the next turn.
-    messages: v.string(),
-    // What the chat UI shows (user text, final assistant text, presented profile ids).
-    display: v.array(
-      v.object({
-        role: v.union(v.literal("user"), v.literal("assistant")),
-        text: v.string(),
-        profileIds: v.optional(v.array(v.id("profiles"))),
-        at: v.number(),
-      }),
-    ),
-    messageCount: v.number(),
-    approxBytes: v.number(),
-    // Profile ids returned by tools in this conversation: the only ids the assistant may present.
-    seenProfileIds: v.array(v.id("profiles")),
-    guidance: v.string(), // admin guidance frozen when the conversation started
-    model: v.string(),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-  })
-    .index("by_user_channel", ["userId", "channel", "updatedAt"])
-    .index("by_updated", ["updatedAt"]),
-
-  // Requests the assistant declined for safety reasons (moderation queue).
-  aiSafetyEvents: defineTable({
-    userId: v.optional(v.id("users")),
-    channel,
-    category: v.string(),
-    excerpt: v.string(), // at most 200 characters, phone-like numbers redacted
-    status: v.union(v.literal("open"), v.literal("reviewed"), v.literal("actioned")),
-    reviewedBy: v.optional(v.id("users")),
-    reviewedAt: v.optional(v.number()),
-    note: v.optional(v.string()),
-    createdAt: v.number(),
-  })
-    .index("by_status", ["status", "createdAt"])
-    .index("by_user", ["userId", "createdAt"]),
-
-  // What a member told the assistant (or set in the Mini App) they are looking for. Used for ranking only.
+  // What a member set in the Mini App they are looking for. Used for ranking only.
   discoveryPreferences: defineTable({
     userId: v.id("users"),
     city: v.optional(v.string()),

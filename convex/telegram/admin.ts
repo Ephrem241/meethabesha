@@ -3,20 +3,18 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { action, internalAction, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx } from "../_generated/server";
 import { logAudit } from "../lib/audit";
-import { AI_EFFORTS, AI_MODELS, aiKeyConfigured, getAiConfig, getBotSettings, writeConfigRow } from "../lib/botConfig";
+import { getBotSettings, writeConfigRow } from "../lib/botConfig";
 import { requirePermission } from "../lib/permissions";
 import { removeLink } from "../lib/telegram/accounts";
 import { botConfigured, botUsername, callTelegram, isPublicHttps, miniAppUrl } from "../lib/telegram/api";
 import { dayKey } from "../lib/telegram/stats";
 
 /**
- * Admin dashboard for the Telegram bot, Mini App and AI matchmaker.
+ * Admin dashboard for the Telegram bot and Mini App.
  * Permissions (lib/permissions.ts):
  *  - telegram.read   analytics, linked accounts        (admin, super_admin)
  *  - telegram.manage unlink an account                 (admin, super_admin)
  *  - bot.manage      bot settings, webhook setup        (super_admin)
- *  - ai.manage       AI configuration                   (super_admin)
- *  - reports.manage  AI safety review queue             (moderator, admin, super_admin)
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -25,8 +23,6 @@ const METRICS = [
   "updates",
   "commands",
   "callbacks",
-  "ai_messages",
-  "ai_blocked",
   "discover_views",
   "unlocks_bot",
   "unlocks_miniapp",
@@ -54,7 +50,6 @@ export const stats = query({
     const unlocks = await ctx.db.query("contactUnlocks").withIndex("by_unlocked", (q) => q.gt("unlockedAt", now - 30 * DAY)).collect();
     const bySource = { web: 0, telegram_bot: 0, telegram_miniapp: 0 };
     for (const u of unlocks) bySource[u.source ?? "web"]++;
-    const openSafety = (await ctx.db.query("aiSafetyEvents").withIndex("by_status", (q) => q.eq("status", "open")).take(500)).length;
     return {
       days,
       series,
@@ -65,14 +60,10 @@ export const stats = query({
       linkedLast7Days: accounts.filter((a) => a.linkedAt > now - 7 * DAY).length,
       botBlocked: accounts.filter((a) => a.botBlocked).length,
       unlocksBySource30d: bySource,
-      openSafetyEvents: openSafety,
       config: {
         botConfigured: botConfigured(),
         botUsername: botUsername(),
         webhookSecretSet: (process.env.TELEGRAM_WEBHOOK_SECRET ?? "").length >= 16,
-        aiKeyConfigured: aiKeyConfigured(),
-        // The assistant answers only when this is on AND the key is set.
-        aiEnabled: (await getAiConfig(ctx)).enabled,
         miniAppUrl: miniAppUrl(),
         miniAppUrlValid: isPublicHttps(miniAppUrl()),
       },
@@ -168,95 +159,6 @@ export const cliSetBotSettings = internalMutation({
   },
 });
 
-// ---------- AI configuration ----------
-
-export const aiConfig = query({
-  args: {},
-  handler: async (ctx) => {
-    await requirePermission(ctx, "ai.manage");
-    return { ...(await getAiConfig(ctx)), models: [...AI_MODELS], efforts: [...AI_EFFORTS], keyConfigured: aiKeyConfigured() };
-  },
-});
-
-type AiInput = { enabled: boolean; model: string; effort: string; dailyLimit: number; guidance: string };
-
-function cleanAiConfig(args: AiInput): AiInput {
-  if (!(AI_MODELS as readonly string[]).includes(args.model)) throw new ConvexError("Choose one of the listed models.");
-  if (!(AI_EFFORTS as readonly string[]).includes(args.effort)) throw new ConvexError("Choose low, medium or high effort.");
-  if (!Number.isInteger(args.dailyLimit) || args.dailyLimit < 1 || args.dailyLimit > 500) throw new ConvexError("Daily limit must be 1–500 messages.");
-  const guidance = args.guidance.trim();
-  if (guidance.length > 2000) throw new ConvexError("Guidance must be at most 2,000 characters.");
-  return { ...args, guidance };
-}
-
-async function saveAiConfig(ctx: MutationCtx, args: AiInput, adminId?: Id<"users">) {
-  const value = cleanAiConfig(args);
-  await writeConfigRow(ctx, "ai.config", value, adminId);
-  await logAudit(ctx, {
-    adminId,
-    action: "ai.config_updated",
-    targetType: "settings",
-    metadata: { enabled: value.enabled, model: value.model, effort: value.effort, dailyLimit: value.dailyLimit, guidanceChars: value.guidance.length, via: adminId ? "dashboard" : "cli" },
-  });
-}
-
-export const updateAiConfig = mutation({
-  args: { enabled: v.boolean(), model: v.string(), effort: v.string(), dailyLimit: v.number(), guidance: v.string() },
-  handler: async (ctx, args) => {
-    const admin = await requirePermission(ctx, "ai.manage");
-    await saveAiConfig(ctx, args, admin._id);
-  },
-});
-
-/**
- * Command-line only (there is no dashboard screen for this): change the AI
- * matchmaker settings. Omitted fields keep their current value. Example:
- *   npx convex run --prod telegram/admin:cliSetAiConfig '{"enabled":false}'
- */
-export const cliSetAiConfig = internalMutation({
-  args: { enabled: v.optional(v.boolean()), model: v.optional(v.string()), effort: v.optional(v.string()), dailyLimit: v.optional(v.number()), guidance: v.optional(v.string()) },
-  handler: async (ctx, args) => {
-    const current = await getAiConfig(ctx);
-    const next = { ...current, ...Object.fromEntries(Object.entries(args).filter(([, x]) => x !== undefined)) } as AiInput;
-    await saveAiConfig(ctx, next);
-    return await getAiConfig(ctx);
-  },
-});
-
-// ---------- AI safety review ----------
-
-export const safetyEvents = query({
-  args: { status: v.optional(v.union(v.literal("open"), v.literal("reviewed"), v.literal("actioned"))) },
-  handler: async (ctx, args) => {
-    await requirePermission(ctx, "reports.manage");
-    const rows = await ctx.db.query("aiSafetyEvents").withIndex("by_status", (q) => q.eq("status", args.status ?? "open")).order("desc").take(200);
-    return await Promise.all(
-      rows.map(async (r) => ({
-        _id: r._id,
-        userId: r.userId ?? null,
-        email: r.userId ? ((await ctx.db.get(r.userId))?.email ?? "(closed account)") : null,
-        channel: r.channel,
-        category: r.category,
-        excerpt: r.excerpt,
-        status: r.status,
-        note: r.note ?? null,
-        createdAt: r.createdAt,
-      })),
-    );
-  },
-});
-
-export const resolveSafetyEvent = mutation({
-  args: { eventId: v.id("aiSafetyEvents"), status: v.union(v.literal("reviewed"), v.literal("actioned"), v.literal("open")), note: v.optional(v.string()) },
-  handler: async (ctx, args) => {
-    const admin = await requirePermission(ctx, "reports.manage");
-    const e = await ctx.db.get(args.eventId);
-    if (!e) throw new ConvexError("Event not found.");
-    await ctx.db.patch(e._id, { status: args.status, note: args.note?.trim().slice(0, 500) || undefined, reviewedBy: admin._id, reviewedAt: Date.now() });
-    await logAudit(ctx, { adminId: admin._id, action: "ai.safety_event_updated", targetType: "ai_safety_event", targetId: e._id, metadata: { status: args.status } });
-  },
-});
-
 // ---------- Webhook and commands ----------
 
 export const setupCheck = internalQuery({
@@ -286,7 +188,6 @@ const COMMANDS = {
     ["samples", "Sample profiles"],
     ["how", "How it works"],
     ["discover", "Browse profiles"],
-    ["ai", "AI assistant"],
     ["membership", "Plans and your membership"],
     ["unlocks", "Your unlocked contacts"],
     ["report", "Report a profile"],
@@ -299,7 +200,6 @@ const COMMANDS = {
     ["samples", "ናሙና መገለጫዎች"],
     ["how", "እንዴት ይሰራል"],
     ["discover", "መገለጫዎችን ያስሱ"],
-    ["ai", "AI አገናኝ"],
     ["membership", "እቅዶች እና አባልነትዎ"],
     ["unlocks", "የከፈቷቸው መገናኛዎች"],
     ["report", "መገለጫን ሪፖርት ያድርጉ"],

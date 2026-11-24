@@ -13,7 +13,7 @@ import { categoryOf, isPubliclyVisible, publicPhotoUrls, toPublicProfile } from 
  * What a viewer may see is decided in `lib/access.ts`: visitors without a
  * plan get the free samples only; members get their tier's category and
  * every category below it. The discovery logic itself lives in
- * `lib/discovery.ts`, shared with the Telegram bot, Mini App and AI assistant.
+ * `lib/discovery.ts`, shared with the Telegram bot and Mini App.
  */
 
 const discoverArgs = {
@@ -41,7 +41,7 @@ export const discover = query({
 
 /**
  * "For you": profiles the viewer may already browse, ordered by relevance to
- * the preferences they saved (Mini App settings or the AI assistant), with
+ * the preferences they saved (Mini App settings), with
  * short reasons. Ranking only reorders; it never widens access.
  */
 export const recommended = query({

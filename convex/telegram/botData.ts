@@ -93,7 +93,7 @@ export const begin = internalMutation({
 });
 
 export const setMode = internalMutation({
-  args: { telegramUserId: v.string(), mode: v.union(v.literal("menu"), v.literal("ai"), v.literal("report_note")) },
+  args: { telegramUserId: v.string(), mode: v.union(v.literal("menu"), v.literal("report_note")) },
   handler: async (ctx, a) => {
     const s = await ensureState(ctx, a.telegramUserId);
     await ctx.db.patch(s._id, {

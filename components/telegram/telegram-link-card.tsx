@@ -61,7 +61,7 @@ export function TelegramLinkCard() {
         <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#229ED9]/15 text-[#5fc3f0] ring-1 ring-[#229ED9]/30"><Send className="size-5" /></span>
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-xl">Telegram</h2>
-          <p className="mt-1 text-sm text-muted">Browse, unlock and chat with the AI assistant in Telegram. Your membership and unlocks are shared with this account.</p>
+          <p className="mt-1 text-sm text-muted">Browse and unlock profiles in Telegram. Your membership and unlocks are shared with this account.</p>
         </div>
       </div>
 

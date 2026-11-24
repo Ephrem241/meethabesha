@@ -181,7 +181,7 @@ export default function TgInquiryConversationPage() {
               placeholder={t("tg.inquiries.placeholder")}
               className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-[15px] text-tg-ink placeholder:text-tg-muted/70 focus:outline-none"
             />
-            <TgButton type="submit" size="icon" loading={busy} disabled={!text.trim() && !file} aria-label={t("tg.ai.send")}>
+            <TgButton type="submit" size="icon" loading={busy} disabled={!text.trim() && !file} aria-label={t("common.send")}>
               {!busy && <SendHorizontal />}
             </TgButton>
           </form>

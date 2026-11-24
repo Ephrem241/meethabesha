@@ -66,7 +66,7 @@ export function replyAction(text: string, loose = false): ReplyAction | null {
 export function mainMenu(locale: Locale, opts: { linked: boolean; miniApp: boolean }): InlineKeyboard {
   return rows(
     [btn(t(locale, "kb.samples"), { k: "samples" }), btn(t(locale, "kb.how"), { k: "how" })],
-    [btn(t(locale, "menu.discover"), { k: "discover", reset: true }), btn(t(locale, "menu.ai"), { k: "ai" })],
+    [btn(t(locale, "menu.discover"), { k: "discover", reset: true })],
     [btn(t(locale, "menu.membership"), { k: "membership" }), btn(t(locale, "menu.unlocks"), { k: "unlocks" })],
     [opts.miniApp ? webAppButton(locale) : null],
     [opts.linked ? null : btn(t(locale, "menu.link"), { k: "link" })],

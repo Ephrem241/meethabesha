@@ -10,7 +10,7 @@ import { MEMBERSHIP_TIERS } from "./tiers";
 
 /**
  * Profile discovery: the single implementation behind the website's Discover
- * page, the Telegram bot's /discover, the Mini App and the AI assistant's
+ * page, the Telegram bot's /discover, the Mini App and the
  * search tool. Access is decided by `lib/access.ts` exactly as on the website:
  * visitors without a plan get the free samples only; members get their tier's
  * category and every category below it; advanced filters need the perk.

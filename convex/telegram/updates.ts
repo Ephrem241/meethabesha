@@ -50,9 +50,6 @@ export const cleanup = internalMutation({
     const tokens = await ctx.db.query("telegramLinkTokens").withIndex("by_expires", (q) => q.lt("expiresAt", now - DAY)).take(200);
     for (const r of tokens) await ctx.db.delete(r._id);
     removed += tokens.length;
-    const convos = await ctx.db.query("aiConversations").withIndex("by_updated", (q) => q.lt("updatedAt", now - 30 * DAY)).take(100);
-    for (const r of convos) await ctx.db.delete(r._id);
-    removed += convos.length;
     const cutoff = new Date(now - 180 * DAY).toISOString().slice(0, 10);
     const active = await ctx.db.query("telegramDailyActive").withIndex("by_day_user", (q) => q.lt("day", cutoff)).take(500);
     for (const r of active) await ctx.db.delete(r._id);

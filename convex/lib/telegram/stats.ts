@@ -9,8 +9,6 @@ export type TelegramMetric =
   | "updates"
   | "commands"
   | "callbacks"
-  | "ai_messages"
-  | "ai_blocked"
   | "discover_views"
   | "unlocks_bot"
   | "unlocks_miniapp"

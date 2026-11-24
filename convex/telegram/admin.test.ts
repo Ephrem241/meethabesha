@@ -13,7 +13,6 @@ afterEach(() => {
 });
 
 const botSettings = { maintenance: false, sendPhotos: true, miniAppEnabled: true, welcomeEn: "Hi", welcomeAm: "ሰላም" };
-const aiSettings = { enabled: true, model: "claude-opus-5-5", effort: "low", dailyLimit: 25, guidance: "Be extra warm." };
 
 async function staff(t: T) {
   return {
@@ -24,29 +23,25 @@ async function staff(t: T) {
   };
 }
 
-describe("Telegram and AI admin permissions", () => {
-  test("customers can't reach any Telegram or AI admin function", async () => {
+describe("Telegram admin permissions", () => {
+  test("customers can't reach any Telegram admin function", async () => {
     const t = setup();
     const { customer } = await staff(t);
     expect(await errorCode(customer.query(api.telegram.admin.stats, {}))).toBe("FORBIDDEN");
     expect(await errorCode(customer.query(api.telegram.admin.accounts, {}))).toBe("FORBIDDEN");
-    expect(await errorCode(customer.query(api.telegram.admin.safetyEvents, {}))).toBe("FORBIDDEN");
     expect(await errorCode(customer.mutation(api.telegram.admin.updateBotSettings, botSettings))).toBe("FORBIDDEN");
-    expect(await errorCode(customer.mutation(api.telegram.admin.updateAiConfig, aiSettings))).toBe("FORBIDDEN");
     expect(await errorCode(customer.action(api.telegram.admin.setup, {}))).toBe("FORBIDDEN");
     expect(await errorCode(t.query(api.telegram.admin.stats, {}))).toBe("UNAUTHENTICATED");
   });
 
-  test("moderators review AI safety events but can't see accounts or change settings", async () => {
+  test("moderators can't see Telegram analytics or accounts", async () => {
     const t = setup();
     const { moderator } = await staff(t);
-    expect(await errorCode(moderator.query(api.telegram.admin.safetyEvents, {}))).toBeNull();
     expect(await errorCode(moderator.query(api.telegram.admin.stats, {}))).toBe("FORBIDDEN");
     expect(await errorCode(moderator.query(api.telegram.admin.accounts, {}))).toBe("FORBIDDEN");
-    expect(await errorCode(moderator.mutation(api.telegram.admin.updateAiConfig, aiSettings))).toBe("FORBIDDEN");
   });
 
-  test("admins see analytics and linked accounts and can unlink, but only super admins change bot and AI settings", async () => {
+  test("admins see analytics and linked accounts and can unlink, but only super admins change bot settings", async () => {
     const t = setup();
     const { admin, superAdmin } = await staff(t);
     const u = await createUser(t, { email: "u@test.local" });
@@ -55,27 +50,17 @@ describe("Telegram and AI admin permissions", () => {
 
     const stats = await admin.query(api.telegram.admin.stats, {});
     expect(stats.linkedAccounts).toBe(1);
-    // The dashboard shows whether the assistant is switched on (it answers "not available" when off).
-    expect(stats.config.aiEnabled).toBe(true);
-    await t.mutation(internal.telegram.admin.cliSetAiConfig, { enabled: false });
-    expect((await admin.query(api.telegram.admin.stats, {})).config.aiEnabled).toBe(false);
-    await t.mutation(internal.telegram.admin.cliSetAiConfig, { enabled: true });
     const accounts = await admin.query(api.telegram.admin.accounts, { search: "abebe" });
     expect(accounts.map((a) => a.email)).toEqual(["u@test.local"]);
     expect(await errorCode(admin.mutation(api.telegram.admin.updateBotSettings, botSettings))).toBe("FORBIDDEN");
-    expect(await errorCode(admin.mutation(api.telegram.admin.updateAiConfig, aiSettings))).toBe("FORBIDDEN");
 
     expect(await errorCode(admin.mutation(api.telegram.admin.unlinkAccount, { userId: u.id, reason: "" }))).not.toBeNull();
     await admin.mutation(api.telegram.admin.unlinkAccount, { userId: u.id, reason: "Reported impersonation" });
     expect(await t.run((ctx) => ctx.db.query("telegramAccounts").collect())).toHaveLength(0);
 
     await superAdmin.mutation(api.telegram.admin.updateBotSettings, botSettings);
-    await superAdmin.mutation(api.telegram.admin.updateAiConfig, aiSettings);
-    expect(await superAdmin.query(api.telegram.admin.aiConfig, {})).toMatchObject({ model: "claude-opus-5-5", dailyLimit: 25, guidance: "Be extra warm." });
-    expect(await errorCode(superAdmin.mutation(api.telegram.admin.updateAiConfig, { ...aiSettings, model: "gpt-x" }))).not.toBeNull();
-    expect(await errorCode(superAdmin.mutation(api.telegram.admin.updateAiConfig, { ...aiSettings, dailyLimit: 0 }))).not.toBeNull();
     const audit = (await t.run((ctx) => ctx.db.query("auditLogs").collect())).map((a) => a.action);
-    expect(audit).toEqual(expect.arrayContaining(["telegram.unlinked", "telegram.settings_updated", "ai.config_updated"]));
+    expect(audit).toEqual(expect.arrayContaining(["telegram.unlinked", "telegram.settings_updated"]));
   });
 
   test("webhook setup registers the secret token, commands in both languages and the Mini App button", async () => {
@@ -128,15 +113,6 @@ describe("command-line bot and AI settings (no dashboard screens)", () => {
     expect(logs.filter((l) => l.action === "telegram.settings_updated").every((l) => !l.adminId && (l.metadata as { via: string }).via === "cli")).toBe(true);
   });
 
-  test("cliSetAiConfig validates like the dashboard did", async () => {
-    const t = setup();
-    expect((await t.mutation(internal.telegram.admin.cliSetAiConfig, { enabled: false, dailyLimit: 10 })).enabled).toBe(false);
-    expect(await errorCode(t.mutation(internal.telegram.admin.cliSetAiConfig, { model: "gpt-4" }))).toMatch(/listed models/);
-    expect(await errorCode(t.mutation(internal.telegram.admin.cliSetAiConfig, { dailyLimit: 0 }))).toMatch(/1–500/);
-    expect(await errorCode(t.mutation(internal.telegram.admin.cliSetAiConfig, { guidance: "x".repeat(2001) }))).toMatch(/2,000/);
-    expect((await t.mutation(internal.telegram.admin.cliSetAiConfig, {})).dailyLimit).toBe(10);
-  });
-
   test("cliRegisterWebhook registers the webhook without a signed-in admin", async () => {
     const t = setup();
     const r = await t.action(internal.telegram.admin.cliRegisterWebhook, {});
@@ -148,6 +124,5 @@ describe("command-line bot and AI settings (no dashboard screens)", () => {
     const t = setup();
     const { admin } = await staff(t);
     expect(await errorCode(admin.mutation(api.telegram.admin.updateBotSettings, botSettings))).toBe("FORBIDDEN");
-    expect(await errorCode(admin.mutation(api.telegram.admin.updateAiConfig, aiSettings))).toBe("FORBIDDEN");
   });
 });

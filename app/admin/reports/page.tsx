@@ -34,7 +34,6 @@ export default function ModerationPage() {
         eyebrow="Safety"
         title="Moderation queue"
         description="Member reports (website, Telegram bot and Mini App) and correction/removal requests from people featured on profiles."
-        actions={<Button asChild variant="secondary" size="sm"><Link href="/admin/telegram?tab=safety">AI assistant flags</Link></Button>}
       />
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-full bg-plum p-1 ring-1 ring-line" role="tablist">

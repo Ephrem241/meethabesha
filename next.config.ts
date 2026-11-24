@@ -43,8 +43,9 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       { source: "/discover", destination: "/profiles", permanent: true },
-      // The website AI assistant was removed; the Telegram one at /tg/assistant remains.
+      // The AI assistant was removed from the website and the Mini App.
       { source: "/assistant", destination: "/profiles", permanent: false },
+      { source: "/tg/assistant", destination: "/tg/discover", permanent: false },
       { source: "/account/unlocked", destination: "/dashboard/unlocked-contacts", permanent: true },
       { source: "/account", destination: "/dashboard", permanent: true },
       { source: "/account/:path*", destination: "/dashboard/:path*", permanent: true },

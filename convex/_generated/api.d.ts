@@ -10,10 +10,6 @@
 
 import type * as admin from "../admin.js";
 import type * as adminProfiles from "../adminProfiles.js";
-import type * as ai_assistant from "../ai/assistant.js";
-import type * as ai_data from "../ai/data.js";
-import type * as ai_moderation from "../ai/moderation.js";
-import type * as ai_prompt from "../ai/prompt.js";
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
 import type * as favorites from "../favorites.js";
@@ -79,6 +75,7 @@ import type * as paymentAccounts from "../paymentAccounts.js";
 import type * as payments from "../payments.js";
 import type * as photos from "../photos.js";
 import type * as plans from "../plans.js";
+import type * as preferences from "../preferences.js";
 import type * as profileInquiries from "../profileInquiries.js";
 import type * as profiles from "../profiles.js";
 import type * as push from "../push.js";
@@ -112,10 +109,6 @@ import type {
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   adminProfiles: typeof adminProfiles;
-  "ai/assistant": typeof ai_assistant;
-  "ai/data": typeof ai_data;
-  "ai/moderation": typeof ai_moderation;
-  "ai/prompt": typeof ai_prompt;
   auth: typeof auth;
   crons: typeof crons;
   favorites: typeof favorites;
@@ -181,6 +174,7 @@ declare const fullApi: ApiFromModules<{
   payments: typeof payments;
   photos: typeof photos;
   plans: typeof plans;
+  preferences: typeof preferences;
   profileInquiries: typeof profileInquiries;
   profiles: typeof profiles;
   push: typeof push;

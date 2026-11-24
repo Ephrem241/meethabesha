@@ -26,8 +26,6 @@ export type Callback =
   | { k: "filterAge"; band: string }
   | { k: "filterIntention"; index: number }
   | { k: "filterReset" }
-  | { k: "ai" }
-  | { k: "aiReset" }
   | { k: "membership" }
   | { k: "payStars"; planId: string }
   | { k: "plan"; planId: string }
@@ -73,8 +71,6 @@ export function encodeCallback(c: Callback): string {
     case "filterAge": return `fa:${c.band}`;
     case "filterIntention": return `fi:${c.index}`;
     case "filterReset": return "fr";
-    case "ai": return "ai";
-    case "aiReset": return "air";
     case "membership": return "ms";
     case "payStars": return `ps:${c.planId}`;
     case "plan": return `pl:${c.planId}`;
@@ -123,8 +119,6 @@ export function decodeCallback(data: string | undefined): Callback | null {
     case "fa": return (AGE_BANDS as readonly string[]).includes(a ?? "") ? { k: "filterAge", band: a } : null;
     case "fi": { const i = int(a); return i !== null ? { k: "filterIntention", index: i } : null; }
     case "fr": return { k: "filterReset" };
-    case "ai": return { k: "ai" };
-    case "air": return { k: "aiReset" };
     case "ms": return { k: "membership" };
     case "ps": return id(a) ? { k: "payStars", planId: a } : null;
     case "pl": return id(a) ? { k: "plan", planId: a } : null;
