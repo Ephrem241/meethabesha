@@ -22,7 +22,7 @@ export const metadata: Metadata = pageMetadata({
 });
 
 const STEPS = [
-  { icon: Compass, title: "Preview for free", body: "Look through four hand-picked sample profiles — no account needed. Faces are blurred in previews." },
+  { icon: Compass, title: "Preview for free", body: "Look through hand-picked sample profiles — no account needed. Faces are blurred in previews." },
   { icon: Gem, title: "Choose a membership", body: "VIP opens VIP profiles, VVIP adds VVIP, and Super VVIP opens them all — each with a set number of contact unlocks." },
   { icon: Lock, title: "Unlock a contact", body: "Found someone worth knowing? Use one unlock to reveal the contact details they chose to share." },
   { icon: MessageCircle, title: "Connect directly", body: "Call or message on WhatsApp straight away. Reopening an unlocked profile is always free." },

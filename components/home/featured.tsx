@@ -12,9 +12,9 @@ import { useAuthorizedPhotos } from "@/hooks/use-authorized-photos";
 import { useViewer } from "@/hooks/use-viewer";
 
 export function FeaturedProfiles() {
-  // Sample profiles on the home page. Active subscribers (and staff) see clickable cards with full photos;
+  // The six home page profiles (the same ones as the hero cover). Active subscribers (and staff) see clickable cards with full photos;
   // visitors and free accounts see locked previews prompting membership.
-  const profiles = useQuery(api.profiles.featured, { limit: 4 });
+  const profiles = useQuery(api.profiles.homeSamples, {});
   const { viewer, isLoading: viewerLoading, isAuthenticated } = useViewer();
   const canBrowse = !viewerLoading && (!!viewer?.subscription || !!viewer?.isStaff);
   const favs = useQuery(api.favorites.myIds, canBrowse ? {} : "skip");
@@ -23,8 +23,8 @@ export function FeaturedProfiles() {
 
   if (profiles === undefined || (isAuthenticated && viewerLoading)) {
     return (
-      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => <LockedProfileCardSkeleton key={i} />)}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
+        {Array.from({ length: 6 }).map((_, i) => <LockedProfileCardSkeleton key={i} />)}
       </div>
     );
   }
@@ -40,7 +40,7 @@ export function FeaturedProfiles() {
   }
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
         {profiles.map((p, i) =>
           canBrowse ? (
             <ProfileCard key={p._id} profile={p} originalUrl={originals[p._id]?.[0]} isFavorite={favSet.has(p._id)} priority={i < 2} />

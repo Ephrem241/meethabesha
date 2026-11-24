@@ -38,6 +38,8 @@ export function LockedProfileCard({
           name={profile.displayName}
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
           priority={priority}
+          // Public face-blurred preview, loaded from Convex: new /_next/image transformations fail with 402.
+          unoptimized
           className="aspect-[3/4] w-full"
         />
         {veil ? (
