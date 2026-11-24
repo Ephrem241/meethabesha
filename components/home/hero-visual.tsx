@@ -44,7 +44,9 @@ export function HeroCollage({ cards, loading = false }: { cards: CoverCard[] | n
           >
             {p ? (
               <>
-                <ProfilePhoto src={p.photoUrl} name={p.displayName} sizes="(max-width: 640px) 33vw, 200px" priority={i < 3} className="aspect-[3/4] w-full" />
+                {/* Loaded straight from Convex: these are public face-blurred previews, and new
+                    /_next/image transformations fail with 402 once the Vercel quota is used up. */}
+                <ProfilePhoto src={p.photoUrl} unoptimized name={p.displayName} sizes="(max-width: 640px) 33vw, 200px" priority={i < 3} className="aspect-[3/4] w-full" />
                 <div className="absolute left-1.5 top-1.5 origin-top-left scale-90 sm:left-2 sm:top-2 sm:scale-100"><TierBadge tier={p.category} /></div>
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent p-2 pt-8 sm:p-2.5 sm:pt-10">
                   <div className="flex min-w-0 items-center gap-1 font-display text-xs sm:text-sm">
