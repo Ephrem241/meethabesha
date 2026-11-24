@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Faq, FAQ_ITEMS } from "@/components/home/faq";
 import { FeaturedProfiles } from "@/components/home/featured";
 import { HeroStats } from "@/components/home/hero-stats";
-import { HeroCollage, HeroVisual } from "@/components/home/hero-visual";
 import { PlansPreview } from "@/components/home/plans-preview";
 import { Button } from "@/components/ui/button";
 import { SectionErrorBoundary } from "@/components/ui/error-boundary";
@@ -67,18 +66,18 @@ export default function HomePage() {
       <section className="relative overflow-hidden">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_75%_0%,rgba(200,45,105,0.24),transparent_60%),radial-gradient(ellipse_55%_50%_at_0%_100%,rgba(232,183,106,0.10),transparent_60%)]" />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,248,247,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,248,247,0.025)_1px,transparent_1px)] bg-[size:64px_64px] [mask-image:radial-gradient(ellipse_80%_70%_at_50%_0%,#000_30%,transparent_75%)]" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-10 sm:px-6 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-8 lg:pb-24 lg:pt-20">
-          <div className="max-w-xl animate-fade-up">
+        <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 md:pt-16 lg:pb-24 lg:pt-20">
+          <div className="mx-auto flex max-w-3xl animate-fade-up flex-col items-center text-center">
             <p className="inline-flex items-center gap-2 rounded-full bg-ivory/[0.05] px-3.5 py-1.5 text-xs font-medium text-ivory/85 ring-1 ring-gold/25">
               <ShieldCheck className="size-3.5 shrink-0 text-success" /> <span lang="am">ከመረጧቸው ሞዴሎች ጋር, በመረጡት ቦታ እና ሰዓት</span>
             </p>
             <h1 className="mt-6 font-display text-[2.75rem] leading-[1.02] sm:text-6xl lg:text-[4.5rem]">
               Find Your Perfect <span className="text-gradient-gold block italic">Habesha Companion</span>
             </h1>
-            <p className="mt-6 max-w-lg text-lg leading-relaxed text-ivory/70">
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-ivory/70">
               Discover an exclusive collection of refined Models. Each meeting is private, personal, and crafted for those who value discretion and true quality.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
               <Button asChild size="lg">
                 <Link href="/profiles">Explore profiles <ArrowRight /></Link>
               </Button>
@@ -86,11 +85,10 @@ export default function HomePage() {
                 <Link href="/plans"><Gem /> View memberships</Link>
               </Button>
             </div>
-            <div className="mt-10">
+            <div className="mt-10 w-full">
               <SectionErrorBoundary fallback={null}><HeroStats /></SectionErrorBoundary>
             </div>
           </div>
-          <SectionErrorBoundary fallback={<HeroCollage cards={null} />}><HeroVisual /></SectionErrorBoundary>
         </div>
       </section>
 

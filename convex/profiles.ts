@@ -5,7 +5,6 @@ import { query, type QueryCtx } from "./_generated/server";
 import { canViewProfile, getAccess, getSampleProfiles, SAMPLE_LIMIT } from "./lib/access";
 import { discoverPage, filterOptionsFor, getPreferences, rankingCandidates, rankProfiles } from "./lib/discovery";
 import { getViewer } from "./lib/permissions";
-import { ageFromDob } from "./lib/dates";
 import { categoryOf, isPubliclyVisible, publicPhotoUrls, toPublicProfile } from "./lib/profiles";
 
 /**
@@ -71,10 +70,10 @@ export const featured = query({
   },
 });
 
-const HERO_COVER_LIMIT = 6;
+const HOME_PROFILE_LIMIT = 6;
 
 /**
- * The six profiles on the home page (hero cover and "Sample profiles"): the
+ * The six profiles in the home page "Sample profiles" section: the
  * free samples first, then other published profiles (pinned, then newest).
  * Profiles without a ready face-blurred preview are skipped. Being listed here
  * does not make a profile viewable: its page keeps the normal access rules.
@@ -85,12 +84,12 @@ async function homeProfiles(ctx: QueryCtx) {
     .query("profiles")
     .withIndex("by_publication", (q) => q.eq("publicationStatus", "published"))
     .order("desc")
-    .take(HERO_COVER_LIMIT * 4);
+    .take(HOME_PROFILE_LIMIT * 4);
   const sampleIds = new Set<string>(samples.map((p) => p._id));
   const seen = new Set<string>();
   const picked: { profile: Doc<"profiles">; photoUrl: string; isSample: boolean }[] = [];
   for (const p of [...samples, ...others]) {
-    if (picked.length >= HERO_COVER_LIMIT) break;
+    if (picked.length >= HOME_PROFILE_LIMIT) break;
     if (seen.has(p._id) || !isPubliclyVisible(p)) continue;
     seen.add(p._id);
     const [photoUrl] = await publicPhotoUrls(ctx, p, 1);
@@ -101,28 +100,7 @@ async function homeProfiles(ctx: QueryCtx) {
 }
 
 /**
- * Cover cards for the homepage hero. Visible to everyone, so it returns only
- * what a cover shows and one face-blurred preview each (blurred derivatives of
- * public profiles are already served to anyone).
- */
-export const heroCovers = query({
-  args: {},
-  handler: async (ctx) => {
-    return (await homeProfiles(ctx)).map(({ profile: p, photoUrl }) => ({
-      _id: p._id,
-      displayName: p.displayName,
-      age: ageFromDob(p.dateOfBirth),
-      city: p.city,
-      category: categoryOf(p),
-      verified: p.verificationStatus === "verified",
-      photoUrl,
-    }));
-  },
-});
-
-/**
- * Cards for the home page "Sample profiles" section: the same six profiles as
- * the hero. Free samples come back in full; the others only with what a card
+ * Cards for the home page "Sample profiles" section. Free samples come back in full; the others only with what a card
  * shows (one face-blurred preview, no bio, location, languages or intentions).
  */
 export const homeSamples = query({
