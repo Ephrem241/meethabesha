@@ -45,7 +45,7 @@ export function FeaturedProfiles() {
           canBrowse ? (
             <ProfileCard key={p._id} profile={p} originalUrl={originals[p._id]?.[0]} isFavorite={favSet.has(p._id)} priority={i < 2} />
           ) : (
-            <LockedProfileCard key={p._id} profile={p} priority={i < 2} />
+            <LockedProfileCard key={p._id} profile={p} priority={i < 2} veil={false} />
           ),
         )}
       </div>

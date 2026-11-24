@@ -4,7 +4,8 @@ import { query } from "./_generated/server";
 import { canViewProfile, getAccess, getSampleProfiles, SAMPLE_LIMIT } from "./lib/access";
 import { discoverPage, filterOptionsFor, getPreferences, rankingCandidates, rankProfiles } from "./lib/discovery";
 import { getViewer } from "./lib/permissions";
-import { categoryOf, isPubliclyVisible, toPublicProfile } from "./lib/profiles";
+import { ageFromDob } from "./lib/dates";
+import { categoryOf, isPubliclyVisible, publicPhotoUrls, toPublicProfile } from "./lib/profiles";
 
 /**
  * Public (customer-facing) profile queries. These never touch
@@ -66,6 +67,47 @@ export const featured = query({
     const limit = Math.min(Math.max(args.limit ?? SAMPLE_LIMIT, 1), SAMPLE_LIMIT);
     const samples = (await getSampleProfiles(ctx)).slice(0, limit);
     return await Promise.all(samples.map((p) => toPublicProfile(ctx, p)));
+  },
+});
+
+const HERO_COVER_LIMIT = 6;
+
+/**
+ * Cover cards for the homepage hero: the free samples first, then other
+ * published profiles (pinned, then newest), up to six. Visible to everyone, so
+ * it returns only what a cover shows and one face-blurred preview each
+ * (blurred derivatives of public profiles are already served to anyone).
+ * Profiles without a ready preview are skipped. This does not make a profile
+ * viewable: its page keeps the normal access rules.
+ */
+export const heroCovers = query({
+  args: {},
+  handler: async (ctx) => {
+    const samples = await getSampleProfiles(ctx);
+    const others = await ctx.db
+      .query("profiles")
+      .withIndex("by_publication", (q) => q.eq("publicationStatus", "published"))
+      .order("desc")
+      .take(HERO_COVER_LIMIT * 4);
+    const seen = new Set<string>();
+    const covers = [];
+    for (const p of [...samples, ...others]) {
+      if (covers.length >= HERO_COVER_LIMIT) break;
+      if (seen.has(p._id) || !isPubliclyVisible(p)) continue;
+      seen.add(p._id);
+      const [photoUrl] = await publicPhotoUrls(ctx, p, 1);
+      if (!photoUrl) continue;
+      covers.push({
+        _id: p._id,
+        displayName: p.displayName,
+        age: ageFromDob(p.dateOfBirth),
+        city: p.city,
+        category: categoryOf(p),
+        verified: p.verificationStatus === "verified",
+        photoUrl,
+      });
+    }
+    return covers;
   },
 });
 

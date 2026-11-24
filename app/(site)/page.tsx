@@ -70,13 +70,13 @@ export default function HomePage() {
         <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-10 sm:px-6 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-8 lg:pb-24 lg:pt-20">
           <div className="max-w-xl animate-fade-up">
             <p className="inline-flex items-center gap-2 rounded-full bg-ivory/[0.05] px-3.5 py-1.5 text-xs font-medium text-ivory/85 ring-1 ring-gold/25">
-              <ShieldCheck className="size-3.5 text-success" /> Verified profiles · Consent first · 21+
+              <ShieldCheck className="size-3.5 shrink-0 text-success" /> <span lang="am">ከመረጧቸው ሞዴሎች ጋር, በመረጡት ቦታ እና ሰዓት</span>
             </p>
             <h1 className="mt-6 font-display text-[2.75rem] leading-[1.02] sm:text-6xl lg:text-[4.5rem]">
-              Meet someone <span className="text-gradient-gold italic">worth knowing</span>
+              Find Your Perfect <span className="text-gradient-gold block italic">Habesha Companion</span>
             </h1>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-ivory/70">
-              Meet Habesha and Ethiopian singles through verified, private profiles, and connect directly through {siteConfig.name}.
+              Discover an exclusive collection of refined Models. Each meeting is private, personal, and crafted for those who value discretion and true quality.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg">

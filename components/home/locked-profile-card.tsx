@@ -14,10 +14,16 @@ export function LockedProfileCard({
   profile,
   priority,
   className,
+  veil = true,
 }: {
   profile: PublicProfile;
   priority?: boolean;
   className?: string;
+  /**
+   * Blur the whole photo under the lock prompt. Off, only the server-made face
+   * blur applies and the prompt moves to the bottom so the rest stays visible.
+   */
+  veil?: boolean;
 }) {
   return (
     <div
@@ -34,9 +40,18 @@ export function LockedProfileCard({
           priority={priority}
           className="aspect-[3/4] w-full"
         />
-        {/* Extra lock veil on top of the server-blurred photo. */}
-        <div className="absolute inset-0 bg-black/35 backdrop-blur-md" aria-hidden />
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-3 text-center sm:gap-3">
+        {veil ? (
+          // Extra lock veil on top of the server-blurred photo.
+          <div className="absolute inset-0 bg-black/35 backdrop-blur-md" aria-hidden />
+        ) : (
+          <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/85 via-black/40 to-transparent" aria-hidden />
+        )}
+        <div
+          className={cn(
+            "absolute flex flex-col items-center gap-2.5 px-3 text-center sm:gap-3",
+            veil ? "inset-0 justify-center" : "inset-x-0 bottom-0 pb-3 sm:pb-4",
+          )}
+        >
           <Lock className="size-6 text-gold sm:size-7" aria-hidden />
           <p className="text-[11px] leading-snug text-ivory/85 sm:text-sm">Subscribe to view full profile &amp; photos</p>
           <Button asChild variant="gold" size="sm" className="rounded-lg px-3 text-xs font-semibold sm:px-4 sm:text-sm">
