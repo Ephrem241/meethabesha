@@ -1,4 +1,3 @@
-import { FloatingAssistant } from "@/components/assistant/floating-assistant";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { BottomNav } from "@/components/site/bottom-nav";
 import { SiteFooter } from "@/components/site/footer";
@@ -14,7 +13,6 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <main id="main" className="flex-1">{children}</main>
       <SiteFooter />
       <BottomNav />
-      <FloatingAssistant />
       <PwaProvider />
     </div>
   );

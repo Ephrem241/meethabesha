@@ -1,7 +1,7 @@
 "use client";
 
 import { usePaginatedQuery, useQuery } from "convex/react";
-import { BadgeCheck, Gem, LayoutGrid, Layers, Lock, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { BadgeCheck, Gem, LayoutGrid, Layers, Lock, Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -219,11 +219,6 @@ export function DiscoverClient({ initial }: { initial?: DiscoverInitialData }) {
           </div>
           {showControls && (
             <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-              <Button asChild variant="outline" size="sm" className="rounded-full">
-                <Link href="/assistant">
-                  <Sparkles className="size-3.5 text-gold" /> AI Assistant
-                </Link>
-              </Button>
               <ModeToggle mode={mode} setMode={setMode} className="max-md:hidden" />
             </div>
           )}

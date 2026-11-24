@@ -3,7 +3,7 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import * as DM from "@radix-ui/react-dropdown-menu";
 import { useQuery } from "convex/react";
-import { CalendarHeart, Gem, Heart, LayoutDashboard, LogOut, MessageCircleQuestion, Settings, Shield, Sparkles, Unlock, User } from "lucide-react";
+import { CalendarHeart, Gem, Heart, LayoutDashboard, LogOut, MessageCircleQuestion, Settings, Shield, Unlock, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { UnreadBadge } from "@/components/inquiries/inquiry-status";
@@ -19,7 +19,6 @@ import { Logo } from "./logo";
 const NAV = [
   { href: "/profiles", label: "Discover" },
   { href: "/plans", label: "Membership" },
-  { href: "/assistant", label: "AI Assistant" },
   // Tablets: left out of the header (still in the footer and on the home page) so everything fits.
   { href: "/#how-it-works", label: "How it works", wide: true },
   { href: "/safety", label: "Safety" },
@@ -135,7 +134,6 @@ function AccountMenu({ name, isStaff }: { name: string; isStaff: boolean }) {
               <MessageCircleQuestion /> Inquiries <UnreadBadge count={inquiryUnread} className="ml-auto" />
             </DM.Item>
           )}
-          <DM.Item className={item} onSelect={() => router.push("/assistant")}><Sparkles /> AI Assistant</DM.Item>
           <DM.Item className={item} onSelect={() => router.push("/dashboard/favorites")}><Heart /> Favorites</DM.Item>
           <DM.Item className={item} onSelect={() => router.push("/dashboard/settings")}><Settings /> Settings</DM.Item>
           {isStaff && (

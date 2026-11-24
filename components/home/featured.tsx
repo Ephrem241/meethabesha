@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { ArrowRight, EyeOff, Sparkles, Users } from "lucide-react";
+import { ArrowRight, EyeOff, Users } from "lucide-react";
 import Link from "next/link";
 import { LockedProfileCard, LockedProfileCardSkeleton } from "@/components/home/locked-profile-card";
 import { ProfileCard } from "@/components/profile/profile-card";
@@ -57,9 +57,6 @@ export function FeaturedProfiles() {
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Button asChild size="lg">
               <Link href="/profiles">Browse profiles <ArrowRight /></Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <Link href="/assistant"><Sparkles className="text-gold" /> AI Assistant</Link>
             </Button>
           </div>
         </>
