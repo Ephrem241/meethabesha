@@ -33,6 +33,8 @@ export const PERMISSIONS = {
   "audit.read": ["admin", "super_admin"],
   // Super VVIP profile inquiry inbox: read, reply, assign and change status.
   "inquiries.manage": ["admin", "super_admin"],
+  // Customer support inbox (floating Help chat): read, reply, assign and change status.
+  "support.manage": ["admin", "super_admin"],
   // Telegram bot and Mini App: analytics and linked accounts; unlinking an account.
   "telegram.read": ["admin", "super_admin"],
   "telegram.manage": ["admin", "super_admin"],

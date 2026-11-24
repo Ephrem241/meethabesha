@@ -87,6 +87,7 @@ import type * as reports from "../reports.js";
 import type * as seed from "../seed.js";
 import type * as settings from "../settings.js";
 import type * as subscriptions from "../subscriptions.js";
+import type * as support from "../support.js";
 import type * as telegram_admin from "../telegram/admin.js";
 import type * as telegram_auth from "../telegram/auth.js";
 import type * as telegram_bot from "../telegram/bot.js";
@@ -188,6 +189,7 @@ declare const fullApi: ApiFromModules<{
   seed: typeof seed;
   settings: typeof settings;
   subscriptions: typeof subscriptions;
+  support: typeof support;
   "telegram/admin": typeof telegram_admin;
   "telegram/auth": typeof telegram_auth;
   "telegram/bot": typeof telegram_bot;

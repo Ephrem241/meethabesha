@@ -13,6 +13,7 @@ import {
   channel,
   inquirySenderRole,
   inquiryStatus,
+  supportTopic,
   locale,
   meetingActorType,
   meetingChannel,
@@ -422,6 +423,41 @@ export default defineSchema({
     .index("by_conversation", ["conversationId", "createdAt"])
     .index("by_conversation_unread", ["conversationId", "senderRole", "isRead"])
     .index("by_storage", ["storageId"]),
+
+  // General customer support: one live chat thread per user with staff
+  // (the floating "Help" button). Not tied to a profile or a membership.
+  supportConversations: defineTable({
+    userId: v.id("users"),
+    topic: supportTopic,
+    assignedAdminId: v.optional(v.id("users")),
+    status: inquiryStatus, // open: awaiting staff; pending: awaiting the user
+    lastMessage: v.string(), // short preview
+    lastMessageAt: v.number(),
+    lastSenderRole: inquirySenderRole,
+    memberUnread: v.number(),
+    adminUnread: v.number(),
+    memberEmailedAt: v.optional(v.number()),
+    /** Site path the user was on when they started the chat (context for staff). */
+    startedOn: v.optional(v.string()),
+    resolvedAt: v.optional(v.number()),
+    resolvedBy: v.optional(v.id("users")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId", "lastMessageAt"])
+    .index("by_status", ["status", "lastMessageAt"])
+    .index("by_last_message", ["lastMessageAt"]),
+
+  supportMessages: defineTable({
+    conversationId: v.id("supportConversations"),
+    senderId: v.id("users"),
+    senderRole: inquirySenderRole,
+    content: v.string(),
+    isRead: v.boolean(),
+    createdAt: v.number(),
+  })
+    .index("by_conversation", ["conversationId", "createdAt"])
+    .index("by_conversation_unread", ["conversationId", "senderRole", "isRead"]),
 
   // Web Push subscriptions (one per browser/device). Used only for generic
   // "you have a reply" alerts; payloads never contain message text.

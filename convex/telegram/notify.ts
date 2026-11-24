@@ -195,6 +195,37 @@ export const inquiryReplyToMember = internalAction({
   },
 });
 
+/** Tells staff on Telegram that someone wrote to customer support. Never includes message text. */
+export const supportToStaff = internalAction({
+  args: { conversationId: v.id("supportConversations"), topic: v.string() },
+  handler: async (ctx, a) => {
+    if (!botConfigured()) return;
+    const staff = await ctx.runQuery(internal.telegram.notify.inquiryStaffRecipients, {});
+    for (const s of staff) {
+      await ctx.runAction(internal.telegram.notify.send, {
+        telegramUserId: s.telegramUserId,
+        text: t(s.locale, "support.staffNew", { topic: a.topic }),
+        keyboard: openButton(s.locale, `/admin/support/${a.conversationId}`),
+      });
+    }
+  },
+});
+
+/** Tells the user on Telegram that support replied (respects their notification setting). */
+export const supportReplyToMember = internalAction({
+  args: { userId: v.id("users") },
+  handler: async (ctx, a) => {
+    if (!botConfigured()) return;
+    const r = await ctx.runQuery(internal.telegram.notify.recipient, { userId: a.userId });
+    if (!r || !r.notifications || r.botBlocked) return;
+    await ctx.runAction(internal.telegram.notify.send, {
+      telegramUserId: r.telegramUserId,
+      text: t(r.locale, "support.memberReply"),
+      keyboard: openButton(r.locale, "/dashboard/support"),
+    });
+  },
+});
+
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }

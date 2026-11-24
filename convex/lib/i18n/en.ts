@@ -83,6 +83,8 @@ export const en = {
   "inquiry.staffNew": "💬 New profile inquiry about {ref}. Open the admin dashboard to reply.",
   "inquiry.memberReply": "💬 Our concierge team replied to your inquiry about profile {ref}.",
   "inquiry.open": "Open",
+  "support.staffNew": "🛟 New customer support message ({topic}). Open the admin dashboard to reply.",
+  "support.memberReply": "🛟 Our support team replied to your message.",
 
   // ---------- Meeting requests: profile owners (bot + private response page) ----------
   "owner.linked": "✅ You're set up to receive {site} meeting requests here.\n\nEach request comes with a private link where you can accept, decline or suggest another time. Never share that link.\n\nSend /stopmeetings at any time to stop these messages.",

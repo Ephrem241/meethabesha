@@ -118,6 +118,17 @@ export type Locale = Infer<typeof locale>;
 export const inquiryStatus = v.union(v.literal("open"), v.literal("pending"), v.literal("resolved"));
 export type InquiryStatus = Infer<typeof inquiryStatus>;
 
+/** What a customer support chat is about (picked by the user when they start it). */
+export const supportTopic = v.union(
+  v.literal("account"),
+  v.literal("payment"),
+  v.literal("membership"),
+  v.literal("profiles"),
+  v.literal("safety"),
+  v.literal("other"),
+);
+export type SupportTopic = Infer<typeof supportTopic>;
+
 export const inquirySenderRole = v.union(v.literal("member"), v.literal("admin"));
 export type InquirySenderRole = Infer<typeof inquirySenderRole>;
 
