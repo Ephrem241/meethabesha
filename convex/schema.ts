@@ -110,7 +110,7 @@ export default defineSchema({
     verifiedBy: v.optional(v.id("users")),
     publicationStatus,
     publishedAt: v.optional(v.number()),
-    // Free sample: shown to everyone, including visitors without a plan (max 4).
+    // Free sample: shown to everyone, including visitors without a plan (no limit).
     featured: v.boolean(),
     // Admin pin in discovery: the pin time for "top" (positive), minus the pin
     // time for "bottom" (negative), 0 for none (see lib/profiles.ts placementOf).

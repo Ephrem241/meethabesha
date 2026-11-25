@@ -1,7 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { SAMPLE_LIMIT } from "./lib/access";
 import { logAudit } from "./lib/audit";
 import { ageFromDob, isValidIsoDate, MIN_AGE } from "./lib/dates";
 import { expiringTokenDeadline, staffImageUrl } from "./lib/imageTokens";
@@ -592,17 +591,8 @@ export const setPublication = mutation({
       if (blockers.length) throw new ConvexError(`Cannot publish: ${blockers.join(" ")}`);
     }
     const now = Date.now();
-    // Re-publishing keeps the sample flag only while there is room under the cap.
-    let featured = false;
-    if (args.status === "published" && p.featured) {
-      const others = (
-        await ctx.db
-          .query("profiles")
-          .withIndex("by_publication_featured", (q) => q.eq("publicationStatus", "published").eq("featured", true))
-          .take(SAMPLE_LIMIT + 1)
-      ).filter((o) => o._id !== p._id);
-      featured = others.length < SAMPLE_LIMIT;
-    }
+    // Only published profiles can be free samples.
+    const featured = args.status === "published" && p.featured;
     await ctx.db.patch(args.id, {
       publicationStatus: args.status,
       publishedAt: args.status === "published" ? (p.publishedAt ?? now) : p.publishedAt,
@@ -621,14 +611,6 @@ export const setFeatured = mutation({
     const admin = await requirePermission(ctx, "profiles.write");
     const p = await loadProfile(ctx, args.id);
     if (args.featured && p.publicationStatus !== "published") throw new ConvexError("Only published profiles can be featured.");
-    if (args.featured && !p.featured) {
-      const featured = await ctx.db
-        .query("profiles")
-        .withIndex("by_publication_featured", (q) => q.eq("publicationStatus", "published").eq("featured", true))
-        .take(SAMPLE_LIMIT);
-      if (featured.length >= SAMPLE_LIMIT)
-        throw new ConvexError(`Only ${SAMPLE_LIMIT} profiles can be free samples. Remove one first.`);
-    }
     await ctx.db.patch(args.id, { featured: args.featured, updatedAt: Date.now(), updatedBy: admin._id });
     await logAudit(ctx, { adminId: admin._id, action: "profile.featured_changed", targetType: "profile", targetId: args.id, metadata: { featured: args.featured } });
   },

@@ -2,7 +2,7 @@ import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
-import { canViewProfile, getAccess, getSampleProfiles, SAMPLE_LIMIT } from "./lib/access";
+import { canViewProfile, getAccess, getSampleProfiles } from "./lib/access";
 import { discoverPage, filterOptionsFor, getPreferences, rankingCandidates, rankProfiles } from "./lib/discovery";
 import { getViewer } from "./lib/permissions";
 import { categoryOf, isPubliclyVisible, publicPhotoUrls, toPublicProfile } from "./lib/profiles";
@@ -64,9 +64,9 @@ export const recommended = query({
 export const featured = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    const limit = Math.min(Math.max(args.limit ?? SAMPLE_LIMIT, 1), SAMPLE_LIMIT);
-    const samples = (await getSampleProfiles(ctx)).slice(0, limit);
-    return await Promise.all(samples.map((p) => toPublicProfile(ctx, p)));
+    const samples = await getSampleProfiles(ctx);
+    const limited = args.limit === undefined ? samples : samples.slice(0, Math.max(args.limit, 1));
+    return await Promise.all(limited.map((p) => toPublicProfile(ctx, p)));
   },
 });
 

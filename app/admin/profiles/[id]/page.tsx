@@ -177,7 +177,7 @@ export default function AdminProfileDetail() {
           )}
           {p.publicationStatus === "published" && (
             <div className="mt-4 rounded-xl bg-midnight/40 p-4 ring-1 ring-line">
-              <Switch checked={p.featured} disabled={busy === "feature"} onCheckedChange={(v) => run("feature", () => setFeatured({ id, featured: v }), v ? "Now a free sample" : "No longer a free sample")} label="Free sample on homepage" description="Exactly 4 profiles at most. Anyone can preview them without a membership; unlocking still needs a membership that covers the profile's category. Faces stay blurred for visitors." />
+              <Switch checked={p.featured} disabled={busy === "feature"} onCheckedChange={(v) => run("feature", () => setFeatured({ id, featured: v }), v ? "Now a free sample" : "No longer a free sample")} label="Free sample on homepage" description="Turn on for as many profiles as you like. Anyone can preview them without a membership; unlocking still needs a membership that covers the profile's category. Faces stay blurred for visitors." />
             </div>
           )}
           <div className="mt-4 flex flex-col gap-3 rounded-xl bg-midnight/40 p-4 ring-1 ring-line sm:flex-row sm:items-center sm:justify-between">

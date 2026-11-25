@@ -101,7 +101,7 @@ describe("cumulative profile categories", () => {
     expect(row.locked).toBe("expired");
   });
 
-  test("admins assign one of the three categories, and at most 4 profiles can be free samples", async () => {
+  test("admins assign one of the three categories, and any number of profiles can be free samples", async () => {
     const t = setup();
     await seedPlans(t);
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
@@ -123,14 +123,13 @@ describe("cumulative profile categories", () => {
     expect((await admin.as.query(api.adminProfiles.get, { id }))?.profile.category).toBe("SUPER_VVIP");
 
     const ids = await Promise.all([1, 2, 3, 4, 5].map((i) => insertProfile(t, admin.id, { name: `P${i}` })));
-    for (const pid of ids.slice(0, 4)) await admin.as.mutation(api.adminProfiles.setFeatured, { id: pid, featured: true });
-    await expect(admin.as.mutation(api.adminProfiles.setFeatured, { id: ids[4], featured: true })).rejects.toThrow(/Only 4/);
+    for (const pid of ids) await admin.as.mutation(api.adminProfiles.setFeatured, { id: pid, featured: true });
+    expect(await t.query(api.profiles.featured, {})).toHaveLength(5);
     await admin.as.mutation(api.adminProfiles.setFeatured, { id: ids[0], featured: false });
-    await admin.as.mutation(api.adminProfiles.setFeatured, { id: ids[4], featured: true });
     expect(await t.query(api.profiles.featured, {})).toHaveLength(4);
   });
 
-  test("hiding a sample clears it, so re-publishing can never exceed the 4-sample cap", async () => {
+  test("hiding a sample clears it, and re-publishing does not bring the flag back", async () => {
     const t = setup();
     const admin = await createUser(t, { email: "admin@test.local", role: "admin" });
     const ids = await Promise.all([1, 2, 3, 4].map((i) => insertProfile(t, admin.id, { name: `S${i}` })));
@@ -140,7 +139,7 @@ describe("cumulative profile categories", () => {
     const hidden = await t.run((ctx) => ctx.db.get(ids[0]));
     expect(hidden?.publicationStatus).toBe("hidden");
     expect(hidden?.featured).toBe(false);
-    // ...so a replacement sample fits, and re-publishing the old one doesn't make five.
+    // ...and re-publishing the old one does not make it a sample again.
     const replacement = await insertProfile(t, admin.id, { name: "S5" });
     await admin.as.mutation(api.adminProfiles.setFeatured, { id: replacement, featured: true });
     await admin.as.mutation(api.adminProfiles.updateConsent, {

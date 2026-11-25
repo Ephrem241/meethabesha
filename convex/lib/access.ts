@@ -17,8 +17,8 @@ import {
  * Who may see what. This is the backend security boundary: every customer
  * query, mutation and image request decides access here, never in the UI.
  *
- * - Up to SAMPLE_LIMIT admin-selected ("featured") profiles are free samples
- *   that anyone may view.
+ * - Admin-selected ("featured") profiles are free samples that anyone may
+ *   view. There is no limit on how many.
  * - Every profile has a category (VIP, VVIP, SUPER_VVIP). An active membership
  *   opens its own category and every lower one (`canAccessCategory`). That is
  *   "premium access": browsing the profile, contact unlocking, saved contacts.
@@ -28,8 +28,6 @@ import {
  * - Expired, cancelled or replaced subscriptions grant nothing; nor does a past
  *   unlock on its own.
  */
-export const SAMPLE_LIMIT = 4;
-
 export type Access = {
   staff: boolean;
   /** Tier of the viewer's current active subscription, if any. */
@@ -88,11 +86,10 @@ export async function getSampleProfiles(ctx: QueryCtx) {
     .query("profiles")
     .withIndex("by_publication_featured", (q) => q.eq("publicationStatus", "published").eq("featured", true))
     .order("desc")
-    .take(SAMPLE_LIMIT * 3);
+    .collect();
   return rows
     .filter(isPubliclyVisible)
-    .sort((a, b) => (b.listRank ?? 0) - (a.listRank ?? 0) || (b.publishedAt ?? 0) - (a.publishedAt ?? 0))
-    .slice(0, SAMPLE_LIMIT);
+    .sort((a, b) => (b.listRank ?? 0) - (a.listRank ?? 0) || (b.publishedAt ?? 0) - (a.publishedAt ?? 0));
 }
 
 export async function isSample(ctx: QueryCtx, p: Doc<"profiles">) {
