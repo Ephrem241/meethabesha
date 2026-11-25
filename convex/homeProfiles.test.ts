@@ -34,14 +34,23 @@ describe("home page profiles", () => {
     const view = await admin.as.query(api.adminHome.get, {});
     expect(view.chosen.map((p) => [p._id, p.published])).toEqual([[ids[2], false], [ids[1], true]]);
 
+    // More than six picks: all of them show, in order, with nothing added automatically.
+    const many = [ids[1], ids[3], ids[5], ids[7], ids[0], ids[2], ids[4], ids[6]];
+    await t.run((ctx) => ctx.db.patch(ids[2], { publicationStatus: "published" }));
+    await admin.as.mutation(api.adminHome.setProfiles, { ids: many });
+    expect(await home()).toEqual(many);
+
     await admin.as.mutation(api.adminHome.setProfiles, { ids: [] });
     expect(await home()).toEqual([ids[0], ids[7], ids[6], ids[5], ids[4], ids[3]]);
   });
 
-  test("only published profiles, at most six, no duplicates, and only staff who manage profiles", async () => {
+  test("only published profiles, at most 48, no duplicates, and only staff who manage profiles", async () => {
     const { t, admin, ids } = await world();
     await expect(admin.as.mutation(api.adminHome.setProfiles, { ids: [ids[1], ids[1]] })).rejects.toThrow(/once/);
-    await expect(admin.as.mutation(api.adminHome.setProfiles, { ids: ids.slice(0, 7) })).rejects.toThrow(/at most 6/);
+    const extra = [];
+    for (let i = 0; i < 41; i++) extra.push(await insertProfile(t, admin.id, { name: `X${i}` }));
+    await expect(admin.as.mutation(api.adminHome.setProfiles, { ids: [...ids, ...extra] })).rejects.toThrow(/at most 48/);
+    await admin.as.mutation(api.adminHome.setProfiles, { ids: [...ids, ...extra.slice(0, 40)] });
     await t.run((ctx) => ctx.db.patch(ids[3], { publicationStatus: "draft" }));
     await expect(admin.as.mutation(api.adminHome.setProfiles, { ids: [ids[3]] })).rejects.toThrow(/not published/);
 

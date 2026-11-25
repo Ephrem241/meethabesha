@@ -60,13 +60,13 @@ export default function AdminHomePage() {
       <PageHeader
         eyebrow="Content"
         title="Home page profiles"
-        description={`Choose up to ${limit} profiles for the "Sample profiles" section of the home page, in the order they appear. Empty spots are filled automatically with free samples, then the newest published profiles.`}
+        description={`Choose the profiles for the "Sample profiles" section of the home page (up to ${limit}), in the order they appear. Every pick is shown. With fewer than ${data.fill} picks, the rest are filled automatically with free samples, then the newest published profiles.`}
         actions={<Button asChild variant="secondary"><Link href="/" target="_blank">View home page <ExternalLink /></Link></Button>}
       />
 
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-xl">Your picks <span className="text-sm text-muted">({picks.length}/{limit})</span></h2>
+          <h2 className="font-display text-xl">Your picks <span className="text-sm text-muted">({picks.length})</span></h2>
           {canWrite && (
             <div className="flex flex-wrap gap-2">
               {data.chosen.length > 0 && (
