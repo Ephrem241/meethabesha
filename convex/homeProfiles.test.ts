@@ -44,13 +44,18 @@ describe("home page profiles", () => {
     expect(await home()).toEqual([ids[0], ids[7], ids[6], ids[5], ids[4], ids[3]]);
   });
 
-  test("only published profiles, at most 48, no duplicates, and only staff who manage profiles", async () => {
+  test("only published profiles, any number, no duplicates, and only staff who manage profiles", async () => {
     const { t, admin, ids } = await world();
     await expect(admin.as.mutation(api.adminHome.setProfiles, { ids: [ids[1], ids[1]] })).rejects.toThrow(/once/);
     const extra = [];
-    for (let i = 0; i < 41; i++) extra.push(await insertProfile(t, admin.id, { name: `X${i}` }));
-    await expect(admin.as.mutation(api.adminHome.setProfiles, { ids: [...ids, ...extra] })).rejects.toThrow(/at most 48/);
-    await admin.as.mutation(api.adminHome.setProfiles, { ids: [...ids, ...extra.slice(0, 40)] });
+    for (let i = 0; i < 60; i++) {
+      const id = await insertProfile(t, admin.id, { name: `X${i}` });
+      await addPhotoPair(t, id);
+      extra.push(id);
+    }
+    const all = [...ids, ...extra];
+    await admin.as.mutation(api.adminHome.setProfiles, { ids: all });
+    expect((await t.query(api.profiles.homeSamples, {})).map((p) => p._id)).toEqual(all);
     await t.run((ctx) => ctx.db.patch(ids[3], { publicationStatus: "draft" }));
     await expect(admin.as.mutation(api.adminHome.setProfiles, { ids: [ids[3]] })).rejects.toThrow(/not published/);
 

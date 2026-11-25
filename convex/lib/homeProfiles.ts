@@ -6,9 +6,6 @@ import { isPubliclyVisible, publicPhotoUrls } from "./profiles";
 /** The home page "Sample profiles" section is filled automatically up to this many (a 3 x 2 grid). */
 export const HOME_PROFILE_LIMIT = 6;
 
-/** Most profiles an admin may pick for the home page. Every pick is shown, even past HOME_PROFILE_LIMIT. */
-export const HOME_PROFILE_MAX = 48;
-
 /** `settings` key holding the admin-chosen home page profiles, in display order. */
 export const HOME_PROFILES_KEY = "homeProfileIds";
 
@@ -32,7 +29,7 @@ export async function getHomeProfileIds(ctx: QueryCtx): Promise<Id<"profiles">[]
  * here does not make a profile viewable: its page keeps the normal access rules.
  */
 export async function homeProfiles(ctx: QueryCtx) {
-  const chosen = (await Promise.all((await getHomeProfileIds(ctx)).slice(0, HOME_PROFILE_MAX).map((id) => ctx.db.get(id)))).filter(
+  const chosen = (await Promise.all((await getHomeProfileIds(ctx)).map((id) => ctx.db.get(id)))).filter(
     (p): p is Doc<"profiles"> => !!p,
   );
   const samples = await getSampleProfiles(ctx);

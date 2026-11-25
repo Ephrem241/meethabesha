@@ -33,10 +33,8 @@ export default function AdminHomePage() {
   }, [data, picks]);
 
   if (data === undefined || !picks) return <Skeleton className="h-96" />;
-  const limit = data.limit;
   const saved = data.chosen.map((p) => p._id).join(",");
   const dirty = picks.map((p) => p._id).join(",") !== saved;
-  const full = picks.length >= limit;
 
   const move = (i: number, d: -1 | 1) => {
     const next = [...picks];
@@ -60,7 +58,7 @@ export default function AdminHomePage() {
       <PageHeader
         eyebrow="Content"
         title="Home page profiles"
-        description={`Choose the profiles for the "Sample profiles" section of the home page (up to ${limit}), in the order they appear. Every pick is shown. With fewer than ${data.fill} picks, the rest are filled automatically with free samples, then the newest published profiles.`}
+        description={`Choose the profiles for the "Sample profiles" section of the home page, as many as you like, in the order they appear. Every pick is shown. With fewer than ${data.fill} picks, the rest are filled automatically with free samples, then the newest published profiles.`}
         actions={<Button asChild variant="secondary"><Link href="/" target="_blank">View home page <ExternalLink /></Link></Button>}
       />
 
@@ -112,7 +110,7 @@ export default function AdminHomePage() {
       {canWrite && (
         <Card>
           <h2 className="font-display text-xl">Add a profile</h2>
-          <p className="mt-1 text-sm text-muted">Only published profiles can go on the home page.{full && ` You've picked ${limit}; remove one to add another.`}</p>
+          <p className="mt-1 text-sm text-muted">Only published profiles can go on the home page.</p>
           <div className="relative mt-4 sm:w-80">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, city, bio" className="pl-9" aria-label="Search published profiles" />
@@ -133,7 +131,7 @@ export default function AdminHomePage() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      disabled={added || full}
+                      disabled={added}
                       onClick={() => setPicks([...picks, { _id: p._id, displayName: p.displayName, age: p.age, city: p.city, photoUrl: p.mainPhotoUrl, featured: p.featured, published: true, hasPreview: p.photoCount - p.hiddenPhotos > 0 }])}
                     >
                       {added ? "Added" : <><Plus /> Add</>}

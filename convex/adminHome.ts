@@ -3,7 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { logAudit } from "./lib/audit";
 import { ageFromDob } from "./lib/dates";
-import { getHomeProfileIds, HOME_PROFILE_LIMIT, HOME_PROFILE_MAX, HOME_PROFILES_KEY, homeProfiles } from "./lib/homeProfiles";
+import { getHomeProfileIds, HOME_PROFILE_LIMIT, HOME_PROFILES_KEY, homeProfiles } from "./lib/homeProfiles";
 import { expiringTokenDeadline, staffImageUrl } from "./lib/imageTokens";
 import { requirePermission } from "./lib/permissions";
 import { isPublishable } from "./lib/photos";
@@ -11,7 +11,7 @@ import { isPubliclyVisible } from "./lib/profiles";
 
 /**
  * Admin control of the home page "Sample profiles" section. Admins pick any
- * number of profiles (up to HOME_PROFILE_MAX) and their order, and all of them
+ * number of profiles and their order, and all of them
  * show; with fewer than six picks the rest fill automatically (free samples,
  * then the newest published profiles). See lib/homeProfiles.ts.
  */
@@ -51,7 +51,7 @@ export const get = query({
         isSample,
       })),
     );
-    return { fill: HOME_PROFILE_LIMIT, limit: HOME_PROFILE_MAX, chosen, showing };
+    return { fill: HOME_PROFILE_LIMIT, chosen, showing };
   },
 });
 
@@ -61,7 +61,6 @@ export const setProfiles = mutation({
   handler: async (ctx, args) => {
     const admin = await requirePermission(ctx, "profiles.write");
     if (new Set(args.ids).size !== args.ids.length) throw new ConvexError("A profile can only be on the home page once.");
-    if (args.ids.length > HOME_PROFILE_MAX) throw new ConvexError(`You can pick at most ${HOME_PROFILE_MAX} profiles for the home page.`);
     for (const id of args.ids) {
       const p = await ctx.db.get(id);
       if (!p) throw new ConvexError("Profile not found.");
