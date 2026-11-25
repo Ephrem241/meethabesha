@@ -1,11 +1,11 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
-import { query, type QueryCtx } from "./_generated/server";
+import { query } from "./_generated/server";
 import { canViewProfile, getAccess, getSampleProfiles } from "./lib/access";
 import { discoverPage, filterOptionsFor, getPreferences, rankingCandidates, rankProfiles } from "./lib/discovery";
+import { homeProfiles } from "./lib/homeProfiles";
 import { getViewer } from "./lib/permissions";
-import { categoryOf, isPubliclyVisible, publicPhotoUrls, toPublicProfile } from "./lib/profiles";
+import { categoryOf, isPubliclyVisible, toPublicProfile } from "./lib/profiles";
 
 /**
  * Public (customer-facing) profile queries. These never touch
@@ -70,37 +70,8 @@ export const featured = query({
   },
 });
 
-const HOME_PROFILE_LIMIT = 6;
-
 /**
- * The six profiles in the home page "Sample profiles" section: the
- * free samples first, then other published profiles (pinned, then newest).
- * Profiles without a ready face-blurred preview are skipped. Being listed here
- * does not make a profile viewable: its page keeps the normal access rules.
- */
-async function homeProfiles(ctx: QueryCtx) {
-  const samples = await getSampleProfiles(ctx);
-  const others = await ctx.db
-    .query("profiles")
-    .withIndex("by_publication", (q) => q.eq("publicationStatus", "published"))
-    .order("desc")
-    .take(HOME_PROFILE_LIMIT * 4);
-  const sampleIds = new Set<string>(samples.map((p) => p._id));
-  const seen = new Set<string>();
-  const picked: { profile: Doc<"profiles">; photoUrl: string; isSample: boolean }[] = [];
-  for (const p of [...samples, ...others]) {
-    if (picked.length >= HOME_PROFILE_LIMIT) break;
-    if (seen.has(p._id) || !isPubliclyVisible(p)) continue;
-    seen.add(p._id);
-    const [photoUrl] = await publicPhotoUrls(ctx, p, 1);
-    if (!photoUrl) continue;
-    picked.push({ profile: p, photoUrl, isSample: sampleIds.has(p._id) });
-  }
-  return picked;
-}
-
-/**
- * Cards for the home page "Sample profiles" section. Free samples come back in full; the others only with what a card
+ * Cards for the home page "Sample profiles" section (chosen in lib/homeProfiles.ts). Free samples come back in full; the others only with what a card
  * shows (one face-blurred preview, no bio, location, languages or intentions).
  */
 export const homeSamples = query({

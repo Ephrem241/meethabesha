@@ -2,7 +2,7 @@
 
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "convex/react";
-import { BarChart3, CalendarHeart, CreditCard, Flag, Gem, LayoutDashboard, LifeBuoy, Menu, MessageCircleQuestion, ScrollText, Send, Settings, Ticket, Unlock, UserRound, Users, X } from "lucide-react";
+import { BarChart3, CalendarHeart, CreditCard, Flag, Gem, House, LayoutDashboard, LifeBuoy, Menu, MessageCircleQuestion, ScrollText, Send, Settings, Ticket, Unlock, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -18,6 +18,7 @@ type Perm = string;
 const NAV: { href: string; label: string; icon: typeof Users; perm: Perm }[] = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, perm: "dashboard.read" },
   { href: "/admin/profiles", label: "Profiles", icon: UserRound, perm: "profiles.read" },
+  { href: "/admin/home", label: "Home page", icon: House, perm: "profiles.read" },
   { href: "/admin/reports", label: "Moderation", icon: Flag, perm: "reports.manage" },
   { href: "/admin/support", label: "Customer support", icon: LifeBuoy, perm: "support.manage" },
   { href: "/admin/inquiries", label: "Profile inquiries", icon: MessageCircleQuestion, perm: "inquiries.manage" },

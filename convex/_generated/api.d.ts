@@ -9,6 +9,7 @@
  */
 
 import type * as admin from "../admin.js";
+import type * as adminHome from "../adminHome.js";
 import type * as adminProfiles from "../adminProfiles.js";
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
@@ -28,6 +29,7 @@ import type * as lib_channel from "../lib/channel.js";
 import type * as lib_dates from "../lib/dates.js";
 import type * as lib_discovery from "../lib/discovery.js";
 import type * as lib_email from "../lib/email.js";
+import type * as lib_homeProfiles from "../lib/homeProfiles.js";
 import type * as lib_i18n_am from "../lib/i18n/am.js";
 import type * as lib_i18n_en from "../lib/i18n/en.js";
 import type * as lib_i18n_index from "../lib/i18n/index.js";
@@ -108,6 +110,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
+  adminHome: typeof adminHome;
   adminProfiles: typeof adminProfiles;
   auth: typeof auth;
   crons: typeof crons;
@@ -127,6 +130,7 @@ declare const fullApi: ApiFromModules<{
   "lib/dates": typeof lib_dates;
   "lib/discovery": typeof lib_discovery;
   "lib/email": typeof lib_email;
+  "lib/homeProfiles": typeof lib_homeProfiles;
   "lib/i18n/am": typeof lib_i18n_am;
   "lib/i18n/en": typeof lib_i18n_en;
   "lib/i18n/index": typeof lib_i18n_index;
