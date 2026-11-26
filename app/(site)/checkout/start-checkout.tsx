@@ -106,18 +106,21 @@ export function StartCheckout() {
       </Link>
       <CheckoutSteps current={0} className="mx-auto mb-10 max-w-xl" />
       <div className="grid gap-8 md:grid-cols-[1fr_1.1fr] md:items-start">
-        <div className="pt-3"><PlanCard plan={plan} isCurrent={change === 0} /></div>
+        <div className="pt-3">
+          <PlanCard plan={plan} isCurrent={change === 0}>
+            <div className="space-y-2.5 text-sm">
+              <Row k="Membership" v={plan.name} />
+              <Row k="Profiles included" v={describeAccess(plan.tier)} />
+              <Row k="Contact unlocks" v={String(plan.contactAllowance)} />
+              <Row k="Duration" v={`1 ${intervalLabel(plan.billingInterval)}`} />
+              <Row k="Total" v={formatMoney(plan.price, plan.currency)} strong />
+            </div>
+          </PlanCard>
+        </div>
         <div className="space-y-5">
           <div>
             <p className="eyebrow">Checkout</p>
             <h1 className="mt-2 font-display text-3xl sm:text-4xl">{planActionLabel(plan.name, plan.tier, current?.tier)}</h1>
-          </div>
-          <div className="space-y-2.5 rounded-2xl bg-midnight/50 p-5 text-sm ring-1 ring-gold/15">
-            <Row k="Membership" v={plan.name} />
-            <Row k="Profiles included" v={describeAccess(plan.tier)} />
-            <Row k="Contact unlocks" v={String(plan.contactAllowance)} />
-            <Row k="Duration" v={`1 ${intervalLabel(plan.billingInterval)}`} />
-            <Row k="Total" v={formatMoney(plan.price, plan.currency)} strong />
           </div>
           {current && (
             <p className="rounded-2xl bg-gold/10 p-4 text-sm leading-relaxed ring-1 ring-gold/25">

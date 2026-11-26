@@ -16,11 +16,14 @@ export function PlanCard({
   isCurrent,
   action,
   compact,
+  children,
 }: {
   plan: PublicPlan;
   isCurrent?: boolean;
   action?: React.ReactNode;
   compact?: boolean;
+  /** Extra content shown at the bottom of the card, above the action (e.g. the checkout summary). */
+  children?: React.ReactNode;
 }) {
   const included = new Set(plan.accessibleCategories);
   const [currency, amount] = splitMoney(formatMoney(plan.price, plan.currency), plan.currency);
@@ -84,6 +87,7 @@ export function PlanCard({
           ))}
         </ul>
       )}
+      {children && <div className="mt-5 border-t border-line pt-5">{children}</div>}
       {action && <div className="mt-auto pt-7">{action}</div>}
     </div>
   );
