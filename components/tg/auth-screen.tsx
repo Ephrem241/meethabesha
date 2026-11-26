@@ -9,17 +9,25 @@ import { useTelegram } from "./telegram-provider";
 import { TgButton, TgInput, TgLabel, TgNotice } from "./ui";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const USERNAME_RE = /^[a-z][a-z0-9_]{2,19}$/;
+const normalizeUsername = (s: string) => s.trim().replace(/^@/, "").toLowerCase();
 
 /**
  * Mini App authentication for Telegram users who haven't linked an account:
  * the existing email (or username) + password accounts (no Telegram-only accounts). After
  * sign-in the shell links this Telegram account using verified initData.
+ * Sign-up takes an email, a username, or both (one is required), as on the website.
  */
 export function TgAuthScreen() {
   const { t, haptic, webApp } = useTelegram();
   const { signIn } = useAuthActions();
   const [mode, setMode] = useState<"signIn" | "signUp">("signIn");
   const [email, setEmail] = useState("");
+  // Suggest the Telegram @handle when it fits our username rules.
+  const [username, setUsername] = useState(() => {
+    const handle = normalizeUsername(webApp?.initDataUnsafe.user?.username ?? "");
+    return USERNAME_RE.test(handle) ? handle : "";
+  });
   const [password, setPassword] = useState("");
   const [name, setName] = useState(webApp?.initDataUnsafe.user?.first_name ?? "");
   const [adult, setAdult] = useState(false);
@@ -30,13 +38,27 @@ export function TgAuthScreen() {
     e.preventDefault();
     setError(null);
     const em = email.trim().toLowerCase();
-    // Sign-in takes an email or a username (resolved on the server); sign-up needs an email.
-    if (mode === "signUp" ? !EMAIL_RE.test(em) : !em) return setError(t(mode === "signUp" ? "tg.auth.email" : "tg.auth.emailOrUsername"));
-    if (mode === "signUp" && !adult) return setError(t("adult.required"));
+    const un = normalizeUsername(username);
+    // Sign-in takes an email or a username (resolved on the server).
+    if (mode === "signIn" && !em) return setError(t("tg.auth.emailOrUsername"));
+    if (mode === "signUp") {
+      if (!em && !un) return setError(t("tg.auth.needEmailOrUsername"));
+      if (em && !EMAIL_RE.test(em)) return setError(t("tg.auth.invalidEmail"));
+      if (un && !USERNAME_RE.test(un)) return setError(t("tg.auth.invalidUsername"));
+      if (!adult) return setError(t("adult.required"));
+    }
     setBusy(true);
     try {
       if (mode === "signIn") await signIn("password", { email: em, password, flow: "signIn" });
-      else await signIn("password", { email: em, password, name: name.trim(), flow: "signUp", adult: "true" });
+      else
+        await signIn("password", {
+          ...(em ? { email: em } : {}),
+          ...(un ? { username: un } : {}),
+          password,
+          name: name.trim(),
+          flow: "signUp",
+          adult: "true",
+        });
       haptic("success");
     } catch (err) {
       haptic("error");
@@ -74,14 +96,25 @@ export function TgAuthScreen() {
             <TgInput id="tg-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" />
           </div>
         )}
-        <div>
-          <TgLabel htmlFor="tg-email">{t(mode === "signIn" ? "tg.auth.emailOrUsername" : "tg.auth.email")}</TgLabel>
-          {mode === "signIn" ? (
+        {mode === "signIn" ? (
+          <div>
+            <TgLabel htmlFor="tg-email">{t("tg.auth.emailOrUsername")}</TgLabel>
             <TgInput id="tg-email" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} />
-          ) : (
-            <TgInput id="tg-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          )}
-        </div>
+          </div>
+        ) : (
+          <>
+            <div>
+              <TgLabel htmlFor="tg-username">{t("tg.auth.username")}</TgLabel>
+              <TgInput id="tg-username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={21} value={username} onChange={(e) => setUsername(e.target.value)} />
+              <p className="mt-1.5 text-xs text-tg-muted">{t("tg.auth.usernameHint")}</p>
+            </div>
+            <div>
+              <TgLabel htmlFor="tg-email">{t("tg.auth.emailOptional")}</TgLabel>
+              <TgInput id="tg-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <p className="mt-1.5 text-xs text-tg-muted">{t("tg.auth.emailOptionalHint")}</p>
+            </div>
+          </>
+        )}
         <div>
           <TgLabel htmlFor="tg-password">{t("tg.auth.password")}</TgLabel>
           <TgInput

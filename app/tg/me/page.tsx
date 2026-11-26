@@ -45,11 +45,11 @@ export default function TgMe() {
 
       <TgCard className="flex items-center gap-4 p-5">
         <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-tg-burgundy to-tg-wine font-display text-2xl text-tg-on-accent">
-          {(viewer.name ?? viewer.email ?? "?").slice(0, 1).toUpperCase()}
+          {(viewer.name ?? viewer.email ?? viewer.username ?? "?").slice(0, 1).toUpperCase()}
         </div>
         <div className="min-w-0">
           <p className="truncate font-medium">{viewer.name ?? "—"}</p>
-          <p className="truncate text-sm text-tg-muted">{viewer.email}</p>
+          <p className="truncate text-sm text-tg-muted">{viewer.email ?? (viewer.username ? `@${viewer.username}` : "")}</p>
           {viewer.subscription && <TierBadge tier={viewer.subscription.tier} className="mt-1.5" />}
         </div>
       </TgCard>
