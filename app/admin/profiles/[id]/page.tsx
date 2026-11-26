@@ -278,7 +278,7 @@ export default function AdminProfileDetail() {
             <h2 className="font-display text-xl">Private contact</h2>
             <p className="mt-1 text-xs text-muted">Visible to admins only. Changes are audit-logged without the numbers.</p>
             <div className="mt-4 space-y-4">
-              <Field label="Phone" htmlFor="pc-phone"><Input id="pc-phone" type="tel" disabled={!can.canEditContacts} value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} /></Field>
+              <Field label="Phone" htmlFor="pc-phone" hint="Its first 4 digits show on the home page card, e.g. 0912*******."><Input id="pc-phone" type="tel" placeholder="+251 9..." disabled={!can.canEditContacts} value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} /></Field>
               <Field label="WhatsApp" htmlFor="pc-wa"><Input id="pc-wa" type="tel" disabled={!can.canEditContacts} value={contact.whatsapp} onChange={(e) => setContact({ ...contact, whatsapp: e.target.value })} /></Field>
               <Field label="Alternative contact" htmlFor="pc-alt"><Input id="pc-alt" disabled={!can.canEditContacts} value={contact.alternativeContact} onChange={(e) => setContact({ ...contact, alternativeContact: e.target.value })} /></Field>
               {can.canEditContacts && <Button size="sm" loading={busy === "contact"} onClick={() => run("contact", () => updateContact({ id, ...contact }), "Contact saved")}>Save contact</Button>}

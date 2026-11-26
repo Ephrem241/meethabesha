@@ -57,6 +57,21 @@ describe("home page profiles", () => {
     expect(JSON.stringify(cards)).not.toContain("345678");
   });
 
+  test("admins update the contact number and the home card follows; a profile without one can be given one", async () => {
+    const { t, admin } = await world();
+    const a = await insertProfile(t, admin.id, { name: "A", phone: "+251 912 345 678" });
+    await addPhotoPair(t, a);
+    await admin.as.mutation(api.adminHome.setProfiles, { ids: [a] });
+    await admin.as.mutation(api.adminProfiles.updateContact, { id: a, phone: "0711 223 344", whatsapp: "", alternativeContact: "" });
+    expect((await t.query(api.profiles.homeSamples, {}))[0].phonePrefix).toBe("0711");
+
+    await t.run(async (ctx) => {
+      const c = await ctx.db.query("privateContacts").withIndex("by_profile", (q) => q.eq("profileId", a)).unique();
+      await ctx.db.delete(c!._id);
+    });
+    expect((await admin.as.query(api.adminProfiles.get, { id: a }))?.contact).toEqual({ phone: "", whatsapp: "", alternativeContact: "" });
+  });
+
   test("phonePrefix reads local and international formats", () => {
     expect(phonePrefix("+251911000111")).toBe("0911");
     expect(phonePrefix("0712 345 678")).toBe("0712");

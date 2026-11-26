@@ -309,8 +309,9 @@ export const get = query({
         updatedAt: p.updatedAt,
       },
       photos,
-      contact: canContacts && c
-        ? { phone: c.phone ?? "", whatsapp: c.whatsapp ?? "", alternativeContact: c.alternativeContact ?? "" }
+      // Empty fields when no contact row exists yet, so staff can add the first number.
+      contact: canContacts
+        ? { phone: c?.phone ?? "", whatsapp: c?.whatsapp ?? "", alternativeContact: c?.alternativeContact ?? "" }
         : null,
       consent: canConsent && c
         ? {
