@@ -107,15 +107,18 @@ export function StartCheckout() {
       <CheckoutSteps current={0} className="mx-auto mb-10 max-w-xl" />
       <div className="grid gap-8 md:grid-cols-[1fr_1.1fr] md:items-start">
         <div className="pt-3">
-          <PlanCard plan={plan} isCurrent={change === 0}>
-            <div className="space-y-2.5 text-sm">
-              <Row k="Membership" v={plan.name} />
-              <Row k="Profiles included" v={describeAccess(plan.tier)} />
-              <Row k="Contact unlocks" v={String(plan.contactAllowance)} />
-              <Row k="Duration" v={`1 ${intervalLabel(plan.billingInterval)}`} />
-              <Row k="Total" v={formatMoney(plan.price, plan.currency)} strong />
-            </div>
-          </PlanCard>
+          <PlanCard
+            plan={plan}
+            isCurrent={change === 0}
+            summary={
+              <div className="space-y-2.5 text-sm">
+                <Row k="Profiles included" v={describeAccess(plan.tier)} />
+                <Row k="Contact unlocks" v={String(plan.contactAllowance)} />
+                <Row k="Duration" v={`1 ${intervalLabel(plan.billingInterval)}`} />
+                <Row k="Total" v={formatMoney(plan.price, plan.currency)} strong />
+              </div>
+            }
+          />
         </div>
         <div className="space-y-5">
           <div>

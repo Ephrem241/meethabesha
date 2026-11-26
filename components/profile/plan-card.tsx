@@ -16,14 +16,14 @@ export function PlanCard({
   isCurrent,
   action,
   compact,
-  children,
+  summary,
 }: {
   plan: PublicPlan;
   isCurrent?: boolean;
   action?: React.ReactNode;
   compact?: boolean;
-  /** Extra content shown at the bottom of the card, above the action (e.g. the checkout summary). */
-  children?: React.ReactNode;
+  /** Checkout order summary. Replaces the price, duration, unlocks and profile-access sections so nothing shows twice. */
+  summary?: React.ReactNode;
 }) {
   const included = new Set(plan.accessibleCategories);
   const [currency, amount] = splitMoney(formatMoney(plan.price, plan.currency), plan.currency);
@@ -50,6 +50,10 @@ export function PlanCard({
         <TierBadge tier={plan.tier} />
       </div>
       {plan.description && !compact && <p className="mt-1.5 text-sm leading-relaxed text-muted">{plan.description}</p>}
+      {summary ? (
+        <div className="mt-6 rounded-2xl bg-midnight/60 p-4 ring-1 ring-gold/15">{summary}</div>
+      ) : (
+      <>
       <div className="mt-6 flex items-baseline gap-1.5">
         {currency && <span className="text-sm font-medium text-ivory/60">{currency}</span>}
         <span className="font-display text-5xl leading-none tracking-tight">{amount}</span>
@@ -78,6 +82,8 @@ export function PlanCard({
           ))}
         </ul>
       </div>
+      </>
+      )}
       {!compact && plan.features.length > 0 && (
         <ul className="mt-5 flex-1 space-y-2.5 border-t border-line pt-5">
           {plan.features.map((f) => (
@@ -87,7 +93,6 @@ export function PlanCard({
           ))}
         </ul>
       )}
-      {children && <div className="mt-5 border-t border-line pt-5">{children}</div>}
       {action && <div className="mt-auto pt-7">{action}</div>}
     </div>
   );
