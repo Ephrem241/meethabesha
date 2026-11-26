@@ -16,8 +16,8 @@ import { errorMessage } from "@/lib/errors";
 const schema = z
   .object({
     name: z.string().trim().min(1, "Enter your name").max(80),
-    email: z.string().trim().email("Enter a valid email"),
-    // Optional; checked again (and for uniqueness) on the server.
+    // Email and username are each optional, but one is needed to sign in. Checked again on the server.
+    email: z.string().trim().refine((s) => s === "" || z.string().email().safeParse(s).success, "Enter a valid email"),
     username: z
       .string()
       .trim()
@@ -33,7 +33,8 @@ const schema = z
     adult: z.literal(true, { errorMap: () => ({ message: "You must be 21 or older" }) }),
     terms: z.literal(true, { errorMap: () => ({ message: "Please accept the terms" }) }),
   })
-  .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "Passwords don't match" });
+  .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "Passwords don't match" })
+  .refine((v) => v.email !== "" || v.username !== "", { path: ["username"], message: "Choose a username, or enter an email above" });
 
 export function RegisterForm({ nextParam = null }: { nextParam?: string | null }) {
   const { signIn } = useAuthActions();
@@ -54,7 +55,7 @@ export function RegisterForm({ nextParam = null }: { nextParam?: string | null }
       // `adult` is re-checked on the server; accounts can't be created without it.
       await signIn("password", {
         name: v.name,
-        email: v.email.toLowerCase(),
+        ...(v.email ? { email: v.email.toLowerCase() } : {}),
         ...(v.username ? { username: v.username } : {}),
         password: v.password,
         flow: "signUp",
@@ -72,10 +73,10 @@ export function RegisterForm({ nextParam = null }: { nextParam?: string | null }
         <Field label="Name" htmlFor="name" error={e.name?.message}>
           <Input id="name" autoComplete="name" aria-invalid={!!e.name} {...register("name")} />
         </Field>
-        <Field label="Email" htmlFor="email" error={e.email?.message}>
+        <Field label="Email (optional)" htmlFor="email" error={e.email?.message} hint="Needed to reset a forgotten password and to get payment updates by email.">
           <Input id="email" type="email" autoComplete="email" inputMode="email" aria-invalid={!!e.email} {...register("email")} />
         </Field>
-        <Field label="Username (optional)" htmlFor="username" error={e.username?.message} hint="Sign in with it instead of your email. Never shown to other members.">
+        <Field label="Username" htmlFor="username" error={e.username?.message} hint="Required if you skip the email. Sign in with it; never shown to other members.">
           <Input id="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={21} aria-invalid={!!e.username} {...register("username")} />
         </Field>
         <Field label="Password" htmlFor="password" error={e.password?.message} hint="8+ characters with a letter and a number">

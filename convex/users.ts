@@ -9,7 +9,7 @@ import { authUserId, getViewer, permissionsFor, requireUser, roleOf } from "./li
 import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
 import { accessibleCategories } from "./lib/tiers";
 import { removeLink } from "./lib/telegram/accounts";
-import { assertUsernameAvailable, normalizeUsername, USERNAME_RE, validateUsername } from "./lib/username";
+import { assertUsernameAvailable, normalizeUsername, USERNAME_RE, usernameLoginId, validateUsername } from "./lib/username";
 import { role } from "./lib/validators";
 
 /** The signed-in user with their role, permissions and a subscription summary. */
@@ -73,17 +73,29 @@ export const setMyUsername = mutation({
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     if (args.username === null || args.username.trim() === "") {
+      if (!user.email) throw new ConvexError("Your account has no email, so you sign in with your username. It can be changed but not removed.");
       await ctx.db.patch(user._id, { username: undefined });
       return null;
     }
     const username = validateUsername(args.username);
     await assertUsernameAvailable(ctx, username, user._id);
+    // Accounts without an email log in with their username: move the password login to the new name.
+    if (!user.email && user.username && user.username !== username) {
+      const login = await ctx.db
+        .query("authAccounts")
+        .withIndex("providerAndAccountId", (q) => q.eq("provider", "password").eq("providerAccountId", usernameLoginId(user.username!)))
+        .unique();
+      if (login) await ctx.db.patch(login._id, { providerAccountId: usernameLoginId(username) });
+    }
     await ctx.db.patch(user._id, { username });
     return username;
   },
 });
 
-/** Sign-in support: the email of the active account with this username, or null. */
+/**
+ * Sign-in support: the password-login ID of the active account with this
+ * username (its email, or its username login ID when it has no email), or null.
+ */
 export const emailForUsername = internalQuery({
   args: { username: v.string() },
   handler: async (ctx, args) => {
@@ -93,8 +105,8 @@ export const emailForUsername = internalQuery({
       .query("users")
       .withIndex("by_username", (q) => q.eq("username", username))
       .first();
-    if (!user?.email || (user.status ?? "active") === "closed") return null;
-    return user.email;
+    if (!user || (user.status ?? "active") === "closed") return null;
+    return user.email ?? usernameLoginId(username);
   },
 });
 

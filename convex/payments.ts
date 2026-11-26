@@ -13,6 +13,7 @@ import { getSettings } from "./lib/settings";
 import { validateUploadedImages } from "./lib/storage";
 import { getActiveSubscription } from "./lib/subscriptions";
 import { paymentStatus } from "./lib/validators";
+import { accountLabel } from "./lib/username";
 
 /**
  * Manual payment lifecycle
@@ -69,7 +70,6 @@ export async function startPayment(
   plan: Doc<"plans">,
   opts: { provider: "manual" | "telegram_stars"; amount: number; currency: string; telegramUserId?: string },
 ): Promise<Doc<"payments">> {
-  if (!user.email) throw new ConvexError("An email address is required to subscribe.");
   if (!plan.isActive) throw new ConvexError("This plan is not available.");
   const settings = await getSettings(ctx);
   const freshAfter = Date.now() - settings.pendingPaymentTtlHours * 60 * 60 * 1000;
@@ -367,7 +367,7 @@ export const adminList = query({
     const userInfo = async (id: Id<"users">) => {
       if (!users.has(id)) {
         const u = await ctx.db.get(id);
-        users.set(id, { name: u?.name ?? null, email: u?.email ?? null });
+        users.set(id, { name: u?.name ?? null, email: u ? accountLabel(u) : null });
       }
       return users.get(id)!;
     };
@@ -428,7 +428,7 @@ export const adminProof = query({
     const duplicates = [];
     for (const o of others) {
       const u = await ctx.db.get(o.userId);
-      duplicates.push({ reference: o.reference, status: o.status, customerEmail: u?.email ?? null, createdAt: o.createdAt });
+      duplicates.push({ reference: o.reference, status: o.status, customerEmail: accountLabel(u), createdAt: o.createdAt });
     }
     return {
       proofUrl: p.proofStorageId ? await ctx.storage.getUrl(p.proofStorageId) : null,

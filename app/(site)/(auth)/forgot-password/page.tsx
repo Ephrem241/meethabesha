@@ -67,6 +67,7 @@ export default function ForgotPasswordPage() {
           </Field>
           {error && <p className="text-sm text-error" role="alert">{error}</p>}
           <Button type="submit" size="lg" className="w-full" loading={busy}>Send code</Button>
+          <p className="text-center text-xs text-muted">Accounts created with only a username can&apos;t reset by email. Please ask our team for help.</p>
         </form>
       ) : (
         <form onSubmit={reset} className="space-y-4" noValidate>

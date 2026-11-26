@@ -8,6 +8,7 @@ import { requirePermission } from "../lib/permissions";
 import { removeLink } from "../lib/telegram/accounts";
 import { botConfigured, botUsername, callTelegram, isPublicHttps, miniAppUrl } from "../lib/telegram/api";
 import { dayKey } from "../lib/telegram/stats";
+import { accountLabel } from "../lib/username";
 
 /**
  * Admin dashboard for the Telegram bot and Mini App.
@@ -82,7 +83,7 @@ export const accounts = query({
       const u = await ctx.db.get(a.userId);
       const row = {
         userId: a.userId,
-        email: u?.email ?? "(closed account)",
+        email: accountLabel(u),
         name: u?.name ?? null,
         telegramUserId: a.telegramUserId,
         username: a.username ?? null,

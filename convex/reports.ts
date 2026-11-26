@@ -6,6 +6,7 @@ import { requirePermission, requireUser } from "./lib/permissions";
 import { enforceRateLimit } from "./lib/rateLimit";
 import { createReport, toggleBlock as toggleBlockCore } from "./lib/social";
 import { reportReason, reportStatus } from "./lib/validators";
+import { accountLabel } from "./lib/username";
 
 export const create = mutation({
   args: { profileId: v.id("profiles"), reason: reportReason, description: v.optional(v.string()) },
@@ -103,7 +104,7 @@ export const adminQueue = query({
             profileId: r.profileId,
             profileName: p?.displayName ?? "(deleted)",
             profileStatus: p?.publicationStatus ?? null,
-            reporterEmail: u?.email ?? "(closed account)",
+            reporterEmail: accountLabel(u),
             reason: r.reason,
             description: r.description ?? "",
             status: r.status,

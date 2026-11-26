@@ -1,8 +1,8 @@
 import { exportJWK, exportPKCS8, generateKeyPair } from "jose";
 import { beforeAll, describe, expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
-import { resolveSignInEmail, validateUsername } from "./lib/username";
-import { createUser, setup } from "./testHelpers.test-utils";
+import { accountLabel, resolveSignInEmail, validateUsername } from "./lib/username";
+import { createUser, seedPlans, setup } from "./testHelpers.test-utils";
 
 describe("username validation", () => {
   test("accepts letters, digits and underscores, normalized to lowercase", () => {
@@ -112,5 +112,51 @@ describe("password sign-in end to end", () => {
     expect(other).toBeNull();
     // Without a username, sign-up still works.
     await signUp(t, "other@example.com");
+  });
+
+  test("email is optional: sign up with only a username, sign in with it, rename it, can't remove it", async () => {
+    const t = setup();
+    await signUp(t, "", "Selam");
+    const user = await t.run((ctx) => ctx.db.query("users").withIndex("by_username", (q) => q.eq("username", "selam")).unique());
+    expect(user?.email).toBeUndefined();
+    expect(user?.role).toBe("customer");
+    expect((await signIn(t, "selam")).tokens).toBeTruthy();
+    // The login ID itself can't be typed in to sign in, or used for a password reset.
+    await expect(signIn(t, "username:selam")).rejects.toThrow();
+    await expect(t.action(api.auth.signIn, { provider: "password", params: { email: "username:selam", flow: "reset" } })).rejects.toThrow(/valid email/);
+
+    // Renaming moves the login; removing is refused.
+    const as = t.withIdentity({ subject: `${user!._id}|test-session`, issuer: "test" });
+    expect(await as.mutation(api.users.setMyUsername, { username: "selam2" })).toBe("selam2");
+    expect((await signIn(t, "selam2")).tokens).toBeTruthy();
+    await expect(signIn(t, "selam")).rejects.toThrow("InvalidAccountId");
+    await expect(as.mutation(api.users.setMyUsername, { username: null })).rejects.toThrow(/can't|not removed/);
+    // The username is free for someone else again.
+    await signUp(t, "x@example.com", "selam");
+  });
+
+  test("sign-up needs an email or a username, and a given email must be valid", async () => {
+    const t = setup();
+    await expect(signUp(t, "")).rejects.toThrow(/email or choose a username/);
+    await expect(signUp(t, "not-an-email", "abebe")).rejects.toThrow(/valid email/);
+    expect(await t.run((ctx) => ctx.db.query("users").collect())).toHaveLength(0);
+  });
+
+  test("an account without an email can start a payment", async () => {
+    const t = setup();
+    await signUp(t, "", "selam");
+    const user = await t.run((ctx) => ctx.db.query("users").withIndex("by_username", (q) => q.eq("username", "selam")).unique());
+    const plans = await seedPlans(t);
+    const as = t.withIdentity({ subject: `${user!._id}|test-session`, issuer: "test" });
+    expect((await as.mutation(api.payments.start, { planId: plans.vip })).reference).toBeTruthy();
+  });
+});
+
+describe("accountLabel", () => {
+  test("email, else @username, else closed", () => {
+    expect(accountLabel({ email: "a@b.co", username: "abebe" })).toBe("a@b.co");
+    expect(accountLabel({ username: "abebe" })).toBe("@abebe");
+    expect(accountLabel({ username: "abebe", status: "closed" })).toBe("(closed account)");
+    expect(accountLabel(null)).toBe("(closed account)");
   });
 });

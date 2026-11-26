@@ -5,6 +5,7 @@ import { logAudit } from "./lib/audit";
 import { hasPermission, requirePermission, roleOf } from "./lib/permissions";
 import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
 import { role, userStatus } from "./lib/validators";
+import { accountLabel } from "./lib/username";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -65,7 +66,7 @@ export const dashboard = query({
       ? await Promise.all(
           (await ctx.db.query("payments").withIndex("by_created").order("desc").take(6)).map(async (p) => ({
             _id: p._id,
-            customerEmail: (await ctx.db.get(p.userId))?.email ?? "(closed)",
+            customerEmail: accountLabel(await ctx.db.get(p.userId)),
             planName: p.planSnapshot.name,
             amount: p.amount,
             currency: p.currency,
@@ -75,13 +76,13 @@ export const dashboard = query({
         )
       : [];
     const recentRegistrations = canCustomers
-      ? customers.sort((a, b) => b._creationTime - a._creationTime).slice(0, 6).map((u) => ({ _id: u._id, email: u.email ?? "", name: u.name ?? "", createdAt: u._creationTime }))
+      ? customers.sort((a, b) => b._creationTime - a._creationTime).slice(0, 6).map((u) => ({ _id: u._id, email: accountLabel(u), name: u.name ?? "", createdAt: u._creationTime }))
       : [];
     const recentSubscriptions = canMoney
       ? await Promise.all(
           recentSubs.slice(0, 6).map(async (s) => ({
             _id: s._id,
-            customerEmail: (await ctx.db.get(s.userId))?.email ?? "(closed)",
+            customerEmail: accountLabel(await ctx.db.get(s.userId)),
             planName: s.planName,
             status: s.status,
             startDate: s.startDate,
@@ -142,7 +143,7 @@ export const customers = query({
         return {
           _id: u._id,
           name: u.name ?? "",
-          email: u.email ?? "(closed account)",
+          email: accountLabel(u),
           status: u.status ?? "active",
           createdAt: u._creationTime,
           planName: sub?.planName ?? null,
@@ -211,7 +212,7 @@ export const credits = query({
           return {
             _id: c._id,
             userId: c.userId,
-            customerEmail: u?.email ?? "(closed)",
+            customerEmail: accountLabel(u),
             planName: s?.planName ?? "—",
             subscriptionStatus: s ? (s.status === "active" && s.currentPeriodEnd <= now ? "expired" : s.status) : "—",
             totalCredits: c.totalCredits,
@@ -225,7 +226,7 @@ export const credits = query({
       adjustments: await Promise.all(
         adjustments.map(async (a) => ({
           _id: a._id,
-          customerEmail: (await ctx.db.get(a.userId))?.email ?? "(closed)",
+          customerEmail: accountLabel(await ctx.db.get(a.userId)),
           adminName: (await ctx.db.get(a.adminId))?.email ?? "Staff",
           delta: a.delta,
           reason: a.reason,

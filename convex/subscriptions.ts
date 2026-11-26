@@ -6,6 +6,7 @@ import { requirePermission, requireUser } from "./lib/permissions";
 import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
 import { accessibleCategories } from "./lib/tiers";
 import { subscriptionStatus } from "./lib/validators";
+import { accountLabel } from "./lib/username";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -86,7 +87,7 @@ export const adminList = query({
         return {
           _id: s._id,
           userId: s.userId,
-          customerEmail: u?.email ?? "(closed account)",
+          customerEmail: accountLabel(u),
           customerName: u?.name ?? null,
           planName: s.planName,
           tier,

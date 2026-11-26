@@ -8,6 +8,7 @@ import { categoryOf, isPubliclyVisible } from "./lib/profiles";
 import { getCreditsForSubscription } from "./lib/subscriptions";
 import { bumpStat } from "./lib/telegram/stats";
 import { contactIsShareable, contactView, findUnlock, getContactRow, performUnlock, unlockHistory } from "./lib/unlock";
+import { accountLabel } from "./lib/username";
 
 /**
  * Contact unlocking. The rules live in `lib/unlock.ts` (`performUnlock`), shared
@@ -142,7 +143,7 @@ export const adminList = query({
           _id: u._id,
           unlockedAt: u.unlockedAt,
           userId: u.userId,
-          customerEmail: user?.email ?? "(closed account)",
+          customerEmail: accountLabel(user),
           profileId: u.profileId,
           profileName: p?.displayName ?? "(deleted profile)",
           planName: sub?.planName ?? "—",

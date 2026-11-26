@@ -164,8 +164,12 @@ export default function SettingsPage() {
         >
           <Field label="Name" htmlFor="s-name"><Input id="s-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
           <Field label="Phone (optional)" htmlFor="s-phone" hint="Only used by support. Never shown to others."><Input id="s-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-          <Field label="Email" htmlFor="s-email"><Input id="s-email" value={viewer.email ?? ""} disabled /></Field>
-          <Field label="Username (optional)" htmlFor="s-username" hint="Sign in with it instead of your email. Never shown to other members."><Input id="s-username" value={username} onChange={(e) => setUsernameInput(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={21} /></Field>
+          <Field label="Email" htmlFor="s-email"><Input id="s-email" value={viewer.email ?? ""} placeholder="No email on this account" disabled /></Field>
+          <Field
+            label={viewer.email ? "Username (optional)" : "Username"}
+            htmlFor="s-username"
+            hint={viewer.email ? "Sign in with it instead of your email. Never shown to other members." : "You sign in with your username. You can change it but not remove it. Never shown to other members."}
+          ><Input id="s-username" value={username} onChange={(e) => setUsernameInput(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={21} /></Field>
           <div className="sm:col-span-2"><Button type="submit" loading={busy}>Save changes</Button></div>
         </form>
       </Card>

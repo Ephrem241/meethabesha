@@ -4,30 +4,41 @@ import { convexAuth } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
 import { internal } from "./_generated/api";
 import type { ActionCtx, MutationCtx } from "./_generated/server";
-import { assertUsernameAvailable, resolveSignInEmail, validateUsername } from "./lib/username";
+import { assertUsernameAvailable, isUsernameLoginId, resolveSignInEmail, usernameLoginId, validateUsername } from "./lib/username";
 import { ResendOTPPasswordReset } from "./passwordReset";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/**
+ * Email is optional. Convex Auth keys password accounts by `profile.email`, so
+ * an account created without one uses its username login ID there instead
+ * (see lib/username.ts); `afterUserCreatedOrUpdated` keeps it out of
+ * `users.email`. Such accounts sign in with their username and can't reset a
+ * forgotten password by email.
+ */
 const password = Password({
   profile(params) {
     const email = String(params.email ?? "").trim().toLowerCase();
-    if (!EMAIL_RE.test(email) || email.length > 254) {
-      throw new ConvexError("Please enter a valid email address.");
-    }
-    const name = typeof params.name === "string" ? params.name.trim().slice(0, 80) : undefined;
-    const profile: { email: string; name?: string; adultConfirmedAt?: number; username?: string } = { email };
-    if (name) profile.name = name;
+    const validEmail = EMAIL_RE.test(email) && email.length <= 254;
     // `profile` runs for every flow; only account creation needs the 21+ confirmation.
     if (params.flow === "signUp") {
+      if (email && !validEmail) throw new ConvexError("Please enter a valid email address.");
       if (params.adult !== "true") throw new ConvexError("You must be 21 or older to create an account.");
-      profile.adultConfirmedAt = Date.now();
-      // Optional username; uniqueness is enforced in `afterUserCreatedOrUpdated`.
-      if (typeof params.username === "string" && params.username.trim()) {
-        profile.username = validateUsername(params.username);
-      }
+      // Uniqueness is enforced in `afterUserCreatedOrUpdated`.
+      const username = typeof params.username === "string" && params.username.trim() ? validateUsername(params.username) : undefined;
+      if (!email && !username) throw new ConvexError("Enter an email or choose a username.");
+      const name = typeof params.name === "string" ? params.name.trim().slice(0, 80) : undefined;
+      const profile: { email: string; name?: string; adultConfirmedAt: number; username?: string } = {
+        email: email || usernameLoginId(username!),
+        adultConfirmedAt: Date.now(),
+      };
+      if (name) profile.name = name;
+      if (username) profile.username = username;
+      return profile;
     }
-    return profile as { email: string };
+    // Sign-in gets the login ID resolved by the authorize wrapper below; resets need a real email.
+    if (validEmail || (params.flow === "signIn" && isUsernameLoginId(email))) return { email };
+    throw new ConvexError("Please enter a valid email address.");
   },
   validatePasswordRequirements(password) {
     if (password.length < 8 || password.length > 128 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
@@ -73,7 +84,9 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
       if (user?.username) await assertUsernameAvailable(ctx, user.username, userId);
       // New accounts are always customers. Staff roles are granted explicitly
       // by a super admin (or the `users:grantRole` internal function).
-      await ctx.db.patch(userId, { role: "customer", status: "active" });
+      // A username login ID is not an email: don't keep it as one.
+      const noEmail = !!user?.email && isUsernameLoginId(user.email);
+      await ctx.db.patch(userId, { role: "customer", status: "active", ...(noEmail ? { email: undefined } : {}) });
     },
   },
 });

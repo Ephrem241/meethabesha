@@ -39,8 +39,29 @@ export async function assertUsernameAvailable(ctx: QueryCtx, username: string, s
 }
 
 /**
- * The email to sign in with for an "email or username" identifier. Emails pass
- * through; usernames are resolved with `lookup`. An unknown username throws the
+ * Password-login ID of an account created without an email. Convex Auth keys
+ * password accounts by `profile.email`; this value is used there instead and
+ * is never stored as the user's email. It can't collide with a real email
+ * (no "@").
+ */
+const USERNAME_LOGIN_PREFIX = "username:";
+export function usernameLoginId(username: string): string {
+  return USERNAME_LOGIN_PREFIX + username;
+}
+export function isUsernameLoginId(id: string): boolean {
+  return id.startsWith(USERNAME_LOGIN_PREFIX) && USERNAME_RE.test(id.slice(USERNAME_LOGIN_PREFIX.length));
+}
+
+/** How staff screens name an account: email, else @username, else closed. */
+export function accountLabel(u: { email?: string; username?: string; status?: string } | null | undefined): string {
+  if (!u || u.status === "closed") return "(closed account)";
+  return u.email ?? (u.username ? `@${u.username}` : "(no email)");
+}
+
+/**
+ * The password-login ID for an "email or username" identifier. Emails pass
+ * through; usernames are resolved with `lookup` (to the account's email, or
+ * its username login ID when it has no email). An unknown username throws the
  * same error Convex Auth throws for an unknown email, so the two can't be told
  * apart (no account enumeration).
  */
