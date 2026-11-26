@@ -45,6 +45,19 @@ export function contactIsShareable(c: Doc<"privateContacts"> | null): c is Doc<"
   return !!c && c.consentStatus === "granted" && !!c.consentSource && !!c.consentDate && (!!c.phone || !!c.whatsapp || !!c.alternativeContact);
 }
 
+/**
+ * First 4 digits of a number in local form ("+251 912 345 678" → "0912"), for
+ * the masked teaser on home page cards. Null when it isn't a recognisable
+ * Ethiopian mobile number.
+ */
+export function phonePrefix(phone: string | undefined | null): string | null {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  const local = digits.startsWith("251") && digits.length === 12 ? `0${digits.slice(3)}`
+    : digits.length === 9 && /^[79]/.test(digits) ? `0${digits}`
+    : digits;
+  return /^0[79]\d{8}$/.test(local) ? local.slice(0, 4) : null;
+}
+
 export function contactView(c: Doc<"privateContacts">) {
   return {
     phone: c.phone ?? null,

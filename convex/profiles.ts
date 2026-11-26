@@ -6,10 +6,12 @@ import { discoverPage, filterOptionsFor, getPreferences, rankingCandidates, rank
 import { homeProfiles } from "./lib/homeProfiles";
 import { getViewer } from "./lib/permissions";
 import { categoryOf, isPubliclyVisible, toPublicProfile } from "./lib/profiles";
+import { contactIsShareable, getContactRow, phonePrefix } from "./lib/unlock";
 
 /**
  * Public (customer-facing) profile queries. These never touch
- * `privateContacts` and always project through `toPublicProfile`.
+ * `privateContacts` (except the 4-digit prefix in `homeSamples`) and always
+ * project through `toPublicProfile`.
  * What a viewer may see is decided in `lib/access.ts`: visitors without a
  * plan get the free samples only; members get their tier's category and
  * every category below it. The discovery logic itself lives in
@@ -73,13 +75,19 @@ export const featured = query({
 /**
  * Cards for the home page "Sample profiles" section (chosen in lib/homeProfiles.ts). Free samples come back in full; the others only with what a card
  * shows (one face-blurred preview, no bio, location, languages or intentions).
+ *
+ * The one exception to "never touch privateContacts": `phonePrefix` is the
+ * first 4 digits of the number (e.g. "0912"), shown masked as "0912*******".
+ * Only for contacts with recorded consent; the rest of the number never leaves.
  */
 export const homeSamples = query({
   args: {},
   handler: async (ctx) => {
     return await Promise.all(
       (await homeProfiles(ctx)).map(async ({ profile: p, photoUrl, isSample }) => {
-        const full = await toPublicProfile(ctx, p);
+        const contact = await getContactRow(ctx, p._id);
+        const prefix = contactIsShareable(contact) ? phonePrefix(contact.phone ?? contact.whatsapp) : null;
+        const full = { ...(await toPublicProfile(ctx, p)), phonePrefix: prefix };
         if (isSample) return full;
         return {
           ...full,

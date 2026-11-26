@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { api } from "./_generated/api";
+import { phonePrefix } from "./lib/unlock";
 import { addPhotoPair, createUser, insertProfile, setup } from "./testHelpers.test-utils";
 
 const HOUR = 3600_000;
@@ -42,6 +43,26 @@ describe("home page profiles", () => {
 
     await admin.as.mutation(api.adminHome.setProfiles, { ids: [] });
     expect(await home()).toEqual([ids[0], ids[7], ids[6], ids[5], ids[4], ids[3]]);
+  });
+
+  test("cards carry only the first 4 digits of a consented phone number", async () => {
+    const { t, admin } = await world();
+    const a = await insertProfile(t, admin.id, { name: "A", phone: "+251 912 345 678" });
+    const b = await insertProfile(t, admin.id, { name: "B", phone: "0711223344", consent: "pending" });
+    await addPhotoPair(t, a);
+    await addPhotoPair(t, b);
+    await admin.as.mutation(api.adminHome.setProfiles, { ids: [a, b] });
+    const cards = await t.query(api.profiles.homeSamples, {});
+    expect(cards.slice(0, 2).map((c) => c.phonePrefix)).toEqual(["0912", null]);
+    expect(JSON.stringify(cards)).not.toContain("345678");
+  });
+
+  test("phonePrefix reads local and international formats", () => {
+    expect(phonePrefix("+251911000111")).toBe("0911");
+    expect(phonePrefix("0712 345 678")).toBe("0712");
+    expect(phonePrefix("912345678")).toBe("0912");
+    expect(phonePrefix("12345")).toBeNull();
+    expect(phonePrefix(undefined)).toBeNull();
   });
 
   test("only published profiles, any number, no duplicates, and only staff who manage profiles", async () => {

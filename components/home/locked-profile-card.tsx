@@ -16,7 +16,7 @@ export function LockedProfileCard({
   className,
   veil = true,
 }: {
-  profile: PublicProfile;
+  profile: PublicProfile & { phonePrefix?: string | null };
   priority?: boolean;
   className?: string;
   /**
@@ -87,7 +87,11 @@ export function LockedProfileCard({
           <span className="shrink-0 text-xs text-muted">Age {profile.age}</span>
         </div>
         <Button asChild variant="outline" size="sm" className="mt-auto w-full rounded-lg">
-          <Link href="/plans" aria-label="Unlock contact number"><Phone /> <span className="font-mono tracking-wider">0912*******</span></Link>
+          {profile.phonePrefix ? (
+            <Link href="/plans" aria-label="Unlock contact number"><Phone /> <span className="font-mono tracking-wider">{profile.phonePrefix}*******</span></Link>
+          ) : (
+            <Link href="/plans"><Phone /> Contact</Link>
+          )}
         </Button>
       </div>
     </div>
