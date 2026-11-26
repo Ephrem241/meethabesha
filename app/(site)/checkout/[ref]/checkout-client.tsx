@@ -147,25 +147,7 @@ function PayAndUpload({ payment }: { payment: Payment }) {
         </div>
         <p className="mt-3 text-sm text-muted">Write the payment code in the transfer reason or remark so we can match your payment quickly.</p>
 
-        <div className="mt-5 space-y-3">
-          {accounts === undefined ? (
-            <div className="shimmer h-24 rounded-2xl" />
-          ) : accounts.length === 0 ? (
-            <p className="text-sm text-error">No payment accounts are available right now. Please try again later.</p>
-          ) : (
-            accounts.map((a) => (
-              <div key={a._id} className="rounded-2xl bg-midnight/50 p-4 ring-1 ring-gold/15">
-                <div className="flex items-center gap-2 font-medium"><Landmark className="size-4 text-gold" /> {a.label}</div>
-                <div className="mt-1 text-sm text-muted">{a.accountName}</div>
-                <div className="mt-2 flex items-center justify-between gap-3">
-                  <span className="font-mono text-lg tracking-wide">{a.accountNumber}</span>
-                  <CopyButton value={a.accountNumber} label={`Copy ${a.label} account number`} />
-                </div>
-                {a.instructions && <p className="mt-2 text-xs text-muted">{a.instructions}</p>}
-              </div>
-            ))
-          )}
-        </div>
+        <AccountsList accounts={accounts} />
       </Card>
 
       <Card>
@@ -203,7 +185,34 @@ function PayAndUpload({ payment }: { payment: Payment }) {
   );
 }
 
-function StepTitle({ n, title }: { n: number; title: string }) {
+type PublicAccount = FunctionReturnType<typeof api.paymentAccounts.listActive>[number];
+
+/** Our active bank and Telebirr accounts. Public, so guests can pay before creating an account. */
+export function AccountsList({ accounts }: { accounts: PublicAccount[] | undefined }) {
+  return (
+    <div className="mt-5 space-y-3">
+      {accounts === undefined ? (
+        <div className="shimmer h-24 rounded-2xl" />
+      ) : accounts.length === 0 ? (
+        <p className="text-sm text-error">No payment accounts are available right now. Please try again later.</p>
+      ) : (
+        accounts.map((a) => (
+          <div key={a._id} className="rounded-2xl bg-midnight/50 p-4 ring-1 ring-gold/15">
+            <div className="flex items-center gap-2 font-medium"><Landmark className="size-4 text-gold" /> {a.label}</div>
+            <div className="mt-1 text-sm text-muted">{a.accountName}</div>
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <span className="font-mono text-lg tracking-wide">{a.accountNumber}</span>
+              <CopyButton value={a.accountNumber} label={`Copy ${a.label} account number`} />
+            </div>
+            {a.instructions && <p className="mt-2 text-xs text-muted">{a.instructions}</p>}
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+export function StepTitle({ n, title }: { n: number; title: string }) {
   return (
     <h2 className="flex items-center gap-3 font-display text-xl">
       <span className="grid size-8 place-items-center rounded-full bg-gold/15 font-sans text-sm font-semibold text-gold ring-1 ring-gold/35">{n}</span>
@@ -233,7 +242,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   );
 }
 
-function CopyBox({ label, value, copyValue, mono }: { label: string; value: string; copyValue?: string; mono?: boolean }) {
+export function CopyBox({ label, value, copyValue, mono }: { label: string; value: string; copyValue?: string; mono?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-2 rounded-2xl bg-midnight/50 p-3.5 ring-1 ring-line">
       <div>

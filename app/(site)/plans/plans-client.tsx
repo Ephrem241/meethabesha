@@ -33,10 +33,8 @@ export function PlansClient({
   const paymentsClosed = settings?.paymentsOpen === false;
   const canOpenPayments = !!viewer?.permissions.includes("settings.manage");
 
-  const checkoutHref = (code: string) => {
-    const target = `/checkout?plan=${encodeURIComponent(code)}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
-    return viewer ? target : `/login?next=${encodeURIComponent(target)}`;
-  };
+  // Guests go straight to checkout too: they create an account there, after paying and before uploading the receipt.
+  const checkoutHref = (code: string) => `/checkout?plan=${encodeURIComponent(code)}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
 
   return (
     <div className="relative overflow-hidden">
