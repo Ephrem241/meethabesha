@@ -174,7 +174,7 @@ function GuestPay({ plan, planQuery }: { plan: Plan; planQuery: string }) {
         <div className="mt-4">
           <CopyBox label="Amount" value={formatMoney(plan.price, plan.currency)} copyValue={String(plan.price)} />
         </div>
-        <p className="mt-3 text-sm text-muted">Keep your receipt screenshot and transaction ID. You&apos;ll upload them in the next step.</p>
+        <p className="mt-3 text-sm text-muted">Keep your receipt screenshot. You&apos;ll upload it in the next step.</p>
         <AccountsList accounts={accounts} />
       </Card>
 

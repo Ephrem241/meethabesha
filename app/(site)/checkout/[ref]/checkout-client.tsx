@@ -9,7 +9,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/input";
+import { Field, Select } from "@/components/ui/input";
 import { Card } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -20,8 +20,8 @@ import { formatDateTime, formatMoney } from "@/lib/utils";
 import { CheckoutSteps } from "../checkout-steps";
 
 /**
- * Manual payment page: show our accounts, collect the receipt and transaction
- * ID, then wait for staff to approve. The status updates live.
+ * Manual payment page: show our accounts, collect the receipt, then wait for
+ * staff to approve. The status updates live.
  */
 export function ManualCheckout() {
   const { ref } = useParams<{ ref: string }>();
@@ -91,8 +91,6 @@ function PayAndUpload({ payment }: { payment: Payment }) {
   const getUploadUrl = useMutation(api.payments.generateProofUploadUrl);
   const submitProof = useMutation(api.payments.submitProof);
   const [accountId, setAccountId] = useState<Id<"paymentAccounts"> | "">("");
-  const [transactionRef, setTransactionRef] = useState("");
-  const [payerName, setPayerName] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -122,7 +120,7 @@ function PayAndUpload({ payment }: { payment: Payment }) {
     setBusy(true);
     try {
       const [storageId] = await uploadImages([file], () => getUploadUrl());
-      await submitProof({ reference: payment.reference, storageId, transactionRef, payerName: payerName || undefined, accountId });
+      await submitProof({ reference: payment.reference, storageId, accountId });
       toast.success("Receipt sent. We'll confirm it shortly.");
     } catch (err) {
       toast.error(errorMessage(err));
@@ -159,12 +157,6 @@ function PayAndUpload({ payment }: { payment: Payment }) {
               {accounts?.map((a) => <option key={a._id} value={a._id}>{a.label} · {a.accountNumber}</option>)}
             </Select>
           </Field>
-          <Field label="Transaction ID" htmlFor="pp-tx" hint="The reference number on your bank or Telebirr receipt, e.g. FT24123ABC45.">
-            <Input id="pp-tx" required minLength={4} maxLength={64} autoComplete="off" value={transactionRef} onChange={(e) => setTransactionRef(e.target.value)} />
-          </Field>
-          <Field label="Name on the sending account (optional)" htmlFor="pp-name">
-            <Input id="pp-name" maxLength={80} value={payerName} onChange={(e) => setPayerName(e.target.value)} />
-          </Field>
           <div>
             <span className="mb-1.5 block text-[13px] font-medium tracking-wide text-ivory/85">Receipt screenshot</span>
             <label htmlFor="pp-file" className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed border-ivory/20 bg-midnight/40 p-6 text-center text-sm text-muted transition hover:border-gold/60 hover:bg-gold/[0.04]">
@@ -198,7 +190,7 @@ export function AccountsList({ accounts }: { accounts: PublicAccount[] | undefin
       ) : (
         accounts.map((a) => (
           <div key={a._id} className="rounded-2xl bg-midnight/50 p-4 ring-1 ring-gold/15">
-            <div className="flex items-center gap-2 font-medium"><Landmark className="size-4 text-gold" /> {a.label}</div>
+            <div className="flex items-center gap-2.5 font-medium"><AccountLogo label={a.label} /> {a.label}</div>
             <div className="mt-1 text-sm text-muted">{a.accountName}</div>
             <div className="mt-2 flex items-center justify-between gap-3">
               <span className="font-mono text-lg tracking-wide">{a.accountNumber}</span>
@@ -210,6 +202,21 @@ export function AccountsList({ accounts }: { accounts: PublicAccount[] | undefin
       )}
     </div>
   );
+}
+
+/** Telebirr or CBE logo when the account label names one, otherwise a generic bank icon. */
+function logoFor(label: string): { src: string; alt: string } | null {
+  const l = label.toLowerCase();
+  if (l.includes("telebirr")) return { src: "/payments/telebirr.jpg", alt: "Telebirr" };
+  if (/\bcbe\b/.test(l) || l.includes("commercial bank")) return { src: "/payments/cbe.jpg", alt: "Commercial Bank of Ethiopia" };
+  return null;
+}
+
+function AccountLogo({ label }: { label: string }) {
+  const logo = logoFor(label);
+  if (!logo) return <Landmark className="size-4 text-gold" />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={logo.src} alt={logo.alt} className="size-9 shrink-0 rounded-lg bg-white object-contain p-0.5" />;
 }
 
 export function StepTitle({ n, title }: { n: number; title: string }) {

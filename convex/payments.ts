@@ -150,7 +150,7 @@ export const submitProof = mutation({
   args: {
     reference: v.string(),
     storageId: v.id("_storage"),
-    transactionRef: v.string(),
+    transactionRef: v.optional(v.string()),
     payerName: v.optional(v.string()),
     accountId: v.id("paymentAccounts"),
   },
@@ -176,17 +176,20 @@ export async function openPaymentFor(ctx: QueryCtx, user: Doc<"users">, referenc
 export async function submitProofFor(
   ctx: MutationCtx,
   user: Doc<"users">,
-  args: { reference: string; storageId: Id<"_storage">; transactionRef: string; payerName?: string; accountId: Id<"paymentAccounts"> },
+  args: { reference: string; storageId: Id<"_storage">; transactionRef?: string; payerName?: string; accountId: Id<"paymentAccounts"> },
 ) {
   const p = await openPaymentFor(ctx, user, args.reference);
 
-  const transactionRef = normalizeTransactionRef(args.transactionRef);
-  if (!/^[A-Z0-9\-_/.#]{4,64}$/.test(transactionRef)) {
-    throw new ConvexError("Enter the transaction ID exactly as shown on your receipt (4–64 letters or numbers).");
-  }
-  const sameRef = await ctx.db.query("payments").withIndex("by_transaction_ref", (q) => q.eq("payerTransactionRef", transactionRef)).collect();
-  if (sameRef.some((o) => o._id !== p._id && BLOCKING_STATUSES.has(o.status))) {
-    throw new ConvexError("This transaction ID has already been submitted. Please check it, or contact support.");
+  // The website sends only the receipt; the Telegram bot still asks for the transaction ID.
+  const transactionRef = args.transactionRef?.trim() ? normalizeTransactionRef(args.transactionRef) : undefined;
+  if (transactionRef !== undefined) {
+    if (!/^[A-Z0-9\-_/.#]{4,64}$/.test(transactionRef)) {
+      throw new ConvexError("Enter the transaction ID exactly as shown on your receipt (4–64 letters or numbers).");
+    }
+    const sameRef = await ctx.db.query("payments").withIndex("by_transaction_ref", (q) => q.eq("payerTransactionRef", transactionRef)).collect();
+    if (sameRef.some((o) => o._id !== p._id && BLOCKING_STATUSES.has(o.status))) {
+      throw new ConvexError("This transaction ID has already been submitted. Please check it, or contact support.");
+    }
   }
 
   const account = await ctx.db.get(args.accountId);
@@ -203,7 +206,7 @@ export async function submitProofFor(
     proofSubmittedAt: now,
     updatedAt: now,
   });
-  await logAudit(ctx, { action: "payment.proof_submitted", targetType: "payment", targetId: p._id, metadata: { reference: p.reference, transactionRef } });
+  await logAudit(ctx, { action: "payment.proof_submitted", targetType: "payment", targetId: p._id, metadata: { reference: p.reference, transactionRef: transactionRef ?? null } });
 
   const { supportEmail } = await getSettings(ctx);
   if (supportEmail) {

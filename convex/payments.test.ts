@@ -194,6 +194,20 @@ describe("manual payments and subscriptions", () => {
     expect((await getPayment(t, reference)).proofSubmittedAt).toBeUndefined();
   });
 
+  test("a receipt can be submitted without a transaction ID or sender name", async () => {
+    const t = setup();
+    const plans = await seedPlans(t);
+    const customer = await createUser(t, { email: "c@test.local" });
+    const { reference } = await customer.as.mutation(api.payments.start, { planId: plans.vip });
+    const [account] = await t.query(api.paymentAccounts.listActive, {});
+    const png = await storeTestImage(t);
+    await customer.as.mutation(api.payments.submitProof, { reference, storageId: png, accountId: account._id });
+    const pay = await getPayment(t, reference);
+    expect(pay.proofSubmittedAt).toBeDefined();
+    expect(pay.payerTransactionRef).toBeUndefined();
+    expect(pay.payerName).toBeUndefined();
+  });
+
   test("payments are refused when no payment account is active", async () => {
     const t = setup();
     const plans = await seedPlans(t);
