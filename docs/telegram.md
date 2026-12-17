@@ -104,7 +104,10 @@ customers still pay by manual bank / Telebirr transfer.
      unchanged.
    - An amount mismatch or a second charge is marked `refund_pending` and refunded automatically with
      `refundStarPayment`.
-5. Staff with `payments.manage` refund successful Stars payments in `/admin/payments`. Refunding cancels the membership
+5. Admins and super admins who linked their own Telegram account get a bot message when a receipt is waiting for review
+   and when a membership activates (manual approval or Stars). The admin who approved the payment is not messaged about
+   the activation. Messages carry the plan, amount and payment code only, with a button to the admin dashboard.
+6. Staff with `payments.manage` refund successful Stars payments in `/admin/payments`. Refunding cancels the membership
    the payment activated.
 
 ## Database changes

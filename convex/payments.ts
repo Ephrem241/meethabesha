@@ -208,6 +208,7 @@ export async function submitProofFor(
   });
   await logAudit(ctx, { action: "payment.proof_submitted", targetType: "payment", targetId: p._id, metadata: { reference: p.reference, transactionRef: transactionRef ?? null } });
 
+  await ctx.scheduler.runAfter(0, internal.telegram.notify.subscriptionToStaff, { paymentId: p._id, event: "proof" });
   const { supportEmail } = await getSettings(ctx);
   if (supportEmail) {
     await ctx.scheduler.runAfter(0, internal.payments.sendProofSubmittedEmail, {

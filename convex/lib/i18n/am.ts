@@ -86,6 +86,8 @@ export const am: Record<MessageKey, string> = {
   "inquiry.memberReply": "💬 የኮንሲየርዥ ቡድናችን ስለ መገለጫ {ref} ለጠየቁት ጥያቄ መልስ ሰጥቷል።",
   "inquiry.open": "ክፈት",
   "support.staffNew": "🛟 አዲስ የደንበኞች አገልግሎት መልዕክት ({topic})። ለመመለስ የአስተዳዳሪ ዳሽቦርዱን ይክፈቱ።",
+  "payment.staffProof": "🧾 ማረጋገጫ የሚጠብቅ አዲስ የአባልነት ክፍያ፦ {plan}፣ {amount} (ክፍያ {reference})። ለማጽደቅ ወይም ውድቅ ለማድረግ የአስተዳዳሪ ዳሽቦርዱን ይክፈቱ።",
+  "payment.staffActivated": "🎉 አባልነት ንቁ ሆኗል፦ {plan}፣ {amount} (ክፍያ {reference})።",
   "support.memberReply": "🛟 የድጋፍ ቡድናችን ለመልዕክትዎ መልስ ሰጥቷል።",
 
   // ---------- የቀጠሮ ጥያቄዎች፡ የመገለጫ ባለቤቶች ----------

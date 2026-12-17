@@ -84,6 +84,8 @@ export const en = {
   "inquiry.memberReply": "💬 Our concierge team replied to your inquiry about profile {ref}.",
   "inquiry.open": "Open",
   "support.staffNew": "🛟 New customer support message ({topic}). Open the admin dashboard to reply.",
+  "payment.staffProof": "🧾 New subscription payment to review: {plan}, {amount} (payment {reference}). Open the admin dashboard to approve or reject it.",
+  "payment.staffActivated": "🎉 Membership activated: {plan}, {amount} (payment {reference}).",
   "support.memberReply": "🛟 Our support team replied to your message.",
 
   // ---------- Meeting requests: profile owners (bot + private response page) ----------

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
@@ -6,12 +6,14 @@ import {
   enableTelegram,
   errorCode,
   expireSubscriptions,
+  getPayment,
   insertProfile,
   linkTelegram,
   markAdult,
   seedPlans,
   setup,
   stubFetch,
+  submitTestProof,
   subscribe,
   telegramCalls,
   telegramSignIn,
@@ -192,6 +194,80 @@ describe("Telegram Stars payments", () => {
     await expireSubscriptions(t, u.id);
     expect(await errorCode(t.mutation(internal.telegram.botData.unlock, { telegramUserId: "7001", profileId }))).toBe("NO_SUBSCRIPTION");
     expect(await errorCode(u.as.mutation(api.unlocks.unlock, { profileId }))).toBe("NO_SUBSCRIPTION");
+  });
+});
+
+describe("staff Telegram alerts about subscriptions", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function staffWorld() {
+    const t = setup();
+    enableTelegram(); // setup() resets SITE_URL; buttons need a public https one
+    const { plans, u } = await world(t);
+    const staff = async (role: "moderator" | "admin" | "super_admin", tgId: number) => {
+      const s = await createUser(t, { email: `${role}@test.local`, role });
+      await t.run((ctx) =>
+        ctx.db.insert("telegramAccounts", { userId: s.id, telegramUserId: String(tgId), locale: "en", notifications: true, linkedVia: "website", linkedAt: Date.now() }),
+      );
+      return s;
+    };
+    const admin = await staff("admin", 1001);
+    await staff("super_admin", 1002);
+    await staff("moderator", 1003);
+    const flush = () => t.finishAllScheduledFunctions(vi.runAllTimers);
+    await flush();
+    calls.length = 0;
+    const sent = (chat: number, text: string) => telegramCalls(calls, "sendMessage").filter((c) => String(c.body?.chat_id) === String(chat) && c.raw.includes(text));
+    return { t, plans, u, admin, flush, sent };
+  }
+
+  test("a submitted receipt alerts admins to review; approval alerts every admin but the approver", async () => {
+    const { t, plans, u, admin, flush, sent } = await staffWorld();
+    const { reference } = await u.as.mutation(api.payments.start, { planId: plans.vvip });
+    await flush();
+    expect(telegramCalls(calls, "sendMessage")).toHaveLength(0); // opening checkout is not subscribing
+
+    await submitTestProof(t, u.as, reference, "TXSECRET1");
+    await flush();
+    for (const chat of [1001, 1002]) {
+      const [msg, ...rest] = sent(chat, "to review");
+      expect(rest).toHaveLength(0);
+      expect(msg.body?.text).toContain(`VVIP, ETB 199 (payment ${reference})`);
+      expect(msg.raw).toContain("https://meethabesha.test/admin/payments");
+      expect(msg.raw).not.toContain("u@test.local");
+      expect(msg.raw).not.toContain("TXSECRET1");
+    }
+
+    await admin.as.mutation(api.payments.approve, { paymentId: (await getPayment(t, reference))._id });
+    await flush();
+    expect(sent(1001, "Membership activated")).toHaveLength(0);
+    expect(sent(1002, "Membership activated")).toHaveLength(1);
+    expect(sent(1002, `/admin/customers/${u.id}`)).toHaveLength(1);
+    expect(sent(1003, "")).toHaveLength(0); // moderators have no payment access
+  });
+
+  test("a Stars payment alerts admins once, even if Telegram repeats the delivery", async () => {
+    const { t, plans, flush, sent } = await staffWorld();
+    const { p } = await payWithStars(t, plans.vip, { chargeId: "c1" });
+    await t.mutation(internal.telegramPayments.processSuccessfulPayment, { reference: p.reference, telegramUserId: "7001", chargeId: "c1", totalAmount: p.amount, currency: "XTR" });
+    await flush();
+    for (const chat of [1001, 1002]) {
+      expect(sent(chat, "Membership activated")).toHaveLength(1);
+      expect(sent(chat, "Membership activated")[0].body?.text).toContain("VIP, 500 ⭐");
+    }
+  });
+
+  test("a rejected payment sends no activation alert", async () => {
+    const { t, plans, u, flush, sent } = await staffWorld();
+    await subscribe(t, u.as, plans.vip, "failed");
+    await flush();
+    expect(sent(1002, "to review")).toHaveLength(1);
+    expect(sent(1002, "Membership activated")).toHaveLength(0);
   });
 });
 

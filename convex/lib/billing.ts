@@ -1,3 +1,4 @@
+import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { planTierOf, subscriptionTier } from "./access";
@@ -94,6 +95,7 @@ export async function activateSubscriptionForPayment(ctx: MutationCtx, payment: 
       extendedFromPreviousEnd: extendFrom > now,
     },
   });
+  await ctx.scheduler.runAfter(0, internal.telegram.notify.subscriptionToStaff, { paymentId: payment._id, event: "activated" });
   return subscriptionId;
 }
 

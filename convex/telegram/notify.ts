@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "../_generated/server";
 import { emailConfigured, sendEmail } from "../lib/email";
 import { t, type Locale } from "../lib/i18n";
@@ -117,6 +118,8 @@ export const paymentInfo = internalQuery({
       credits: p.planSnapshot.contactAllowance,
       reason: p.reviewNote ?? "",
       failureReason: p.failureReason ?? null,
+      amount: p.currency === "XTR" ? `${p.amount} ⭐` : `${p.currency} ${p.amount}`,
+      reviewedBy: p.reviewedBy ?? null,
     };
   },
 });
@@ -147,17 +150,17 @@ function openButton(locale: Locale, path: string): InlineKeyboard | undefined {
   return isPublicHttps(url) ? { inline_keyboard: [[{ text: t(locale, "inquiry.open"), url }]] } : undefined;
 }
 
-/** Active admins / super admins (the roles with inquiries.manage) who linked Telegram. */
+/** Active admins / super admins (the roles with inquiries.manage, support.manage and payments.review) who linked Telegram. */
 export const inquiryStaffRecipients = internalQuery({
   args: {},
   handler: async (ctx) => {
-    const out: { telegramUserId: string; locale: Locale }[] = [];
+    const out: { userId: Id<"users">; telegramUserId: string; locale: Locale }[] = [];
     for (const role of ["admin", "super_admin"] as const) {
       const users = await ctx.db.query("users").withIndex("by_role", (q) => q.eq("role", role)).collect();
       for (const u of users) {
         if ((u.status ?? "active") !== "active") continue;
         const account = await accountByUser(ctx, u._id);
-        if (account && !account.botBlocked) out.push({ telegramUserId: account.telegramUserId, locale: account.locale });
+        if (account && !account.botBlocked) out.push({ userId: u._id, telegramUserId: account.telegramUserId, locale: account.locale });
       }
     }
     return out;
@@ -206,6 +209,30 @@ export const supportToStaff = internalAction({
         telegramUserId: s.telegramUserId,
         text: t(s.locale, "support.staffNew", { topic: a.topic }),
         keyboard: openButton(s.locale, `/admin/support/${a.conversationId}`),
+      });
+    }
+  },
+});
+
+/**
+ * Tells staff on Telegram that a customer is subscribing: "proof" when a receipt
+ * is waiting for review, "activated" when a membership starts (manual approval
+ * or Telegram Stars). The admin who approved the payment isn't told about it.
+ * Never includes the customer's name, email or transaction ID.
+ */
+export const subscriptionToStaff = internalAction({
+  args: { paymentId: v.id("payments"), event: v.union(v.literal("proof"), v.literal("activated")) },
+  handler: async (ctx, { paymentId, event }) => {
+    if (!botConfigured()) return;
+    const p = await ctx.runQuery(internal.telegram.notify.paymentInfo, { paymentId });
+    if (!p) return;
+    const staff = await ctx.runQuery(internal.telegram.notify.inquiryStaffRecipients, {});
+    for (const s of staff) {
+      if (event === "activated" && s.userId === p.reviewedBy) continue;
+      await ctx.runAction(internal.telegram.notify.send, {
+        telegramUserId: s.telegramUserId,
+        text: t(s.locale, event === "proof" ? "payment.staffProof" : "payment.staffActivated", { plan: p.planName, amount: p.amount, reference: p.reference }),
+        keyboard: openButton(s.locale, event === "proof" ? "/admin/payments" : `/admin/customers/${p.userId}`),
       });
     }
   },
