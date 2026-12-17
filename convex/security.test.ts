@@ -54,6 +54,7 @@ describe("role-based access control", () => {
       () => customer.as.query(api.payments.adminList, {}),
       () => customer.as.query(api.admin.dashboard, {}),
       () => customer.as.query(api.admin.customers, {}),
+      () => customer.as.query(api.admin.credits, {}),
       () => customer.as.query(api.admin.auditLogs, {}),
       () => customer.as.mutation(api.admin.setRoleByEmail, { email: "c@test.local", role: "super_admin" }),
       () => customer.as.mutation(api.adminProfiles.setFeatured, { id: profileId, featured: true }),

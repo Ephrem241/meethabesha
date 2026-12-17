@@ -20,3 +20,9 @@ export async function getCreditsForSubscription(ctx: QueryCtx, subscriptionId: I
     .withIndex("by_subscription", (q) => q.eq("subscriptionId", subscriptionId))
     .unique();
 }
+
+/** How a credit balance reads to staff: none left, almost used up (the last one, or 20% of the allowance), or fine. */
+export function creditLevel(remaining: number, total: number): "out" | "low" | "ok" {
+  if (remaining <= 0) return "out";
+  return remaining <= Math.max(1, Math.floor(total * 0.2)) ? "low" : "ok";
+}

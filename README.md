@@ -30,6 +30,9 @@ There are exactly three membership tiers, and access is cumulative:
   downgraded members keep their unlock history, and get the details back (without spending another unlock) when they
   re-subscribe.
 - Super admins edit prices, durations and allowances in `/admin/plans` (one plan per tier).
+- Admins see how many unlocks (credits) every current member has left in `/admin/credits`, fewest first, with search and
+  filters for members who are running low or have none left. They can also adjust a balance there; changes are
+  audit-logged.
 
 ## Face blurring
 

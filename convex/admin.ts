@@ -3,7 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { logAudit } from "./lib/audit";
 import { hasPermission, requirePermission, roleOf } from "./lib/permissions";
-import { getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
+import { creditLevel, getActiveSubscription, getCreditsForSubscription } from "./lib/subscriptions";
 import { role, userStatus } from "./lib/validators";
 import { accountLabel } from "./lib/username";
 
@@ -198,31 +198,61 @@ export const setCustomerStatus = mutation({
 
 // ---------- Credits ----------
 
+// Newest records read per list on the credits screen.
+const CREDIT_MEMBERS_MAX = 1000;
+const CREDIT_HISTORY_MAX = 300;
+
+/**
+ * Contact credits for staff. `members` has every current membership (fewest
+ * credits left first); `ended` has recent periods that can no longer be spent.
+ * `truncated` says when there were more members than listed.
+ */
 export const credits = query({
   args: {},
   handler: async (ctx) => {
     await requirePermission(ctx, "subscriptions.read");
     const now = Date.now();
-    const rows = await ctx.db.query("contactCredits").order("desc").take(300);
+    const live = await ctx.db
+      .query("subscriptions")
+      .withIndex("by_status_end", (q) => q.eq("status", "active").gt("currentPeriodEnd", now))
+      .take(CREDIT_MEMBERS_MAX + 1);
+    const row = async (s: Doc<"subscriptions">, c: Doc<"contactCredits"> | null) => {
+      const u = await ctx.db.get(s.userId);
+      const total = c?.totalCredits ?? 0;
+      const remaining = c?.remainingCredits ?? 0;
+      return {
+        _id: s._id,
+        creditId: c?._id ?? null,
+        userId: s.userId,
+        customerName: u?.name ?? "",
+        customerEmail: accountLabel(u),
+        customerUsername: u?.username ?? null,
+        planName: s.planName,
+        subscriptionStatus: s.status === "active" && s.currentPeriodEnd <= now ? ("expired" as const) : s.status,
+        totalCredits: total,
+        usedCredits: c?.usedCredits ?? 0,
+        remainingCredits: remaining,
+        level: creditLevel(remaining, total),
+        periodStart: s.currentPeriodStart,
+        periodEnd: s.currentPeriodEnd,
+      };
+    };
+    const members = await Promise.all(
+      live.slice(0, CREDIT_MEMBERS_MAX).map(async (s) => await row(s, await getCreditsForSubscription(ctx, s._id))),
+    );
+    members.sort((a, b) => a.remainingCredits - b.remainingCredits || a.periodEnd - b.periodEnd);
+    const recent = await ctx.db.query("contactCredits").order("desc").take(CREDIT_HISTORY_MAX);
+    const ended = await Promise.all(
+      recent.map(async (c) => {
+        const s = await ctx.db.get(c.subscriptionId);
+        return s && !(s.status === "active" && s.currentPeriodEnd > now) ? await row(s, c) : null;
+      }),
+    );
     const adjustments = await ctx.db.query("creditAdjustments").order("desc").take(50);
     return {
-      balances: await Promise.all(
-        rows.map(async (c) => {
-          const [u, s] = await Promise.all([ctx.db.get(c.userId), ctx.db.get(c.subscriptionId)]);
-          return {
-            _id: c._id,
-            userId: c.userId,
-            customerEmail: accountLabel(u),
-            planName: s?.planName ?? "—",
-            subscriptionStatus: s ? (s.status === "active" && s.currentPeriodEnd <= now ? "expired" : s.status) : "—",
-            totalCredits: c.totalCredits,
-            usedCredits: c.usedCredits,
-            remainingCredits: c.remainingCredits,
-            periodStart: c.periodStart,
-            periodEnd: c.periodEnd,
-          };
-        }),
-      ),
+      members,
+      truncated: live.length > CREDIT_MEMBERS_MAX,
+      ended: ended.filter((r) => r !== null),
       adjustments: await Promise.all(
         adjustments.map(async (a) => ({
           _id: a._id,
