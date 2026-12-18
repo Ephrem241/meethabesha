@@ -1,7 +1,6 @@
 "use client";
 
-import { useAuthActions } from "@convex-dev/auth/react";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useAuthActions, useConvexAuth, useMutation, useQuery } from "@/lib/rpc/react";
 import { motion } from "framer-motion";
 import { Layers, LayoutGrid, ShieldCheck, Unlock, UserRound } from "lucide-react";
 import Link from "next/link";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "@/lib/rpc/react";
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
 import { BadgeCheck, Heart, Info, MapPin, RotateCcw, X } from "lucide-react";
 import Link from "next/link";

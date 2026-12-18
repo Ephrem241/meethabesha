@@ -1,9 +1,8 @@
 /* Service worker for the installable web app.
  *
  * Privacy rules (do not loosen):
- *  - Only same-origin GET requests are ever handled. Convex (websocket + HTTP
- *    on *.convex.cloud) and every image or attachment on *.convex.site is
- *    another origin, so it always goes straight to the network.
+ *  - Only same-origin GET requests are ever handled, and never /api: backend
+ *    calls, signed images and attachments (/api/h) always go to the network.
  *  - Page HTML is never cached: pages render private data for signed-in
  *    members. Offline, page loads fall back to the static /offline page.
  *  - /_next/image (profile photo proxy), /admin, /tg (Telegram Mini App) and

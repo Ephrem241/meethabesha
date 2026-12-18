@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { CalendarHeart, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { MeetingStatusPill } from "@/components/meetings/meeting-status";

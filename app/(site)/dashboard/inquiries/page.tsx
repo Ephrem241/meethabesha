@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { m } from "framer-motion";
 import { ChevronRight, Crown, MessageCircleQuestion } from "lucide-react";
 import Link from "next/link";

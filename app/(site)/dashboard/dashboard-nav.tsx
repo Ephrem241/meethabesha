@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { CalendarHeart, Gem, Heart, LifeBuoy, MessageCircleQuestion, Settings, Unlock, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";

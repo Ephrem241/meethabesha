@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { ArrowRight, EyeOff, Users } from "lucide-react";
 import Link from "next/link";
 import { LockedProfileCard, LockedProfileCardSkeleton } from "@/components/home/locked-profile-card";

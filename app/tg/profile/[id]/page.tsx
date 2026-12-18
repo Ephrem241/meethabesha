@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import { motion } from "framer-motion";
 import { BadgeCheck, Ban, Check, Flag, Gem, Heart, Lock, MapPin, MessageCircle, MessageCircleQuestion, Phone, Unlock } from "lucide-react";
 import Link from "next/link";

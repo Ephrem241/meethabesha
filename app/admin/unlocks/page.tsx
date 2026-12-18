@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import Link from "next/link";
 import { SourceBadge } from "@/components/admin/source-badge";
 import { Table, TableSkeleton, Td } from "@/components/admin/table";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import type { FunctionReturnType } from "convex/server";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";

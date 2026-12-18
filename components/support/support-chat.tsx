@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import { m } from "framer-motion";
 import { BookOpen, Check, CheckCheck, CircleHelp, Gem, LifeBuoy, Mail, SendHorizontal, ShieldCheck, UserX } from "lucide-react";
 import Link from "next/link";

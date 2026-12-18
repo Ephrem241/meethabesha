@@ -1,6 +1,3 @@
-/** Production Convex deployment; overridden by NEXT_PUBLIC_CONVEX_URL (e.g. `npx convex dev` writes a dev URL to .env.local). */
-export const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL || "https://wry-stingray-595.convex.cloud";
-
 export const siteConfig = {
   name: process.env.NEXT_PUBLIC_SITE_NAME ?? "Meethabesha",
   tagline: "Meet Someone Worth Knowing",

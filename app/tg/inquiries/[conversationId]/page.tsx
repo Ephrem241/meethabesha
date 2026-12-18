@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import { ArrowLeft, Check, CheckCheck, Crown, ImagePlus, Lock, MessageCircleQuestion, SendHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";

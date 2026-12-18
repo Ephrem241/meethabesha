@@ -281,11 +281,6 @@ describe("Cloudflare R2 delivery", () => {
       for (const k of Object.keys(R2_ENV)) delete process.env[k];
     });
   }
-  async function markCopied(t: T, ids: Id<"_storage">[]) {
-    await t.run(async (ctx) => {
-      for (const storageId of ids) await ctx.db.insert("r2Files", { storageId, contentType: "image/jpeg", copiedAt: Date.now() });
-    });
-  }
 
   test("presigned URLs are stable within a window and change after it", async () => {
     const { presignedGetUrl, PREVIEW_WINDOW_MS } = await import("./lib/r2");
@@ -303,17 +298,12 @@ describe("Cloudflare R2 delivery", () => {
     expect(u.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  test("copied previews redirect to R2; files not yet copied still stream from Convex", () =>
+  test("with R2 configured, previews redirect to R2", () =>
     withR2(async () => {
       const w = await world();
       const sample = await w.t.query(api.profiles.get, { id: w.sample });
       const url = sample!.photoUrls[0];
 
-      const streamed = await fetchImage(w.t, url);
-      expect(streamed.status).toBe(200);
-      expect(await bodyBytes(streamed)).toEqual(await storedBytes(w.t, w.samplePhoto.blurred));
-
-      await markCopied(w.t, [w.samplePhoto.blurred, w.samplePhoto.original]);
       const res = await fetchImage(w.t, url);
       expect(res.status).toBe(302);
       expect(res.headers.get("cache-control")).toMatch(/^public, max-age=\d+$/);
@@ -322,11 +312,9 @@ describe("Cloudflare R2 delivery", () => {
       expect(location.pathname).toBe(`/photos/${w.samplePhoto.blurred}`);
     }));
 
-  test("R2 copies don't bypass authorization: forged and revoked requests are still refused", () =>
+  test("R2 delivery doesn't bypass authorization: forged and revoked requests are still refused", () =>
     withR2(async () => {
       const w = await world();
-      const ids = Object.values(w.photos).flatMap((p) => [p.original, p.blurred]);
-      await markCopied(w.t, ids);
       for (const c of MEMBERSHIP_TIERS) {
         const forged = await signImageGrant({ kind: "p", profileId: w.profiles[c], storageId: w.photos[c].original });
         expect((await fetchImage(w.t, imageUrl(forged))).status).toBe(404);

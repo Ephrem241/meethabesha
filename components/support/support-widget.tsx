@@ -1,7 +1,7 @@
 "use client";
 
 import * as D from "@radix-ui/react-dialog";
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { Expand, LifeBuoy, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";

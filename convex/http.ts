@@ -1,13 +1,10 @@
 import { httpRouter } from "convex/server";
-import { auth } from "./auth";
 import { serve as serveImage } from "./images";
 import { serve as serveInquiryAttachment } from "./inquiryAttachments";
 import { handle as telegramWebhook } from "./telegram/webhook";
 import { receive as whatsappReceive, verify as whatsappVerify } from "./whatsapp/webhook";
 
 const http = httpRouter();
-auth.addHttpRoutes(http);
-
 // Signed, re-authorized profile images (see convex/images.ts).
 http.route({ path: "/img", method: "GET", handler: serveImage });
 

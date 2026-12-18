@@ -1,8 +1,7 @@
 "use client";
 
-import { useAuthActions } from "@convex-dev/auth/react";
+import { useAuthActions, useQuery } from "@/lib/rpc/react";
 import * as DM from "@radix-ui/react-dropdown-menu";
-import { useQuery } from "convex/react";
 import { CalendarHeart, Gem, Heart, LayoutDashboard, LogOut, MessageCircleQuestion, Settings, Shield, Unlock, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";

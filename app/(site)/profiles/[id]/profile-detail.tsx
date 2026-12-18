@@ -1,6 +1,6 @@
 "use client";
 
-import { useConvexAuth, useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "@/lib/rpc/react";
 import { ArrowLeft, BadgeCheck, ChevronLeft, ChevronRight, EyeOff, Heart, Lock, MapPin, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

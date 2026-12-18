@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuthActions } from "@convex-dev/auth/react";
+import { useAuthActions } from "@/lib/rpc/react";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { LogoMark } from "@/components/site/logo";

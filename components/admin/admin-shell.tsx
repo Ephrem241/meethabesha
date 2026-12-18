@@ -1,7 +1,7 @@
 "use client";
 
 import * as D from "@radix-ui/react-dialog";
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { BarChart3, CalendarHeart, CreditCard, Flag, Gem, House, LayoutDashboard, LifeBuoy, Menu, MessageCircleQuestion, ScrollText, Send, Settings, Ticket, Unlock, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";

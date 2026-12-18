@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import type { FunctionReturnType } from "convex/server";
 import { AnimatePresence, m } from "framer-motion";
 import { ArrowLeft, Check, CheckCheck, Crown, ImagePlus, Info, Lock, SendHorizontal, X } from "lucide-react";

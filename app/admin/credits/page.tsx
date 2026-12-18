@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import { CircleSlash, Coins, Search, TriangleAlert, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";

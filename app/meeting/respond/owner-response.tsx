@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "convex/react";
+import { useMutation } from "@/lib/rpc/react";
 import type { FunctionReturnType } from "convex/server";
 import { CalendarCheck, CalendarClock, CalendarX, CheckCircle2, Clock, Globe, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { ArrowUpCircle, CalendarClock, Check, Gem, Lock, RefreshCcw } from "lucide-react";
 import Link from "next/link";
 import { TierBadge } from "@/components/profile/tier-badge";

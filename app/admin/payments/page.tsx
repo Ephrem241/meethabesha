@@ -1,6 +1,6 @@
 "use client";
 
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "@/lib/rpc/react";
 import type { FunctionReturnType } from "convex/server";
 import { AlertTriangle, CheckCircle2, Eye, Search, XCircle } from "lucide-react";
 import Link from "next/link";

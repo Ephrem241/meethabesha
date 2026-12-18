@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import type { FunctionReturnType } from "convex/server";
 import { m } from "framer-motion";
 import { CheckCircle2, Clock, Compass, Copy, ImageUp, Landmark, Loader2, XCircle } from "lucide-react";

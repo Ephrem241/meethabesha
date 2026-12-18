@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import Link from "next/link";
 import { PlanCard } from "@/components/profile/plan-card";
 import { Button } from "@/components/ui/button";

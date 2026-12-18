@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import { Ban, ExternalLink, Flag, HeartHandshake, MapPin, ShieldAlert, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { ChevronDown, Gem, Lock, Unlock } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";

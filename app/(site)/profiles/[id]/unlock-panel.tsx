@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import type { FunctionReturnType } from "convex/server";
 import { Check, Gem, Lock, MessageCircle, Phone, ShieldCheck, Unlock } from "lucide-react";
 import Link from "next/link";

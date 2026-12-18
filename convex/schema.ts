@@ -41,6 +41,23 @@ import {
 export default defineSchema({
   ...authTables,
 
+  // Login sessions (convex/lib/accounts.ts). The client holds a random bearer token; only its SHA-256 is stored.
+  authSessions: defineTable({
+    userId: v.id("users"),
+    expirationTime: v.number(),
+    tokenHash: v.optional(v.string()),
+  })
+    .index("userId", ["userId"])
+    .index("tokenHash", ["tokenHash"]),
+
+  // Password-reset codes (convex/lib/accounts.ts). Only a SHA-256 of the code is stored.
+  passwordResets: defineTable({
+    accountId: v.id("authAccounts"),
+    codeHash: v.string(),
+    expiresAt: v.number(),
+    attempts: v.number(),
+  }).index("by_account", ["accountId"]),
+
   // Extends the Convex Auth users table. Extra fields are optional because
   // Convex Auth creates the document before our callback assigns defaults.
   users: defineTable({
@@ -752,12 +769,4 @@ export default defineSchema({
   })
     .index("by_request", ["requestId", "timestamp"])
     .index("by_timestamp", ["timestamp"]),
-
-  // Stored files copied to Cloudflare R2 (convex/r2.ts). /img redirects these to a signed R2 URL
-  // instead of streaming them from Convex, so photo traffic doesn't count as Convex data egress.
-  r2Files: defineTable({
-    storageId: v.id("_storage"),
-    contentType: v.string(),
-    copiedAt: v.number(),
-  }).index("by_storage", ["storageId"]),
 });

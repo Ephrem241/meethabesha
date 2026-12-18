@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import { AlertTriangle, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, CheckCircle2, Crosshair, ExternalLink, Eye, EyeOff, ImagePlus, Loader2, Pencil, Pin, RefreshCcw, ScanFace, ShieldAlert, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";

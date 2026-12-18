@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import { Check, Send, ShieldCheck, Unlink, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";

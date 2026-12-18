@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { Heart } from "lucide-react";
 import Link from "next/link";
 import { ProfileCard, ProfileCardSkeleton } from "@/components/profile/profile-card";

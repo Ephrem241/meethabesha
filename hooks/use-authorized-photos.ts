@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { useMemo } from "react";
 import { api } from "@/convex/_generated/api";
 import { useImageBucket } from "./use-image-bucket";

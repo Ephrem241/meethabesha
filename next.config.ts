@@ -1,13 +1,13 @@
 import type { NextConfig } from "next";
-import { convexUrl } from "./lib/site";
+import { siteConfig } from "./lib/site";
 
 /**
- * Only this deployment's own Convex hosts may be proxied by the image
+ * Only this site's own signed image endpoint may be proxied by the image
  * optimizer, so it can't be used to fetch (or cache) images from anywhere
- * else. Profile photos are signed, face-blurred /img URLs on <name>.convex.site.
+ * else. Profile photos are signed, face-blurred /api/h/img URLs, which
+ * redirect to presigned Cloudflare R2 URLs.
  */
-const convexHost = new URL(convexUrl).hostname; // <name>.convex.cloud
-const convexSiteHost = convexHost.replace(/\.convex\.cloud$/, ".convex.site");
+const siteHost = new URL(siteConfig.url).hostname;
 
 const noCache = [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }];
 
@@ -25,12 +25,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     remotePatterns: [
-      { protocol: "https", hostname: convexHost },
-      { protocol: "https", hostname: convexSiteHost },
-      // /img redirects copied photos to presigned Cloudflare R2 URLs (convex/lib/r2.ts).
+      { protocol: "https", hostname: siteHost, pathname: "/api/h/img" },
+      // /api/h/img redirects to presigned Cloudflare R2 URLs (convex/lib/r2.ts).
       { protocol: "https", hostname: "*.r2.cloudflarestorage.com" },
-      { protocol: "http", hostname: "127.0.0.1", port: "3210" },
-      { protocol: "http", hostname: "127.0.0.1", port: "3211" },
+      { protocol: "http", hostname: "localhost", port: "3000", pathname: "/api/h/img" },
     ],
   },
   // Old route names keep working (bookmarks, emails, search results).

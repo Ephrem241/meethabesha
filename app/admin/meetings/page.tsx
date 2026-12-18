@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { CalendarHeart, CheckCircle2, ChevronRight, LifeBuoy, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";

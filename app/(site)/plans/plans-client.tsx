@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { Check, Info, Landmark, Lock, RefreshCcw, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { PlanCard } from "@/components/profile/plan-card";

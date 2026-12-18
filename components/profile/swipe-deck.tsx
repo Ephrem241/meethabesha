@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "convex/react";
+import { useMutation } from "@/lib/rpc/react";
 import { AnimatePresence, domMax, LazyMotion, m, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
 import { BadgeCheck, Heart, Info, MapPin, RotateCcw, X } from "lucide-react";
 import Link from "next/link";

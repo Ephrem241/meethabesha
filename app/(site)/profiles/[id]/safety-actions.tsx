@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "convex/react";
+import { useMutation } from "@/lib/rpc/react";
 import { Ban, Flag } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";

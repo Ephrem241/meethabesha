@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { CalendarHeart, Crown } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";

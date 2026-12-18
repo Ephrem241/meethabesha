@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowLeft, Check, CheckCheck, ExternalLink, LifeBuoy, SendHorizontal } from "lucide-react";
 import Link from "next/link";

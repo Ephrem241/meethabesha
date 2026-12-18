@@ -1,7 +1,6 @@
 "use client";
 
-import { useAuthActions } from "@convex-dev/auth/react";
-import { useMutation, useQuery } from "convex/react";
+import { useAuthActions, useMutation, useQuery } from "@/lib/rpc/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { useState } from "react";
 import { FilterBar, Table, TableSkeleton, Td } from "@/components/admin/table";
 import { Input, Select } from "@/components/ui/input";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/rpc/react";
 import { AlertTriangle, BadgeCheck, CreditCard, Flag, Gem, Unlock, UserRound, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { BarChart } from "@/components/admin/bar-chart";

@@ -14,11 +14,15 @@ went over its limit (2.69 GB / 1 GB, period Dec 1–31). The database itself is 
   Numbers are `double precision`, nested objects are `jsonb`, string arrays are `text[]`.
 - **Server-only access:** row-level security is on for every table with no policies. Only
   the server (service role key, Next.js server code) reads and writes, as with Convex functions.
-- **Login:** our own sessions on Postgres (`sessions`, `passwordResets`), not Supabase Auth.
+- **Login:** our own sessions on Postgres (`authSessions`, `passwordResets`), not Supabase Auth.
   Existing password hashes (Lucia Scrypt) are verified by `lib/server/password.ts`, so all
   328 password accounts, including username-only ones, sign in as before. Old Convex Auth
   sessions aren't imported: everyone signs in once after the switch.
 - **Launch after Phase 1**; the rest follows.
+- **Backend code stays in `convex/`, unchanged where possible.** A small runtime
+  (`lib/server/runtime/`) runs those queries, mutations and actions inside Next.js with
+  the same `ctx` they had on Convex (`ctx.db`, `ctx.storage`, `ctx.scheduler`, `ctx.auth`,
+  `ctx.runQuery`...). See "How it runs now" below.
 
 ## Phases
 
@@ -38,7 +42,10 @@ went over its limit (2.69 GB / 1 GB, period Dec 1–31). The database itself is 
 - [x] Password compatibility: `lib/server/password.ts`
 - [x] Import run 2026-12-18: 2,742 rows in 38 tables, 325 files in R2; every referenced file present.
   Skipped: `aiConversations` (5 rows) and `aiSafetyEvents` (empty) from the removed AI assistant (kept in the backup).
-- [ ] Phase 1 code
+- [x] Phase 1 code (2026-12-18): runtime, sign-in, uploads, image delivery, browser client.
+  `npm run typecheck`, `npm test` (365 convex-test tests + runtime tests on PGlite) and
+  `npm run build` pass. R2 CORS set for direct browser uploads.
+- [ ] Phase 1 launch: env vars on Vercel, run against the real database, deploy (checklist below)
 - [ ] Phase 2
 - [ ] Phase 3
 
@@ -57,3 +64,36 @@ R2_BUCKET=photos
 
 Then: `python -I scripts/migrate/import_backup.py C:\Users\hp\Desktop\meet_habesha_backup\prod-full.zip`
 (safe to re-run; `--only-data` / `--only-files` run one half).
+
+## How it runs now
+
+| Piece | Where |
+| --- | --- |
+| Functions in `convex/` | Run by `lib/server/runtime/runtime.ts`. Queries use a read-only transaction; a mutation is one serializable transaction (retried on conflicts) that its nested `runQuery`/`runMutation` join; actions run outside transactions. Arguments are checked against each function's validators. |
+| `ctx.db` | `lib/server/runtime/db.ts`: Convex's API on the tables from `0001_init.sql`. Index ranges and ordering run in SQL with Convex's rules; `.filter()` runs in memory. |
+| Ids | `lib/server/runtime/ids.ts`: Convex's id format. The table number is decoded from the id, so `db.get(id)` needs no table. Numbers of tables that had rows are fixed by the imported ids. |
+| Browser calls | `POST /api/rpc` (batched queries, mutations, actions); `lib/rpc/react.tsx` has `useQuery`, `useMutation`, `useAction`, `usePaginatedQuery`, `useConvexAuth`, `useAuthActions` with Convex's signatures. Query results refresh after every mutation/action, on focus, and every minute. |
+| Sign-in | `POST /api/auth` (`lib/server/auth.ts`, rules in `convex/lib/accounts.ts`). Sessions live in `authSessions`; the browser keeps a bearer token in localStorage (as Convex Auth did), the table keeps its SHA-256. |
+| Files | R2 (`lib/server/runtime/storage.ts`). Uploads: `/api/upload` (up to 4 MB through the server, larger files straight to R2 with a presigned PUT). |
+| HTTP actions | `convex/http.ts`, served under `/api/h` (`/api/h/img`, `/api/h/inquiry-attachment`, `/api/h/telegram/webhook`, `/api/h/whatsapp/webhook`). |
+| Scheduler | `ctx.scheduler` writes `scheduledJobs`; jobs due now run right after the response; later ones by `/api/cron`, called every minute by Supabase pg_cron. |
+
+After adding or removing a file in `convex/`, run `npm run codegen`.
+
+## Phase 1 launch checklist
+
+1. Vercel → Settings → Environment Variables (Production), then redeploy:
+   - `DATABASE_URL`: Supabase → Connect → **Transaction pooler** URI (port 6543), with the database password.
+   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (same as `.env.local`).
+   - `SITE_URL=https://www.meethabesha.com` and `CONVEX_SITE_URL=https://www.meethabesha.com/api/h`.
+   - `APP_SECRET`, `CRON_SECRET`, `IMAGE_SIGNING_SECRET`: long random strings (`IMAGE_SIGNING_SECRET` can be copied from the Convex dashboard instead).
+   - Everything else that was set on the Convex deployment: `RESEND_API_KEY`, `EMAIL_FROM`, `SITE_NAME`,
+     `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_SUPPORT_URL`,
+     `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `MEETING_RESPONSE_TOKEN_SECRET`,
+     `MEETING_RESPONSE_BASE_URL`, `WHATSAPP_*`.
+   - Remove `NEXT_PUBLIC_CONVEX_URL` and `CONVEX_DEPLOY_KEY`.
+2. Functions run in Dublin (`vercel.json` → `regions: ["dub1"]`), next to the database (eu-west-1).
+3. Supabase pg_cron (Phase 2/3 jobs and delayed jobs), in the SQL editor:
+   `create extension if not exists pg_cron; create extension if not exists pg_net;`
+   `select cron.schedule('jobs', '* * * * *', $$select net.http_get('https://www.meethabesha.com/api/cron', headers := jsonb_build_object('Authorization', 'Bearer <CRON_SECRET>'))$$);`
+4. Everyone signs in again once (Convex Auth sessions were not imported).

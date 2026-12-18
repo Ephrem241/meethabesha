@@ -98,23 +98,6 @@ export const authorize = internalQuery({
   handler: (ctx, a) => authorizeGrant(ctx, a),
 });
 
-/**
- * `authorize`, plus whether the file has been copied to Cloudflare R2, in one
- * query so each image request costs a single database round trip.
- */
-export const resolve = internalQuery({
-  args: authorizeArgs,
-  handler: async (ctx, a): Promise<{ storageId: Id<"_storage">; inR2: boolean } | null> => {
-    const storageId = await authorizeGrant(ctx, a);
-    if (!storageId) return null;
-    const copy = await ctx.db
-      .query("r2Files")
-      .withIndex("by_storage", (q) => q.eq("storageId", storageId))
-      .first();
-    return { storageId, inR2: !!copy };
-  },
-});
-
 async function authorizeGrant(
   ctx: QueryCtx,
   a: { kind: "p" | "o" | "s"; profileId: string; storageId: string; userId?: string },
@@ -178,18 +161,17 @@ export const serve = httpAction(async (ctx, req) => {
   // Inquiry attachment tokens are only valid on /inquiry-attachment.
   if (!grant || grant.kind === "a") return deny(403);
 
-  const resolved = await ctx.runQuery(internal.images.resolve, {
+  const storageId = await ctx.runQuery(internal.images.authorize, {
     kind: grant.kind,
     profileId: grant.profileId,
     storageId: grant.storageId,
     userId: grant.kind === "p" ? undefined : grant.userId,
   });
-  if (!resolved) return deny(404);
-  const { storageId } = resolved;
+  if (!storageId) return deny(404);
 
-  // Copied to Cloudflare R2: redirect to a presigned URL so R2 sends the bytes, not Convex.
+  // Files live in Cloudflare R2: redirect to a presigned URL so R2 sends the bytes.
   // The redirect itself is cached no longer than the presigned URL's own signing window.
-  const r2 = resolved.inR2 ? r2Config() : null;
+  const r2 = r2Config();
   if (r2) {
     const preview = grant.kind === "p";
     const windowMs = preview ? PREVIEW_WINDOW_MS : ORIGINAL_WINDOW_MS;

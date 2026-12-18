@@ -1,6 +1,6 @@
 "use client";
 
-import { useConvexAuth, useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "@/lib/rpc/react";
 import { api } from "@/convex/_generated/api";
 
 export function useViewer() {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import { CheckCircle2, Loader2, RefreshCcw, ScanFace, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";

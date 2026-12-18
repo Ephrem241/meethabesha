@@ -1,7 +1,6 @@
 "use client";
 
-import { useAuthActions } from "@convex-dev/auth/react";
-import { useMutation, useQuery } from "convex/react";
+import { useAuthActions, useMutation, useQuery } from "@/lib/rpc/react";
 import { ChevronRight, Gem, Globe, LogOut, MessageCircleQuestion, ShieldCheck, Trash2, Unlink } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";

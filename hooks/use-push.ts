@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "@/lib/rpc/react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { currentPushSubscription, pushSupported, subscribeToPush, unsubscribeFromPush } from "@/lib/pwa";
