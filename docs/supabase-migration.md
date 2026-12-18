@@ -93,7 +93,9 @@ After adding or removing a file in `convex/`, run `npm run codegen`.
      `MEETING_RESPONSE_BASE_URL`, `WHATSAPP_*`.
    - Remove `NEXT_PUBLIC_CONVEX_URL` and `CONVEX_DEPLOY_KEY`.
 2. Functions run in Dublin (`vercel.json` → `regions: ["dub1"]`), next to the database (eu-west-1).
-3. Supabase pg_cron (Phase 2/3 jobs and delayed jobs), in the SQL editor:
-   `create extension if not exists pg_cron; create extension if not exists pg_net;`
-   `select cron.schedule('jobs', '* * * * *', $$select net.http_get('https://www.meethabesha.com/api/cron', headers := jsonb_build_object('Authorization', 'Bearer <CRON_SECRET>'))$$);`
+3. Supabase pg_cron — done 2026-12-18. Migrations `0003_cron_extensions.sql` and `0004_cron_jobs.sql`:
+   job `run-scheduled-jobs` calls `/api/cron` every minute with the token from Vault secret `cron_secret`
+   (same value as Vercel's `CRON_SECRET`; change both together), and `purge-cron-history` trims
+   `cron.job_run_details` daily. Check runs with `select * from cron.job_run_details order by start_time desc limit 5;`
+   and responses in `net._http_response`.
 4. Everyone signs in again once (Convex Auth sessions were not imported).
