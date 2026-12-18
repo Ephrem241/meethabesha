@@ -251,6 +251,8 @@ export const en = {
   "pay.per.quarter": "3 months",
   "pay.per.year": "year",
   "pay.unlocks": "{credits} contact unlocks",
+  "pay.opens": "Opens {access} profiles",
+  "pay.validFor": "Valid for {period} from activation",
   "pay.pickPlan": "Choose your plan below",
   "pay.linkFirst": "To pay for a membership, first link your account (or create one). It takes a minute, then come back and pick your plan.",
   "pay.planUnavailable": "This plan isn't available any more. Please choose another one.",

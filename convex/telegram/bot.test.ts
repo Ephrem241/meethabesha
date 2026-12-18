@@ -158,6 +158,29 @@ describe("Telegram bot plans and manual payment", () => {
     expect(markup()).toContain(encodeCallback({ k: "plan", planId: plans.vip }));
   });
 
+  test("each plan says which profiles it opens and how long it lasts, like the website", async () => {
+    const t = setup();
+    await seedPlans(t);
+    await t.run(async (ctx) => {
+      const vip = (await ctx.db.query("plans").collect()).find((p) => p.code === "vip")!;
+      await ctx.db.patch(vip._id, { description: "A simple start <for> you." });
+    });
+    await send(t, tgMessage(n++, TG, "/start"));
+    const text = String(last(bodies()).text);
+    const block = (name: string) => text.split("\n\n").find((b) => b.includes(`<b>${name}</b>`))!;
+    expect(block("VIP")).toContain("<i>A simple start &lt;for&gt; you.</i>");
+    expect(block("VIP")).toContain("Opens VIP profiles");
+    expect(block("VVIP")).toContain("Opens VIP + VVIP profiles");
+    expect(block("Super VVIP")).toContain("Opens VIP + VVIP + Super VVIP profiles");
+    expect(block("VIP")).toContain("Valid for 1 month from activation");
+    expect(block("VVIP")).not.toContain("<i>");
+
+    await send(t, tgMessage(n++, { ...TG, id: 7002, language_code: "am" }, "/start"));
+    const am = String(last(bodies()).text);
+    expect(am).toContain("የሚከፍታቸው መገለጫዎች፦ VIP + VVIP");
+    expect(am).toContain("ለ1 ወር ያገለግላል");
+  });
+
   test("an unlinked user who taps a plan is asked to link first", async () => {
     const t = setup();
     const plans = await seedPlans(t);

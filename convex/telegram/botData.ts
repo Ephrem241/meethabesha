@@ -427,6 +427,8 @@ export const membership = internalQuery({
         interval: p.billingInterval,
         features: stripUnlockCounts(p.features),
         isPopular: p.isPopular,
+        description: p.description ?? null,
+        access: describeAccess(planTierOf(p)),
       }));
     return {
       linked: !!linked,

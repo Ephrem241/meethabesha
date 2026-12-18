@@ -253,6 +253,8 @@ export const am: Record<MessageKey, string> = {
   "pay.per.quarter": "3 ወር",
   "pay.per.year": "ዓመት",
   "pay.unlocks": "{credits} የአድራሻ መክፈቻዎች",
+  "pay.opens": "የሚከፍታቸው መገለጫዎች፦ {access}",
+  "pay.validFor": "ከነቃበት ቀን ጀምሮ ለ{period} ያገለግላል",
   "pay.pickPlan": "ከታች ጥቅልዎን ይምረጡ",
   "pay.linkFirst": "አባልነት ለመክፈል መጀመሪያ መለያዎን ያገናኙ (ወይም አዲስ ይፍጠሩ)። ከዚያ ተመልሰው ጥቅልዎን ይምረጡ።",
   "pay.planUnavailable": "ይህ ጥቅል አሁን አይገኝም። እባክዎ ሌላ ይምረጡ።",

@@ -272,14 +272,23 @@ function supportButton(c: Chat) {
   return url && isPublicHttps(url) ? { text: tt(c, "pay.support"), url } : null;
 }
 
-/** Every plan with its price and features, and one button per plan. */
+/** "1 month", "1 week", "3 months", "1 year" (the quarter label already carries its number). */
+function periodLabel(c: Chat, interval: string) {
+  const per = tt(c, `pay.per.${interval}` as MessageKey);
+  return interval === "quarter" ? per : `1 ${per}`;
+}
+
+/** Every plan with its price, what it opens, how long it lasts and its features, and one button per plan. */
 async function plansMessage(c: Chat) {
   const m = await c.ctx.runQuery(internal.telegram.botData.membership, { telegramUserId: c.chatId });
   if (m.plans.length === 0) return await say(c, tt(c, "pay.noPlans"), menuKeyboard(c));
   const blocks = m.plans.map((p) =>
     [
       `👇 <b>${esc(p.name)}</b>${p.isPopular ? ` · ${esc(tt(c, "pay.popular"))}` : ""}`,
+      ...(p.description ? [`<i>${esc(p.description)}</i>`] : []),
       `<b>${esc(money(p.price, p.currency))}</b>/${esc(tt(c, `pay.per.${p.interval}` as MessageKey))} · ${esc(tt(c, "pay.unlocks", { credits: p.credits }))}`,
+      `🔓 ${esc(tt(c, "pay.opens", { access: p.access }))}`,
+      `📅 ${esc(tt(c, "pay.validFor", { period: periodLabel(c, p.interval) }))}`,
       ...p.features.map((f) => `  ✓ ${esc(f)}`),
     ].join("\n"),
   );
