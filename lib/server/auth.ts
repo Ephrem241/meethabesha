@@ -126,9 +126,9 @@ export async function identityFromRequest(req: Request): Promise<Identity> {
   // (the same rule as accounts.sessionForToken).
   const now = Date.now();
   const rows = await database().exec(
-    `update "authSessions" set "expirationTime" = case when "expirationTime" - $2::double precision < $3::double precision
-       then $2::double precision + $4::double precision else "expirationTime" end
-     where "tokenHash" = $1::text and "expirationTime" > $2::double precision
+    `update "authSessions" set "expirationTime" = case when "expirationTime" - $2::text::double precision < $3::text::double precision
+       then $2::text::double precision + $4::text::double precision else "expirationTime" end
+     where "tokenHash" = $1::text and "expirationTime" > $2::text::double precision
      returning "_id", "userId"`,
     [sha256(token), String(now), String(accounts.SESSION_RENEW_MS), String(accounts.SESSION_MS)],
   );

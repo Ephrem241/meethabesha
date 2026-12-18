@@ -7,7 +7,9 @@ import { ArgumentError } from "./runtime/validate";
 export function errorBody(err: unknown): { message: string; data?: unknown } {
   if (err instanceof ConvexError) {
     const data = err.data as Value;
-    return { message: typeof data === "string" ? data : (err.message ?? "Error"), data: convexToJson(data) };
+    const message =
+      typeof data === "string" ? data : data && typeof data === "object" && typeof (data as { message?: unknown }).message === "string" ? (data as { message: string }).message : "Error";
+    return { message, data: convexToJson(data) };
   }
   if (err instanceof FunctionNotFound || err instanceof ArgumentError) return { message: err.message };
   console.error(err);

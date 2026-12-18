@@ -74,7 +74,7 @@ function schedulerFor(exec: Executor, state: RunState) {
   const schedule = async (runAt: number, ref: unknown, args: unknown = {}) => {
     const id = newId("_scheduled_functions");
     await exec(
-      `insert into "scheduledJobs" ("_id", "name", "args", "runAt", "state") values ($1::text, $2::text, $3::jsonb, $4::double precision, 'pending')`,
+      `insert into "scheduledJobs" ("_id", "name", "args", "runAt", "state") values ($1::text, $2::text, $3::text::jsonb, $4::text::double precision, 'pending')`,
       [id, nameOf(ref), JSON.stringify(args ?? {}), String(runAt)],
     );
     state.scheduled = true;
@@ -227,14 +227,14 @@ export async function processDueJobs(budgetMs = 25_000): Promise<number> {
   // Jobs whose runner died are retried.
   await db.exec(
     `update "scheduledJobs" set "state" = case when "attempts" >= ${MAX_ATTEMPTS} then 'failed' else 'pending' end
-     where "state" = 'running' and "startedAt" < $1::double precision`,
+     where "state" = 'running' and "startedAt" < $1::text::double precision`,
     [String(Date.now() - STALE_RUNNING_MS)],
   );
   while (Date.now() - started < budgetMs) {
     const jobs = await db.exec(
-      `update "scheduledJobs" set "state" = 'running', "startedAt" = $1::double precision, "attempts" = "attempts" + 1
+      `update "scheduledJobs" set "state" = 'running', "startedAt" = $1::text::double precision, "attempts" = "attempts" + 1
        where "_id" in (
-         select "_id" from "scheduledJobs" where "state" = 'pending' and "runAt" <= $1::double precision
+         select "_id" from "scheduledJobs" where "state" = 'pending' and "runAt" <= $1::text::double precision
          order by "runAt" limit ${JOB_BATCH} for update skip locked)
        returning "_id", "name", "args"`,
       [String(Date.now())],
@@ -246,7 +246,7 @@ export async function processDueJobs(budgetMs = 25_000): Promise<number> {
         try {
           const args = typeof job.args === "string" ? JSON.parse(job.args) : job.args;
           await run(job.name as string, args ?? {}, { state });
-          await db.exec(`update "scheduledJobs" set "state" = 'success', "completedAt" = $2::double precision where "_id" = $1::text`, [
+          await db.exec(`update "scheduledJobs" set "state" = 'success', "completedAt" = $2::text::double precision where "_id" = $1::text`, [
             job._id as string,
             String(Date.now()),
           ]);
@@ -254,7 +254,7 @@ export async function processDueJobs(budgetMs = 25_000): Promise<number> {
           const message = err instanceof ConvexError ? JSON.stringify(err.data) : err instanceof Error ? err.message : String(err);
           console.error(`Scheduled job ${job.name} failed:`, message);
           await db.exec(
-            `update "scheduledJobs" set "state" = 'failed', "completedAt" = $2::double precision, "error" = $3::text where "_id" = $1::text`,
+            `update "scheduledJobs" set "state" = 'failed', "completedAt" = $2::text::double precision, "error" = $3::text where "_id" = $1::text`,
             [job._id as string, String(Date.now()), message.slice(0, 2000)],
           );
         }

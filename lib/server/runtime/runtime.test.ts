@@ -138,6 +138,13 @@ describe("db", () => {
     await expect(write((db) => db.patch(contact!._id as string, { phone: "x" }))).rejects.toThrow(/nonexistent/);
   });
 
+  test("JSON columns hold any value, strings and null included", async () => {
+    for (const value of ["text", "", 0, true, null, ["a"], { a: { b: 1 } }]) {
+      const id = await write((db) => db.insert("settings", { key: `k${JSON.stringify(value)}`, value, updatedAt: 1 }));
+      expect((await write((db) => db.get(id)))?.value).toEqual(value);
+    }
+  });
+
   test("unknown fields are refused, like a schema validation error", async () => {
     await expect(write((db) => db.insert("favorites", { userId: newId("users"), profileId: newId("profiles"), createdAt: 1, nope: 1 }))).rejects.toThrow(/not in the schema/);
   });

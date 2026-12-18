@@ -66,7 +66,7 @@ export async function presignedPutUrl(storageId: string, contentType: string): P
 
 export async function recordFile(exec: Executor, id: string, size: number, contentType: string, sha256 = "") {
   await exec(
-    `insert into "files" ("_id", "contentType", "size", "sha256") values ($1::text, $2::text, $3::bigint, $4::text) on conflict ("_id") do nothing`,
+    `insert into "files" ("_id", "contentType", "size", "sha256") values ($1::text, $2::text, $3::text::bigint, $4::text) on conflict ("_id") do nothing`,
     [id, contentType, String(size), sha256],
   );
 }

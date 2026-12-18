@@ -35,11 +35,10 @@ function objectUrl(c: R2Config, storageId: string) {
 
 /** Uploads one file. Throws on failure. */
 export async function putObject(c: R2Config, storageId: string, body: ArrayBuffer, contentType: string) {
-  const res = await client(c).fetch(objectUrl(c, storageId), {
-    method: "PUT",
-    body,
-    headers: { "Content-Type": contentType },
-  });
+  // Signed separately and sent with the bytes themselves: a signed Request would carry its body
+  // as a stream, which Node sends chunked, and R2 refuses uploads without a Content-Length.
+  const signed = await client(c).sign(objectUrl(c, storageId), { method: "PUT", body, headers: { "Content-Type": contentType } });
+  const res = await fetch(signed.url, { method: "PUT", headers: signed.headers, body: new Uint8Array(body) });
   if (!res.ok) throw new Error(`R2 upload failed with HTTP ${res.status}`);
 }
 

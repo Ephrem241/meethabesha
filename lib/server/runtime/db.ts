@@ -30,15 +30,15 @@ class Params {
       case "text":
         return `$${n}::text`;
       case "number":
-        return `$${n}::double precision`;
+        return `$${n}::text::double precision`;
       case "bigint":
-        return `$${n}::bigint`;
+        return `$${n}::text::bigint`;
       case "boolean":
-        return `$${n}::boolean`;
+        return `$${n}::text::boolean`;
       case "textArray":
-        return `(case when $${n}::jsonb is null then null else array(select jsonb_array_elements_text($${n}::jsonb)) end)`;
+        return `(case when $${n}::text::jsonb is null then null else array(select jsonb_array_elements_text($${n}::text::jsonb)) end)`;
       case "json":
-        return `$${n}::jsonb`;
+        return `$${n}::text::jsonb`;
     }
   }
 }
@@ -67,9 +67,8 @@ function fromColumn(col: Column, value: unknown): unknown {
       return typeof value === "number" ? value : Number(value);
     case "bigint":
       return typeof value === "bigint" ? value : BigInt(value as string);
-    case "json":
-      return typeof value === "string" ? JSON.parse(value) : value;
     default:
+      // jsonb arrives already decoded (a JSON string value is a JS string).
       return value;
   }
 }
