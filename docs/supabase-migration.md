@@ -45,7 +45,19 @@ went over its limit (2.69 GB / 1 GB, period Dec 1–31). The database itself is 
 - [x] Phase 1 code (2026-12-18): runtime, sign-in, uploads, image delivery, browser client.
   `npm run typecheck`, `npm test` (365 convex-test tests + runtime tests on PGlite) and
   `npm run build` pass. R2 CORS set for direct browser uploads.
-- [ ] Phase 1 launch: env vars on Vercel, run against the real database, deploy (checklist below)
+- [x] Phase 1 launch (2026-12-18): tested locally against the real database, env vars on Vercel, `main` deployed.
+  www.meethabesha.com runs on Supabase + R2.
+- [x] pg_cron calls `/api/cron` every minute (one-off scheduled jobs).
+- [x] Email, Telegram, push and meeting keys copied from Convex to Vercel; Telegram webhook moved to
+  `https://www.meethabesha.com/api/h/telegram/webhook`. The bot answers.
+- [x] `npm run fn -- module:function '<json>'` replaces `npx convex run` (`scripts/run-fn.mjs`).
+- [ ] **Recurring jobs from `convex/crons.ts` are not running**: subscription expiry (`subscriptions.expireDue`,
+  every 15 min), unpaid-payment cleanup (`payments.cleanupStalePending`, hourly), photo reprocessing
+  (`photos.reprocessOutdated`), Telegram cleanup, meeting sweep and meeting retention. Until they run,
+  expired memberships keep access. Stopgap: `npm run fn -- subscriptions:expireDue`.
+- [ ] Not tested on production yet: admin panel (payment approval), password-reset email, WhatsApp (no keys set),
+  web push, server face-blur of new uploads.
+- [ ] Delete the Convex project after a few weeks of stable running (backup above).
 - [ ] Phase 2
 - [ ] Phase 3
 
@@ -91,7 +103,7 @@ After adding or removing a file in `convex/`, run `npm run codegen`.
      `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_SUPPORT_URL`,
      `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `MEETING_RESPONSE_TOKEN_SECRET`,
      `MEETING_RESPONSE_BASE_URL`, `WHATSAPP_*`.
-   - Remove `NEXT_PUBLIC_CONVEX_URL` and `CONVEX_DEPLOY_KEY`.
+   - Remove `NEXT_PUBLIC_CONVEX_URL` and `CONVEX_DEPLOY_KEY` (`CONVEX_DEPLOY_KEY` is still listed on Vercel, unused).
 2. Functions run in Dublin (`vercel.json` → `regions: ["dub1"]`), next to the database (eu-west-1).
 3. Supabase pg_cron — done 2026-12-18. Migrations `0003_cron_extensions.sql` and `0004_cron_jobs.sql`:
    job `run-scheduled-jobs` calls `/api/cron` every minute with the token from Vault secret `cron_secret`

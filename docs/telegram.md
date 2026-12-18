@@ -7,11 +7,11 @@ platform can't bypass a limit.
 ## Architecture
 
 ```
-Telegram ── POST https://<deployment>.convex.site/telegram/webhook   (secret-token header)
+Telegram ── POST https://www.meethabesha.com/api/h/telegram/webhook   (secret-token header)
    │          ├─ pre_checkout_query → validated now, answered synchronously
    │          └─ everything else    → dedupe(update_id) → per-user rate limit → scheduled processUpdate
    │                                     └─ internal functions → shared cores → Bot API
-Mini App https://<site>/tg ── Convex Auth "telegram" credentials provider (initData HMAC checked on the server)
+Mini App https://<site>/tg ── /api/auth "telegram" sign-in (initData HMAC checked on the server, lib/server/auth.ts)
    │                          → a normal session → the same public queries and mutations as the website
 Website /dashboard/settings ── pairing code → bot claims it → signed-in user confirms → link
 ```
@@ -145,8 +145,9 @@ New permissions:
 
 ## Endpoints
 
-- HTTP: `POST {CONVEX_SITE_URL}/telegram/webhook`.
-- Public Convex functions:
+- HTTP: `POST {CONVEX_SITE_URL}/telegram/webhook`, i.e. `https://www.meethabesha.com/api/h/telegram/webhook`
+  (`CONVEX_SITE_URL` is `SITE_URL` + `/api/h`; the name is kept from Convex).
+- Public functions (called through `/api/rpc`):
   - `telegram.linking.*`: `publicConfig`, `myLink`, `createLinkToken`, `confirmLink`, `cancelLink`,
     `linkFromMiniApp`, `miniAppIdentity`, `unlink`, `updateTelegramSettings`
   - `users.confirmAdult`
@@ -154,7 +155,7 @@ New permissions:
   - `reports.myBlocks`
   - `preferences.mine`, `preferences.update`
   - `telegramPayments.createStarsInvoice`, `telegramPayments.refundStars` (staff)
-- Admin Convex functions: `telegram.admin.*`
+- Admin functions: `telegram.admin.*`
   - `stats`, `accounts`, `unlinkAccount`
   - `botSettings`, `updateBotSettings`
   - `setup`, `webhookInfo`
@@ -169,17 +170,15 @@ Everything else is internal.
    - `/mybots` → your bot → **Bot Settings** → **Configure Mini App** → enable it with URL `https://<your-site>/tg`.
    - **Payments**: Telegram Stars need no payment provider for digital goods.
    - Optional: set the description, about text and profile photo in the bot settings.
-2. Set the Convex variables:
-   ```bash
-   npx convex env set --prod TELEGRAM_BOT_TOKEN "123456789:AA..."
-   npx convex env set --prod TELEGRAM_BOT_USERNAME "your_bot"
-   npx convex env set --prod TELEGRAM_WEBHOOK_SECRET "$(openssl rand -hex 32)"
-   npx convex env set --prod SITE_URL "https://<your-site>"   # must be public https for Mini App buttons
-   ```
+2. Set the variables in Vercel (project → Settings → Environment Variables, Production), then redeploy:
+   - `TELEGRAM_BOT_TOKEN` = `123456789:AA...`
+   - `TELEGRAM_BOT_USERNAME` = `your_bot`
+   - `TELEGRAM_WEBHOOK_SECRET` = output of `openssl rand -hex 32`
+   - `SITE_URL` = `https://<your-site>` (must be public https for Mini App buttons)
 3. Register the webhook: in `/admin/telegram` → **Overview** press **Register webhook** (super admin), or run
-   `npx convex run --prod telegram/admin:cliRegisterWebhook`. This calls `setWebhook` with the secret token,
+   `npm run fn -- telegram/admin:cliRegisterWebhook`. This calls `setWebhook` with the secret token,
    `setMyCommands` (English and Amharic) and `setChatMenuButton`. **Until this is done the bot doesn't answer `/start`.**
-   **Check** shows the registered URL and warns when it isn't this deployment's `CONVEX_SITE_URL/telegram/webhook`.
+   **Check** shows the registered URL and warns when it isn't `CONVEX_SITE_URL/telegram/webhook`.
 4. Set a Stars price on each plan in `/admin/plans`. A plan without one isn't sold with Stars.
 5. Test end to end.
 
@@ -191,24 +190,27 @@ change is audit-logged as a command-line change):
 
 ```bash
 # Bot: maintenance mode, profile photos in chat, Mini App buttons, extra welcome lines
-npx convex run --prod telegram/admin:cliSetBotSettings '{"maintenance":true}'
-npx convex run --prod telegram/admin:cliSetBotSettings '{"welcomeEn":"Welcome!","welcomeAm":"እንኳን ደህና መጡ!"}'
+npm run fn -- telegram/admin:cliSetBotSettings '{"maintenance":true}'
+npm run fn -- telegram/admin:cliSetBotSettings '{"welcomeEn":"Welcome!","welcomeAm":"እንኳን ደህና መጡ!"}'
 
-# Re-register the webhook, commands and Mini App button (after a deploy or a new bot token)
-npx convex run --prod telegram/admin:cliRegisterWebhook
+# Re-register the webhook, commands and Mini App button (after a new bot token or domain)
+npm run fn -- telegram/admin:cliRegisterWebhook
 ```
 
 ## Environment variables
 
-| Where | Variable | Required | Purpose |
-| --- | --- | --- | --- |
-| Convex | `TELEGRAM_BOT_TOKEN` | for Telegram | Bot API token. It is never logged. |
-| Convex | `TELEGRAM_BOT_USERNAME` | for Telegram | Deep links (`t.me/<bot>?start=…`) |
-| Convex | `TELEGRAM_WEBHOOK_SECRET` | for Telegram | Webhook authentication, 16–256 characters from `[A-Za-z0-9_-]` |
-| Convex | `SITE_URL` | yes | Mini App URL (`SITE_URL/tg`), website links in the bot |
-| Convex | `SITE_NAME` | no | Brand name in bot messages and invoices |
-| Convex | `CONVEX_SITE_URL` | automatic | Webhook URL |
-| Convex | existing `JWT_PRIVATE_KEY`, `JWKS`, `IMAGE_SIGNING_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM` | as before | Auth, signed photos, link alert emails |
+All set in Vercel (Production) and, for local runs, in `.env.local`.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `TELEGRAM_BOT_TOKEN` | for Telegram | Bot API token. It is never logged. |
+| `TELEGRAM_BOT_USERNAME` | for Telegram | Deep links (`t.me/<bot>?start=…`) |
+| `TELEGRAM_WEBHOOK_SECRET` | for Telegram | Webhook authentication, 16–256 characters from `[A-Za-z0-9_-]` |
+| `TELEGRAM_SUPPORT_URL` | no | Support button in the bot (`https://t.me/<username>`) |
+| `SITE_URL` | yes | Mini App URL (`SITE_URL/tg`), website links in the bot |
+| `SITE_NAME` | no | Brand name in bot messages and invoices |
+| `CONVEX_SITE_URL` | yes | `SITE_URL` + `/api/h`; the webhook URL is built from it |
+| `IMAGE_SIGNING_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM` | as for the website | Signed photos, link alert emails |
 
 There are no new `NEXT_PUBLIC_*` variables: the website reads the bot username from `telegram.linking.publicConfig`.
 
@@ -216,23 +218,23 @@ There are no new `NEXT_PUBLIC_*` variables: the website reads the bot username f
 
 **Before deploying**
 - [ ] `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` all pass.
-- [ ] The Convex variables above are set on the production deployment (`npx convex env list --prod`).
+- [ ] The variables above are set in Vercel (Production).
 - [ ] `SITE_URL` is the public https site URL. Telegram rejects http and localhost for Mini App buttons.
 
-**Convex**
-- [ ] `npx convex deploy` (Vercel runs `npx convex deploy --cmd 'npm run build'` with `CONVEX_DEPLOY_KEY`, unchanged).
-- [ ] The schema push succeeds. All new fields and tables are optional or new, so no migration is needed.
-- [ ] The crons are listed in the Convex dashboard: `telegram cleanup` (hourly) next to the existing ones.
+**Database**
+- [ ] Any new table or column has a SQL migration in `supabase/migrations/`, applied before the deploy.
+- [ ] Note: the hourly `telegram cleanup` cron in `convex/crons.ts` doesn't run since the move from Convex
+      (see `docs/supabase-migration.md`), so processed update ids and expired pairing codes pile up until it does.
 
 **Vercel**
-- [ ] Deploy as before. `next.config.ts` lets only `/tg` be framed, and only by `web.telegram.org`; every other page
+- [ ] Deploy by pushing to `main`. `next.config.ts` lets only `/tg` be framed, and only by `web.telegram.org`; every other page
       still sends `X-Frame-Options: DENY`.
 - [ ] Open `https://<site>/tg` in a browser. It should ask you to open it from the bot, or show a "browser preview"
       banner if you're signed in.
 
 **Telegram**
 - [ ] In @BotFather, the Mini App URL is `https://<site>/tg`.
-- [ ] **Register webhook** in `/admin/telegram` (or `npx convex run --prod telegram/admin:cliRegisterWebhook`) succeeds
+- [ ] **Register webhook** in `/admin/telegram` (or `npm run fn -- telegram/admin:cliRegisterWebhook`) succeeds
       for every step.
 - [ ] Overview → Check webhook shows the registered URL with no recent error.
 
@@ -277,7 +279,6 @@ unaffected.
 - Photos the bot sends are face-blurred and protected, but Telegram keeps its own copy, which can't be recalled if a
   profile is later unpublished. Turn off "Send profile photos" for text-only cards.
 - Live Telegram and Stars calls can't run in CI. They are covered with stubbed `fetch`, so do the smoke test
-  above on a real bot. The Convex bundle is checked by
-  `npx convex deploy`, not by `npm run build`.
+  above on a real bot.
 - "For you" match reasons are generated in English.
-- Admin analytics scan small tables. At scale, move the counters to `@convex-dev/aggregate`.
+- Admin analytics scan small tables. At scale, keep counters in a summary table or count in SQL.

@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
     "test": "vitest run",
     "test:watch": "vitest",
-    "codegen": "node scripts/offline-codegen.cjs && node scripts/gen-runtime-modules.mjs"
+    "codegen": "node scripts/offline-codegen.cjs && node scripts/gen-runtime-modules.mjs",
+    "fn": "node scripts/run-fn.mjs"
   },
   "dependencies": {
     "@auth/core": "^0.41.1",

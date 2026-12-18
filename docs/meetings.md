@@ -19,7 +19,8 @@ bot). Nothing is confirmed until both sides agree.
 4. **Member** confirms or declines a suggested time (`/dashboard/meetings/[id]`). Members can cancel any open request
    (a confirmed one until it starts).
 5. A cron (`meeting sweep`, every 10 minutes) expires unanswered requests, completes confirmed meetings 2 hours after
-   they end, and resumes stalled notifications. Admins can record **no-show**.
+   they end, and resumes stalled notifications. Admins can record **no-show**. (Since the move from Convex this cron
+   and the retention cron aren't running yet; see `docs/supabase-migration.md`.)
 
 ### Status machine (`convex/lib/meetings/status.ts`)
 
@@ -55,8 +56,8 @@ Times are stored as UTC milliseconds. Availability, blocked dates and owner prop
 (default `Africa/Addis_Ababa`) and converted with `Intl` (DST-aware: `convex/lib/meetings/time.ts`).
 
 **Double booking:** every decision that books time (owner accepts or proposes, member confirms a proposal) reads the
-profile's held intervals through the `by_profile_held` index range in the same mutation that writes the hold. Convex
-mutations are serializable, so two overlapping decisions cannot both commit; the loser gets `SLOT_TAKEN`. Pending
+profile's held intervals through the `by_profile_held` index range in the same mutation that writes the hold. Mutations
+run in serializable Postgres transactions (retried on conflict), so two overlapping decisions cannot both commit; the loser gets `SLOT_TAKEN`. Pending
 requests don't hold time; confirmed meetings and owner proposals do (plus the buffer). Taken slots are simply not offered.
 
 ## Security model
@@ -97,11 +98,11 @@ requests don't hold time; confirmed meetings and owner proposals do (plus the bu
      below."* Same dynamic URL, text *"View details"*.
 
    The URL prefix must equal `MEETING_RESPONSE_BASE_URL` (or `SITE_URL`) + `/meeting/respond/`. Wait for **Approved**.
-4. Webhook: in the Meta app → WhatsApp → Configuration, callback URL `https://<deployment>.convex.site/whatsapp/webhook`,
+4. Webhook: in the Meta app → WhatsApp → Configuration, callback URL `https://www.meethabesha.com/api/h/whatsapp/webhook`,
    verify token = `WHATSAPP_VERIFY_TOKEN`; subscribe to the **messages** field. Delivery receipts (`delivered`/`read` →
    **Delivered**, `failed` → **Failed**) and **STOP** replies (opt-out) arrive here; requests without a valid
    `X-Hub-Signature-256` are rejected.
-5. Set the Convex variables (below), then on each profile: **Admin → Profile → Meeting requests → Owner notifications**,
+5. Set the variables (below) in Vercel and redeploy, then on each profile: **Admin → Profile → Meeting requests → Owner notifications**,
    save the owner's number in international format and **record the opt-in** (how and when they agreed). WhatsApp is
    never used without a recorded opt-in, and stops automatically after an opt-out.
 
@@ -122,7 +123,10 @@ Uses the existing bot (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_
 
 Telegram reports no delivery receipts, so Telegram notifications stop at **Sent**.
 
-## Environment variables (Convex: `npx convex env set NAME value`, `--prod` for production)
+## Environment variables
+
+Set in Vercel (project → Settings → Environment Variables, Production; redeploy afterwards) and, for local runs, in
+`.env.local`.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |

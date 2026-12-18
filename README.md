@@ -5,8 +5,26 @@ age-verified profiles. Visitors preview four free samples, and members buy a VIP
 browse more profiles, see their full photos and unlock contact details. Faces are blurred for visitors and for
 profiles a member's plan doesn't include.
 
-**Stack:** Next.js 15 · TypeScript · Tailwind CSS v4 · Convex (database, auth, storage, crons) · manual bank/Telebirr
-payments with admin approval · Resend email · Vitest
+**Stack:** Next.js 15 on Vercel · TypeScript · Tailwind CSS v4 · Supabase Postgres · Cloudflare R2 (photos and
+uploads) · manual bank/Telebirr payments with admin approval · Resend email · Vitest
+
+## How the backend runs
+
+The backend code lives in [`convex/`](convex/) and is written as Convex queries, mutations and actions, but it no
+longer runs on Convex (moved December 2026, see [`docs/supabase-migration.md`](docs/supabase-migration.md)). A small
+runtime in [`lib/server/runtime/`](lib/server/runtime/) runs the same functions inside Next.js on Vercel:
+
+- `ctx.db` reads and writes Supabase Postgres (tables keep Convex's names and ids).
+- `ctx.storage` stores files in a private Cloudflare R2 bucket.
+- `ctx.auth` is our own email/username + password sign-in (sessions in `authSessions`; old passwords still work).
+- `ctx.scheduler` writes the `scheduledJobs` table. Jobs due now run right after the request; later ones run from
+  `/api/cron`, which Supabase pg_cron calls every minute.
+- The browser calls functions through `/api/rpc` with the hooks in [`lib/rpc/react.tsx`](lib/rpc/react.tsx)
+  (`useQuery`, `useMutation`, ... with the same signatures as `convex/react`).
+- HTTP routes from [`convex/http.ts`](convex/http.ts) (photos, Telegram and WhatsApp webhooks) are served under `/api/h`.
+
+The `convex` npm packages are still needed for the function definitions and types; no Convex account or deployment is.
+After adding or removing a file in `convex/`, run `npm run codegen`.
 
 ## Memberships and access
 
@@ -58,11 +76,12 @@ server**. Members with an active membership that covers the profile's category s
   anyone but staff, original or not.
 - **Reprocessing:** `BLUR_VERSION` in [`convex/lib/photos.ts`](convex/lib/photos.ts) records which algorithm made each
   derivative. Bump it when the blur changes. A cron (`photos.reprocessOutdated`) then redoes every older photo, a few at
-  a time, while the current versions stay live. Hand-placed blurs are kept.
+  a time, while the current versions stay live (this cron isn't running since the move; use bulk reprocessing). Hand-placed blurs are kept.
 - **Bulk reprocessing:** admins can reprocess everything from `/admin/profiles`. From the CLI, run
-  `npx convex run photos:reprocessAll`.
+  `npm run fn -- photos:reprocessAll`.
 
-Customers never receive raw storage URLs. Every photo is served by `GET <CONVEX_SITE_URL>/img?t=<token>`
+Customers never receive raw storage URLs. Every photo is served by `GET /api/h/img?t=<token>`, which checks the
+token and redirects to a short-lived R2 link
 ([`convex/images.ts`](convex/images.ts)):
 
 - **Preview tokens** point at a live blurred derivative. They are stable, so server rendering and link previews work.
@@ -138,7 +157,7 @@ decline or suggest another time; a suggested time needs the member's confirmatio
 - Owner links are 256-bit tokens stored only as HMACs, single-decision, expiring and revocable, served from a static page
   with no-store / no-referrer / noindex headers.
 - Each channel is delivered and retried independently; owners nobody can reach are flagged for admins, who can send a
-  manual link. Double booking is prevented inside serializable Convex mutations.
+  manual link. Double booking is prevented inside serializable (Postgres) mutations.
 - Members: `/dashboard/meetings`. Admins: `/admin/meetings` and the **Meeting requests** card on each profile.
 
 Setup (WhatsApp templates, webhook, Telegram owner links, environment variables) and the security model:
@@ -151,7 +170,7 @@ standalone display, theme `#0d0a11`, and a service worker (`public/sw.js`, regis
 `components/pwa/pwa-provider.tsx` in production only, never inside the Telegram Mini App).
 
 - **Caching is deliberately narrow.** The worker only caches hashed `/_next/static` files, the app icons and the
-  static `/offline` page. It never touches another origin (Convex data, signed photo and attachment URLs),
+  static `/offline` page. It never touches another origin (R2 photo and attachment links),
   `/_next/image`, `/admin`, `/tg` or `/api`, and it never stores page HTML. So no profile, contact, payment or
   account data is ever written to the device. Offline, page loads show `/offline`.
 - **Updates:** `/sw-version.js` changes with every build, so installed apps detect a new version and show a
@@ -166,93 +185,99 @@ standalone display, theme `#0d0a11`, and a service worker (`public/sw.js`, regis
   full-height swipe deck; search, filters and the view mode live in the URL, and scroll position is restored when
   coming back from a profile. Profile pages have a sticky "Unlock" bar with remaining credits.
 - **Photo privacy:** `ProfilePhoto` only renders this deployment's signed `/img` URLs (`lib/profile-image.ts`), and the
-  image optimizer only proxies this deployment's own Convex hosts (`next.config.ts`).
+  image optimizer only proxies this site's `/api/h/img` and R2 (`next.config.ts`).
 
 ## Getting started
 
-Requires Node 20+ and a [Convex](https://convex.dev) account.
+Requires Node 20+, the project's Supabase database URL and the R2 keys. There is one database (production): local
+runs and `npm run fn` change live data.
 
 ```bash
 npm install
-npx convex dev            # log in and create a project (writes .env.local)
-npx @convex-dev/auth      # sets up auth keys
-npx convex env set SITE_URL http://localhost:3000
-
+# .env.local: DATABASE_URL, R2_*, and the email/Telegram/push keys you need (see the table below)
+# .env.development.local: SITE_URL=http://localhost:3000, CONVEX_SITE_URL=http://localhost:3000/api/h,
+#                         NEXT_PUBLIC_SITE_URL=http://localhost:3000, APP_SECRET, IMAGE_SIGNING_SECRET
 npm run dev
 ```
 
-Then seed plans and make yourself an admin:
+Run any backend function, internal ones included, with `npm run fn` (the old `npx convex run`):
 
 ```bash
-npx convex run plans:seedDefaults
+npm run fn -- plans:seedDefaults
 # register at /register first, then:
-npx convex run users:grantRole '{"email":"you@example.com","role":"super_admin"}'
+npm run fn -- users:grantRole '{"email":"you@example.com","role":"super_admin"}'
 ```
 
-Finally, add a payment account (bank or Telebirr) in `/admin/settings` so plans can be bought.
+Add a payment account (bank or Telebirr) in `/admin/settings` so plans can be bought.
 
-Optional demo data: `npx convex run seed:demoProfiles '{"adminEmail":"you@example.com"}'`
-(remove with `npx convex run seed:removeDemoData`).
+Optional demo data: `npm run fn -- seed:demoProfiles '{"adminEmail":"you@example.com"}'`
+(remove with `npm run fn -- seed:removeDemoData`).
+
+A brand-new database starts from the SQL files in [`supabase/migrations/`](supabase/migrations/), in order.
 
 ## Scripts
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start Next.js and Convex |
-| `npm test` | Run backend tests |
+| `npm run dev` | Start the site locally |
+| `npm test` | Run backend and runtime tests (no database needed) |
 | `npm run typecheck` | Type-check the project |
 | `npm run build` | Production build |
+| `npm run fn -- <module:function> '<json args>'` | Run one backend function against `DATABASE_URL` |
+| `npm run codegen` | Regenerate `convex/_generated` and the runtime's module list after adding a file to `convex/` |
 
 ## Environment variables
 
-See [`.env.example`](.env.example).
+All server variables are set in Vercel (project settings → Environment Variables, Production) and, for local runs,
+in `.env.local` / `.env.development.local`. Changes on Vercel take effect after a redeploy.
 
-| Where | Variable | Purpose |
-| --- | --- | --- |
-| Next.js | `NEXT_PUBLIC_CONVEX_URL` | Convex deployment URL |
-| Next.js | `NEXT_PUBLIC_SITE_URL` | Public site URL |
-| Next.js | `NEXT_PUBLIC_SITE_NAME` | Brand name (optional) |
-| Convex | `SITE_URL` | Frontend URL |
-| Convex | `JWT_PRIVATE_KEY`, `JWKS` | Auth keys |
-| Convex | `IMAGE_SIGNING_SECRET` | HMAC key for signed image URLs (recommended: 32+ random characters). If unset, a key is derived from `JWT_PRIVATE_KEY`. |
-| Convex | `RESEND_API_KEY`, `EMAIL_FROM` | Email sending (payment confirmations; new-receipt alerts go to the support email set in `/admin/settings`) |
-| Convex | `SITE_NAME` | Brand name in emails, bot messages and invoices (optional) |
-| Convex | `TELEGRAM_BOT_TOKEN` | Bot token from @BotFather. Without it the bot, Mini App sign-in and Stars are off. |
-| Convex | `TELEGRAM_BOT_USERNAME` | Bot username without `@`, for `t.me` deep links |
-| Convex | `TELEGRAM_WEBHOOK_SECRET` | 16–256 characters from `A–Z a–z 0–9 _ -`. Telegram sends it with every webhook call. Without it the webhook rejects everything. |
-| Convex | `MEETING_RESPONSE_TOKEN_SECRET` | 32+ random characters. Required for meeting requests (HMAC key for owner-link hashes). |
-| Convex | `MEETING_RESPONSE_BASE_URL` | Base URL of owner links (optional; defaults to `SITE_URL`, must be https). |
-| Convex | `WHATSAPP_*` | WhatsApp Cloud API for owner notifications: access token, phone number ID, template names and language, app secret and verify token. See [`docs/meetings.md`](docs/meetings.md#environment-variables-convex-npx-convex-env-set-name-value---prod-for-production). |
-| Convex | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web push for concierge replies (`npx web-push generate-vapid-keys`). Without them the push option is hidden. |
-| Convex | `VAPID_SUBJECT` | `mailto:` contact for push services (optional; defaults to the `EMAIL_FROM` address) |
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Supabase Postgres, transaction pooler (port 6543) |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 bucket for photos and uploads |
+| `SITE_URL` | Public site URL (`https://www.meethabesha.com`) |
+| `CONVEX_SITE_URL` | Base URL of the HTTP routes: `SITE_URL` + `/api/h` (the name is kept from Convex) |
+| `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SITE_NAME` | Public site URL and brand name for the browser (optional) |
+| `APP_SECRET` | 32+ random characters; signs upload tokens |
+| `IMAGE_SIGNING_SECRET` | 32+ random characters; HMAC key for signed image URLs |
+| `CRON_SECRET` | 32+ random characters; `/api/cron` only runs for `Authorization: Bearer <CRON_SECRET>`. Must equal the Supabase Vault secret `cron_secret`. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Email sending (password resets, payment confirmations; new-receipt alerts go to the support email set in `/admin/settings`) |
+| `SITE_NAME` | Brand name in emails, bot messages and invoices (optional) |
+| `TELEGRAM_BOT_TOKEN` | Bot token from @BotFather. Without it the bot, Mini App sign-in and Stars are off. |
+| `TELEGRAM_BOT_USERNAME` | Bot username without `@`, for `t.me` deep links |
+| `TELEGRAM_WEBHOOK_SECRET` | 16–256 characters from `A–Z a–z 0–9 _ -`. Telegram sends it with every webhook call. Without it the webhook rejects everything. |
+| `TELEGRAM_SUPPORT_URL` | Support link shown in the bot (optional, `https://t.me/<username>`) |
+| `MEETING_RESPONSE_TOKEN_SECRET` | 32+ random characters. Required for meeting requests (HMAC key for owner-link hashes). |
+| `MEETING_RESPONSE_BASE_URL` | Base URL of owner links (optional; defaults to `SITE_URL`, must be https). |
+| `WHATSAPP_*` | WhatsApp Cloud API for owner notifications: access token, phone number ID, template names and language, app secret and verify token. See [`docs/meetings.md`](docs/meetings.md#environment-variables). |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web push for concierge replies (`npx web-push generate-vapid-keys`). Without them the push option is hidden. |
+| `VAPID_SUBJECT` | `mailto:` contact for push services (optional; defaults to the `EMAIL_FROM` address) |
 
 ## Deployment
 
-1. Deploy the backend with `npx convex deploy` and set the Convex variables with `npx convex env set --prod ...`.
-2. Deploy the frontend (e.g. Vercel) with build command `npx convex deploy --cmd 'npm run build'` and
-   `CONVEX_DEPLOY_KEY` set.
-3. Seed plans, create the first super admin, set prices in `/admin/plans`, and add payment accounts in
-   `/admin/settings`.
-4. After upgrading an existing deployment, backfill the membership tier fields (safe to re-run):
-   `npx convex run --prod migrations:backfillMembershipTiers`. Then check that every plan in `/admin/plans` shows a tier,
-   and verify the age of each published profile on its admin page.
-5. **After upgrading to server-side face blurring:**
-   - Don't run `migrations:removeUnblurredPhotoClaims` any more: members see unblurred photos again, so plans may
-     advertise them (edit plan features in `/admin/plans`).
-   - Existing photos stay live and are reprocessed on the server automatically within about an hour (a cron handles
-     them in batches). To start straight away, run `npx convex run --prod photos:reprocessAll`.
-   - Afterwards, check `/admin/profiles` for photos marked "need review" (no face found). They stay hidden until you
-     place the blur.
-6. **After upgrading to discovery pins** (admins pin a profile to the top or bottom of Discover), run once:
-   `npx convex run --prod migrations:backfillListRank`. It marks every existing profile as unpinned. Until it runs,
-   profiles saved before the upgrade are listed after the newer ones. Safe to re-run.
-6. **Telegram bot and Mini App:** follow the deployment checklist in
-   [`docs/telegram.md`](docs/telegram.md#deployment-checklist). In short: set the four Convex variables above, create
-   the bot and its Mini App in @BotFather (URL `https://<your-site>/tg`), run
-   `npx convex run --prod telegram/admin:cliRegisterWebhook`, and set Stars prices in `/admin/plans`.
-7. **Meeting requests:** set `MEETING_RESPONSE_TOKEN_SECRET` (and the WhatsApp variables once your templates are
-   approved), subscribe the Meta webhook to `https://<deployment>.convex.site/whatsapp/webhook`, then enable meetings
+Production is the Vercel project `meethabesha`, region `dub1` (Dublin, next to the eu-west-1 database). Pushing to
+`main` deploys it; the build command is plain `npm run build`.
+
+1. **Database changes:** add a new numbered SQL file in `supabase/migrations/` and apply it to the Supabase project
+   (SQL editor or the Supabase CLI) before deploying code that needs it. A new table in `convex/schema.ts` also needs
+   a number in `TABLE_NUMBERS` ([`lib/server/runtime/ids.ts`](lib/server/runtime/ids.ts)).
+2. **Variables:** set them in Vercel (table above), then redeploy.
+3. **Scheduler:** Supabase pg_cron calls `/api/cron` every minute (migrations `0003`/`0004`; the token is the Vault
+   secret `cron_secret`). Check runs with `select * from cron.job_run_details order by start_time desc limit 5;`.
+   The recurring jobs in [`convex/crons.ts`](convex/crons.ts) (subscription expiry, unpaid-payment cleanup, photo
+   reprocessing, Telegram cleanup, meeting sweep and retention) are **not** running yet; see
+   [`docs/supabase-migration.md`](docs/supabase-migration.md).
+4. **First setup of a fresh site:** seed plans, create the first super admin (see Getting started), set prices in
+   `/admin/plans`, and add payment accounts in `/admin/settings`.
+5. **Telegram bot and Mini App:** follow [`docs/telegram.md`](docs/telegram.md#deployment-checklist). The webhook is
+   `https://www.meethabesha.com/api/h/telegram/webhook`; register it from `/admin/telegram` or with
+   `npm run fn -- telegram/admin:cliRegisterWebhook`.
+6. **Meeting requests:** set `MEETING_RESPONSE_TOKEN_SECRET` (and the WhatsApp variables once your templates are
+   approved), subscribe the Meta webhook to `https://www.meethabesha.com/api/h/whatsapp/webhook`, then enable meetings
    and set up owner channels per profile. Full checklist: [`docs/meetings.md`](docs/meetings.md).
-8. **Web push (optional):** generate keys with `npx web-push generate-vapid-keys`, then
-   `npx convex env set --prod VAPID_PUBLIC_KEY <public>` and `npx convex env set --prod VAPID_PRIVATE_KEY <private>`
-   (optionally `VAPID_SUBJECT mailto:you@example.com`). Test the install prompt and a push on a real Android phone.
+7. **Web push (optional):** generate keys with `npx web-push generate-vapid-keys`, set `VAPID_PUBLIC_KEY` and
+   `VAPID_PRIVATE_KEY` (optionally `VAPID_SUBJECT=mailto:you@example.com`) in Vercel and redeploy. Test the install
+   prompt and a push on a real Android phone.
+
+One-off data migrations from the Convex days (`migrations:backfillMembershipTiers`, `migrations:backfillListRank`)
+are safe to re-run if in doubt: `npm run fn -- migrations:<name>`.
