@@ -34,8 +34,11 @@ export async function withRetries<T>(fn: () => Promise<T>, attempts = 6): Promis
 }
 
 function postgresDatabase(url: string): Database {
-  // `prepare: false` for Supabase's transaction pooler (port 6543).
-  const sql = postgres(url, { prepare: false, max: 5, idle_timeout: 20, connect_timeout: 15, onnotice: () => {} });
+  // For Supabase's transaction pooler (port 6543): `prepare: false`, and `max_pipeline: 1` so a connection never has
+  // a second statement in flight. With pipelining, concurrent queries and transactions on one instance left
+  // connections inside a transaction: the next `begin isolation level serializable` failed ("SET TRANSACTION
+  // ISOLATION LEVEL must be called before any query") and later statements hung until the function timed out.
+  const sql = postgres(url, { prepare: false, max: 5, max_pipeline: 1, idle_timeout: 20, connect_timeout: 15, onnotice: () => {} });
   const exec = (s: postgres.Sql | postgres.TransactionSql): Executor => async (text, params) =>
     (await s.unsafe(text, params as string[])) as unknown as Row[];
   return {
