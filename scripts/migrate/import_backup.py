@@ -2,7 +2,7 @@
 
     python -I scripts/migrate/import_backup.py <backup.zip> [--only-data | --only-files]
 
-Reads credentials from .env.migrate.local (git-ignored), never from the command line:
+Reads credentials from .env.migrate.local, or else .env.local (both git-ignored), never from the command line:
     SUPABASE_URL=https://<ref>.supabase.co
     SUPABASE_SERVICE_ROLE_KEY=...
     R2_ACCOUNT_ID=...  R2_ACCESS_KEY_ID=...  R2_SECRET_ACCESS_KEY=...  R2_BUCKET=...
@@ -14,18 +14,26 @@ rows and every storage id stays valid. Python standard library only.
 import datetime, hashlib, hmac, json, os, sys, urllib.error, urllib.parse, urllib.request, zipfile
 
 # Convex Auth tables replaced by the new login (sessions, codes, rate limits): not imported.
-SKIP = {"_tables", "_storage", "authSessions", "authRefreshTokens", "authVerificationCodes", "authVerifiers", "authRateLimits", "r2Files"}
+SKIP = {"_tables", "_storage", "authSessions", "authRefreshTokens", "authVerificationCodes", "authVerifiers", "authRateLimits", "r2Files", "aiConversations", "aiSafetyEvents"}
+# aiConversations / aiSafetyEvents: the AI assistant was removed; its old rows stay in the backup only.
 BATCH = 200
 
 
-def load_env(path=".env.migrate.local"):
+def load_env():
+    path = next((p for p in (".env.migrate.local", ".env.local") if os.path.exists(p)), None)
+    if not path:
+        sys.exit("No .env.migrate.local or .env.local with the Supabase and R2 keys.")
     env = {}
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         for line in f:
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
-                env[k.strip()] = v.strip().strip('"').strip("'")
+                env[k.strip()] = v.split(" #")[0].strip().strip('"').strip("'")
+    missing = [k for k in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET") if not env.get(k)]
+    if missing:
+        sys.exit(f"{path} is missing: {', '.join(missing)}")
+    env["SUPABASE_URL"] = env["SUPABASE_URL"].rstrip("/")
     return env
 
 
