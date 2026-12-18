@@ -8,7 +8,7 @@ import { api, internal } from "@/convex/_generated/api";
 import { identityFromRequest, signIn, signOut } from "../auth";
 import { DbImpl } from "./db";
 import { newId, TABLE_NUMBERS, tableOfId } from "./ids";
-import { FunctionNotFound, processDueJobs, run, runMutation, runQuery, withMutationCtx, type Identity } from "./runtime";
+import { FunctionNotFound, processDueJobs, processRecurringJobs, recurringJobs, run, runMutation, runQuery, withMutationCtx, type Identity } from "./runtime";
 import { setDatabase, type Database, type Executor } from "./sql";
 import { tables } from "./tables";
 import { ArgumentError } from "./validate";
@@ -23,7 +23,7 @@ let tableNames: string[] = [];
 
 beforeAll(async () => {
   pg = await PGlite.create({ extensions: { pg_trgm } });
-  for (const f of ["0001_init.sql", "0002_runtime.sql"]) {
+  for (const f of ["0001_init.sql", "0002_runtime.sql", "0005_cron_runs.sql"]) {
     await pg.exec(readFileSync(new URL(`../../../supabase/migrations/${f}`, import.meta.url), "utf8"));
   }
   tableNames = (await pg.query<{ t: string }>(`select tablename as t from pg_tables where schemaname = 'public'`)).rows.map((r) => r.t);
@@ -282,5 +282,57 @@ describe("functions", () => {
       }),
     ).rejects.toThrow();
     expect((await pg.query(`select count(*)::int as n from "scheduledJobs"`)).rows[0]).toEqual({ n: 2 });
+  });
+
+  test("recurring jobs: every job in convex/crons.ts is read with its interval", async () => {
+    const jobs = await recurringJobs();
+    expect(jobs.map((j) => [j.key, j.name, j.everyMs / 60_000])).toEqual([
+      ["expire subscriptions", "subscriptions:expireDue", 15],
+      ["cancel unpaid payments", "payments:cleanupStalePending", 60],
+      ["reprocess outdated photos", "photos:reprocessOutdated", 15],
+      ["telegram cleanup", "telegram/updates:cleanup", 60],
+      ["meeting sweep", "meetings:sweep", 10],
+      ["meeting retention", "meetings:retention", 24 * 60],
+    ]);
+  });
+
+  test("recurring jobs run once per interval, and a due one runs again", async () => {
+    const now = Date.now();
+    const [overdue, current] = await write(async (db) => {
+      const userId = await db.insert("users", { email: "m@test.local" });
+      const planId = await db.insert("plans", {
+        name: "VIP", code: "vip", tier: "VIP", price: 1, currency: "ETB", billingInterval: "month", contactAllowance: 1,
+        features: [], perks: { advancedFilters: false, prioritySupport: false }, isPopular: false, isActive: true, displayOrder: 1, updatedAt: now,
+      });
+      const sub = (end: number) => db.insert("subscriptions", {
+        userId, planId, planCode: "vip", planName: "VIP", status: "active", startDate: now - 40 * 86_400_000,
+        currentPeriodStart: now - 40 * 86_400_000, currentPeriodEnd: end, renewalDate: end, paymentProvider: "manual",
+        advancedFilters: false, updatedAt: now,
+      });
+      return [await sub(now - 60_000), await sub(now + 86_400_000)];
+    });
+    const statusOf = async (id: string) => ((await pg.query<{ status: string }>(`select status from subscriptions where "_id" = $1`, [id])).rows[0].status);
+
+    const first = await processRecurringJobs();
+    expect([...first.ran, ...first.failed].sort()).toEqual((await recurringJobs()).map((j) => j.key).sort());
+    expect(first.ran).toContain("expire subscriptions");
+    expect(await statusOf(overdue)).toBe("expired");
+    expect(await statusOf(current)).toBe("active");
+
+    // Called again a minute later: nothing is due yet, so nothing runs.
+    expect(await processRecurringJobs()).toEqual({ ran: [], failed: [] });
+
+    // 15 minutes on (less the slack), the 15-minute jobs are due again; the hourly ones are not.
+    await pg.query(`update "cronRuns" set "lastStartedAt" = "lastStartedAt" - $1`, [15 * 60_000 - 29_000]);
+    const again = await processRecurringJobs();
+    expect([...again.ran, ...again.failed].sort()).toEqual(["expire subscriptions", "reprocess outdated photos", "meeting sweep"].sort());
+    const row = (await pg.query<{ lastFinishedAt: number | null }>(`select "lastFinishedAt" from "cronRuns" where name = 'expire subscriptions'`)).rows[0];
+    expect(row.lastFinishedAt).toBeGreaterThan(now);
+  });
+
+  test("two overlapping callers never run the same recurring job twice", async () => {
+    const [a, b] = await Promise.all([processRecurringJobs(), processRecurringJobs()]);
+    const all = [...a.ran, ...a.failed, ...b.ran, ...b.failed];
+    expect(all.sort()).toEqual((await recurringJobs()).map((j) => j.key).sort());
   });
 });

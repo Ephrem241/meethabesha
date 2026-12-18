@@ -51,10 +51,9 @@ went over its limit (2.69 GB / 1 GB, period Dec 1–31). The database itself is 
 - [x] Email, Telegram, push and meeting keys copied from Convex to Vercel; Telegram webhook moved to
   `https://www.meethabesha.com/api/h/telegram/webhook`. The bot answers.
 - [x] `npm run fn -- module:function '<json>'` replaces `npx convex run` (`scripts/run-fn.mjs`).
-- [ ] **Recurring jobs from `convex/crons.ts` are not running**: subscription expiry (`subscriptions.expireDue`,
-  every 15 min), unpaid-payment cleanup (`payments.cleanupStalePending`, hourly), photo reprocessing
-  (`photos.reprocessOutdated`), Telegram cleanup, meeting sweep and meeting retention. Until they run,
-  expired memberships keep access. Stopgap: `npm run fn -- subscriptions:expireDue`.
+- [x] Recurring jobs from `convex/crons.ts` (subscription expiry, unpaid-payment cleanup, photo reprocessing,
+  Telegram cleanup, meeting sweep and retention) run from `/api/cron` on their intervals; last runs in `cronRuns`
+  (migration `0005_cron_runs.sql`).
 - [ ] Not tested on production yet: admin panel (payment approval), password-reset email, WhatsApp (no keys set),
   web push, server face-blur of new uploads.
 - [ ] Delete the Convex project after a few weeks of stable running (backup above).
@@ -89,6 +88,7 @@ Then: `python -I scripts/migrate/import_backup.py C:\Users\hp\Desktop\meet_habes
 | Files | R2 (`lib/server/runtime/storage.ts`). Uploads: `/api/upload` (up to 4 MB through the server, larger files straight to R2 with a presigned PUT). |
 | HTTP actions | `convex/http.ts`, served under `/api/h` (`/api/h/img`, `/api/h/inquiry-attachment`, `/api/h/telegram/webhook`, `/api/h/whatsapp/webhook`). |
 | Scheduler | `ctx.scheduler` writes `scheduledJobs`; jobs due now run right after the response; later ones by `/api/cron`, called every minute by Supabase pg_cron. |
+| Recurring jobs | `convex/crons.ts` is read by `/api/cron` (`processRecurringJobs` in `runtime.ts`); each job runs when its interval has passed since its last start in `cronRuns`. |
 
 After adding or removing a file in `convex/`, run `npm run codegen`.
 

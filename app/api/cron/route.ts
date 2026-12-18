@@ -1,9 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
-import { processDueJobs } from "@/lib/server/runtime/runtime";
+import { processDueJobs, processRecurringJobs } from "@/lib/server/runtime/runtime";
 
 /**
- * Runs due scheduled jobs. Called every minute by Supabase pg_cron (pg_net),
- * with `Authorization: Bearer <CRON_SECRET>`.
+ * Called every minute by Supabase pg_cron (pg_net) with
+ * `Authorization: Bearer <CRON_SECRET>`. Runs the recurring jobs from
+ * convex/crons.ts whose interval has passed, then the scheduled jobs that are
+ * due (including any the recurring jobs just scheduled).
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,8 +21,10 @@ function authorized(req: Request) {
 
 async function handle(req: Request) {
   if (!authorized(req)) return new Response("Unauthorized", { status: 401 });
-  const ran = await processDueJobs(45_000);
-  return Response.json({ ran });
+  const started = Date.now();
+  const recurring = await processRecurringJobs();
+  const ran = await processDueJobs(Math.max(5_000, 45_000 - (Date.now() - started)));
+  return Response.json({ ran, recurring });
 }
 
 export const GET = handle;

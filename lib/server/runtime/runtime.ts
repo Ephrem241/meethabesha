@@ -1,5 +1,5 @@
 import { getFunctionName } from "convex/server";
-import { ConvexError } from "convex/values";
+import { ConvexError, jsonToConvex, type JSONValue } from "convex/values";
 import { DbImpl } from "./db";
 import { newId } from "./ids";
 import { modules } from "./modules.gen";
@@ -207,6 +207,67 @@ export async function runHttp(path: string, req: Request, state: RunState): Prom
   const match = router.lookup(path, req.method === "HEAD" ? "GET" : req.method);
   if (!match) return new Response("Not found", { status: 404 });
   return match[0]._handler(actionCtx(null, state), req);
+}
+
+// Recurring jobs (convex/crons.ts).
+
+type CronSchedule = { type: string; seconds?: number; minutes?: number; hours?: number };
+type CronEntry = { name: string; args: unknown[]; schedule: CronSchedule };
+export type RecurringJob = { key: string; name: string; args: Record<string, unknown>; everyMs: number };
+
+/** A job counts as due this much before its interval is up, so minute ticks don't push it a minute later each time. */
+const CRON_SLACK_MS = 30_000;
+
+/** The recurring jobs declared in convex/crons.ts. Only `crons.interval(...)` is supported. */
+export async function recurringJobs(): Promise<RecurringJob[]> {
+  const mod = (await import("@/convex/crons")).default as unknown as { crons: Record<string, CronEntry> };
+  return Object.entries(mod.crons).map(([key, c]) => {
+    const s = c.schedule;
+    if (s.type !== "interval") throw new Error(`Cron "${key}": only crons.interval is supported, not ${s.type}.`);
+    const everyMs = ((s.seconds ?? 0) + (s.minutes ?? 0) * 60 + (s.hours ?? 0) * 3600) * 1000;
+    const args = (c.args[0] === undefined ? {} : jsonToConvex(c.args[0] as JSONValue)) as Record<string, unknown>;
+    return { key, name: c.name, args, everyMs };
+  });
+}
+
+/**
+ * Runs every recurring job whose interval has passed. Each job is claimed by
+ * one conditional upsert on "cronRuns", so concurrent callers never run the
+ * same job twice, and a job that fails is tried again at its next interval.
+ * Returns the keys of the jobs that ran.
+ */
+export async function processRecurringJobs(): Promise<{ ran: string[]; failed: string[] }> {
+  const db = database();
+  const ran: string[] = [];
+  const failed: string[] = [];
+  await Promise.all(
+    (await recurringJobs()).map(async (job) => {
+      const now = Date.now();
+      const claimed = await db.exec(
+        `insert into "cronRuns" ("name", "lastStartedAt") values ($1::text, $2::text::double precision)
+         on conflict ("name") do update set "lastStartedAt" = excluded."lastStartedAt"
+         where "cronRuns"."lastStartedAt" <= $3::text::double precision
+         returning "name"`,
+        [job.key, String(now), String(now - job.everyMs + CRON_SLACK_MS)],
+      );
+      if (!claimed.length) return;
+      let error: string | null = null;
+      try {
+        await run(job.name, job.args, { state: { scheduled: false } });
+        ran.push(job.key);
+      } catch (err) {
+        error = err instanceof ConvexError ? JSON.stringify(err.data) : err instanceof Error ? err.message : String(err);
+        console.error(`Recurring job "${job.key}" (${job.name}) failed:`, error);
+        failed.push(job.key);
+      }
+      await db.exec(`update "cronRuns" set "lastFinishedAt" = $2::text::double precision, "lastError" = $3::text where "name" = $1::text`, [
+        job.key,
+        String(Date.now()),
+        error?.slice(0, 2000) ?? null,
+      ]);
+    }),
+  );
+  return { ran, failed };
 }
 
 // Scheduled jobs.

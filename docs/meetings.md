@@ -19,8 +19,7 @@ bot). Nothing is confirmed until both sides agree.
 4. **Member** confirms or declines a suggested time (`/dashboard/meetings/[id]`). Members can cancel any open request
    (a confirmed one until it starts).
 5. A cron (`meeting sweep`, every 10 minutes) expires unanswered requests, completes confirmed meetings 2 hours after
-   they end, and resumes stalled notifications. Admins can record **no-show**. (Since the move from Convex this cron
-   and the retention cron aren't running yet; see `docs/supabase-migration.md`.)
+   they end, and resumes stalled notifications. Admins can record **no-show**.
 
 ### Status machine (`convex/lib/meetings/status.ts`)
 

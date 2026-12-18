@@ -223,8 +223,6 @@ There are no new `NEXT_PUBLIC_*` variables: the website reads the bot username f
 
 **Database**
 - [ ] Any new table or column has a SQL migration in `supabase/migrations/`, applied before the deploy.
-- [ ] Note: the hourly `telegram cleanup` cron in `convex/crons.ts` doesn't run since the move from Convex
-      (see `docs/supabase-migration.md`), so processed update ids and expired pairing codes pile up until it does.
 
 **Vercel**
 - [ ] Deploy by pushing to `main`. `next.config.ts` lets only `/tg` be framed, and only by `web.telegram.org`; every other page

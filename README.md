@@ -18,7 +18,8 @@ runtime in [`lib/server/runtime/`](lib/server/runtime/) runs the same functions 
 - `ctx.storage` stores files in a private Cloudflare R2 bucket.
 - `ctx.auth` is our own email/username + password sign-in (sessions in `authSessions`; old passwords still work).
 - `ctx.scheduler` writes the `scheduledJobs` table. Jobs due now run right after the request; later ones run from
-  `/api/cron`, which Supabase pg_cron calls every minute.
+  `/api/cron`, which Supabase pg_cron calls every minute. The same call runs the recurring jobs declared in
+  [`convex/crons.ts`](convex/crons.ts) when their interval is up (last runs in the `cronRuns` table).
 - The browser calls functions through `/api/rpc` with the hooks in [`lib/rpc/react.tsx`](lib/rpc/react.tsx)
   (`useQuery`, `useMutation`, ... with the same signatures as `convex/react`).
 - HTTP routes from [`convex/http.ts`](convex/http.ts) (photos, Telegram and WhatsApp webhooks) are served under `/api/h`.
@@ -76,7 +77,7 @@ server**. Members with an active membership that covers the profile's category s
   anyone but staff, original or not.
 - **Reprocessing:** `BLUR_VERSION` in [`convex/lib/photos.ts`](convex/lib/photos.ts) records which algorithm made each
   derivative. Bump it when the blur changes. A cron (`photos.reprocessOutdated`) then redoes every older photo, a few at
-  a time, while the current versions stay live (this cron isn't running since the move; use bulk reprocessing). Hand-placed blurs are kept.
+  a time, while the current versions stay live. Hand-placed blurs are kept.
 - **Bulk reprocessing:** admins can reprocess everything from `/admin/profiles`. From the CLI, run
   `npm run fn -- photos:reprocessAll`.
 
@@ -264,9 +265,9 @@ Production is the Vercel project `meethabesha`, region `dub1` (Dublin, next to t
 2. **Variables:** set them in Vercel (table above), then redeploy.
 3. **Scheduler:** Supabase pg_cron calls `/api/cron` every minute (migrations `0003`/`0004`; the token is the Vault
    secret `cron_secret`). Check runs with `select * from cron.job_run_details order by start_time desc limit 5;`.
-   The recurring jobs in [`convex/crons.ts`](convex/crons.ts) (subscription expiry, unpaid-payment cleanup, photo
-   reprocessing, Telegram cleanup, meeting sweep and retention) are **not** running yet; see
-   [`docs/supabase-migration.md`](docs/supabase-migration.md).
+   Each call also runs the recurring jobs in [`convex/crons.ts`](convex/crons.ts) whose interval has passed
+   (only `crons.interval` is supported). See when each last ran, and any error, with
+   `select name, to_timestamp("lastStartedAt"/1000), "lastError" from "cronRuns";`.
 4. **First setup of a fresh site:** seed plans, create the first super admin (see Getting started), set prices in
    `/admin/plans`, and add payment accounts in `/admin/settings`.
 5. **Telegram bot and Mini App:** follow [`docs/telegram.md`](docs/telegram.md#deployment-checklist). The webhook is
