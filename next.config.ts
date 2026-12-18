@@ -27,6 +27,8 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: convexHost },
       { protocol: "https", hostname: convexSiteHost },
+      // /img redirects copied photos to presigned Cloudflare R2 URLs (convex/lib/r2.ts).
+      { protocol: "https", hostname: "*.r2.cloudflarestorage.com" },
       { protocol: "http", hostname: "127.0.0.1", port: "3210" },
       { protocol: "http", hostname: "127.0.0.1", port: "3211" },
     ],

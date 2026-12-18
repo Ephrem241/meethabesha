@@ -752,4 +752,12 @@ export default defineSchema({
   })
     .index("by_request", ["requestId", "timestamp"])
     .index("by_timestamp", ["timestamp"]),
+
+  // Stored files copied to Cloudflare R2 (convex/r2.ts). /img redirects these to a signed R2 URL
+  // instead of streaming them from Convex, so photo traffic doesn't count as Convex data egress.
+  r2Files: defineTable({
+    storageId: v.id("_storage"),
+    contentType: v.string(),
+    copiedAt: v.number(),
+  }).index("by_storage", ["storageId"]),
 });

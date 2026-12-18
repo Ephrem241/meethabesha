@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { logAudit } from "./lib/audit";
+import { scheduleCopies } from "./r2";
 import { BLUR_VERSION, isOutdated, isStuck, markAllForReprocessing, queued, scheduleProcessing, without, type Photo } from "./lib/photos";
 
 /**
@@ -59,6 +60,8 @@ export const finishProcessing = internalMutation({
     await ctx.db.patch(p._id, { photos: p.photos.map((x) => (x.storageId === a.storageId ? next : x)) });
     const previous = ph.blurredStorageId;
     if (previous && previous !== next.blurredStorageId) await ctx.storage.delete(previous);
+    // Serve the photo from Cloudflare R2 from now on (no-op when R2 is not configured).
+    if (a.outcome === "ready" && a.blurredStorageId) await scheduleCopies(ctx, [a.storageId, a.blurredStorageId]);
     await logAudit(ctx, {
       action: a.outcome === "ready" ? "photo.blurred" : a.outcome === "needs_review" ? "photo.quarantined" : "photo.processing_failed",
       targetType: "profile",

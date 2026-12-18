@@ -272,3 +272,73 @@ describe("signed image URLs", () => {
     }
   });
 });
+
+describe("Cloudflare R2 delivery", () => {
+  const R2_ENV = { R2_ACCOUNT_ID: "acct123", R2_ACCESS_KEY_ID: "AKIDTEST", R2_SECRET_ACCESS_KEY: "secret-test", R2_BUCKET: "photos" };
+  function withR2<T>(fn: () => Promise<T>) {
+    Object.assign(process.env, R2_ENV);
+    return fn().finally(() => {
+      for (const k of Object.keys(R2_ENV)) delete process.env[k];
+    });
+  }
+  async function markCopied(t: T, ids: Id<"_storage">[]) {
+    await t.run(async (ctx) => {
+      for (const storageId of ids) await ctx.db.insert("r2Files", { storageId, contentType: "image/jpeg", copiedAt: Date.now() });
+    });
+  }
+
+  test("presigned URLs are stable within a window and change after it", async () => {
+    const { presignedGetUrl, PREVIEW_WINDOW_MS } = await import("./lib/r2");
+    const c = { accountId: "acct123", accessKeyId: "AKIDTEST", secretAccessKey: "secret-test", bucket: "photos" };
+    const t0 = 1_800_000_000_000 - (1_800_000_000_000 % PREVIEW_WINDOW_MS);
+    const a = await presignedGetUrl(c, "abc", PREVIEW_WINDOW_MS, t0 + 1000);
+    const b = await presignedGetUrl(c, "abc", PREVIEW_WINDOW_MS, t0 + PREVIEW_WINDOW_MS - 1000);
+    const next = await presignedGetUrl(c, "abc", PREVIEW_WINDOW_MS, t0 + PREVIEW_WINDOW_MS + 1000);
+    expect(a).toBe(b);
+    expect(next).not.toBe(a);
+    const u = new URL(a);
+    expect(u.host).toBe("acct123.r2.cloudflarestorage.com");
+    expect(u.pathname).toBe("/photos/abc");
+    expect(u.searchParams.get("X-Amz-Expires")).toBe("7200");
+    expect(u.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  test("copied previews redirect to R2; files not yet copied still stream from Convex", () =>
+    withR2(async () => {
+      const w = await world();
+      const sample = await w.t.query(api.profiles.get, { id: w.sample });
+      const url = sample!.photoUrls[0];
+
+      const streamed = await fetchImage(w.t, url);
+      expect(streamed.status).toBe(200);
+      expect(await bodyBytes(streamed)).toEqual(await storedBytes(w.t, w.samplePhoto.blurred));
+
+      await markCopied(w.t, [w.samplePhoto.blurred, w.samplePhoto.original]);
+      const res = await fetchImage(w.t, url);
+      expect(res.status).toBe(302);
+      expect(res.headers.get("cache-control")).toMatch(/^public, max-age=\d+$/);
+      const location = new URL(res.headers.get("location")!);
+      expect(location.host).toBe("acct123.r2.cloudflarestorage.com");
+      expect(location.pathname).toBe(`/photos/${w.samplePhoto.blurred}`);
+    }));
+
+  test("R2 copies don't bypass authorization: forged and revoked requests are still refused", () =>
+    withR2(async () => {
+      const w = await world();
+      const ids = Object.values(w.photos).flatMap((p) => [p.original, p.blurred]);
+      await markCopied(w.t, ids);
+      for (const c of MEMBERSHIP_TIERS) {
+        const forged = await signImageGrant({ kind: "p", profileId: w.profiles[c], storageId: w.photos[c].original });
+        expect((await fetchImage(w.t, imageUrl(forged))).status).toBe(404);
+      }
+      // A member original redirects privately, and stops once the membership ends.
+      const member = w.members.SUPER_VVIP;
+      const res = await member.as.query(api.images.originals, { profileIds: [w.profiles.VIP], bucket: bucket() });
+      const orig = res[w.profiles.VIP][0];
+      const ok = await fetchImage(w.t, orig);
+      expect(ok.status).toBe(302);
+      expect(ok.headers.get("cache-control")).toMatch(/^private/);
+      await expireSubscriptions(w.t, member.id);
+      expect((await fetchImage(w.t, orig)).status).toBe(404);
+    }));
+});
