@@ -38,12 +38,13 @@ function InstallAppCard() {
 }
 
 /**
- * Concierge reply notifications (Super VVIP inquiries). Uses real Web Push
+ * Device notifications for every member: meeting request updates, plus
+ * concierge replies for members with profile inquiries. Uses real Web Push
  * when this device and the server support it (works with the app closed);
  * otherwise falls back to notifications while a tab is open.
  */
-function InquiryNotificationsCard() {
-  const show = useQuery(api.profileInquiries.showMyProfileInquiries, {});
+function NotificationsCard() {
+  const inquiries = useQuery(api.profileInquiries.showMyProfileInquiries, {}) ?? false;
   const push = usePush();
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -52,18 +53,18 @@ function InquiryNotificationsCard() {
     setSupported(typeof Notification !== "undefined");
     setOn(browserNotificationsEnabled());
   }, []);
-  if (!show) return null;
+  const what = inquiries ? "meeting request updates and concierge replies" : "meeting request updates";
   if (push.available) {
     return (
       <Card className="mt-5">
-        <h2 className="font-display text-xl">Concierge notifications</h2>
+        <h2 className="font-display text-xl">Notifications</h2>
         <div className="mt-4">
           <Switch
             id="push-notifications"
             checked={push.enabled}
             disabled={busy || push.loading}
             label="Push notifications on this device"
-            description="Get an alert when our admin team replies to a profile inquiry, even when the app is closed. Message text is never included."
+            description={`Get an alert on this device for ${what}, even when the app is closed. Names and message text are never included.`}
             onCheckedChange={async (next) => {
               setBusy(true);
               try {
@@ -87,14 +88,18 @@ function InquiryNotificationsCard() {
   }
   return (
     <Card className="mt-5">
-      <h2 className="font-display text-xl">Concierge notifications</h2>
+      <h2 className="font-display text-xl">Notifications</h2>
       <div className="mt-4">
         <Switch
-          id="inquiry-notifications"
+          id="browser-notifications"
           checked={on}
           disabled={!supported}
-          label="Browser notifications for concierge replies"
-          description={supported ? "Get notified on this device when our admin team replies to a profile inquiry. Message text is never shown." : "This browser does not support notifications."}
+          label="Browser notifications"
+          description={
+            supported
+              ? `Get notified on this device for ${what} while the site is open in a tab. Names and message text are never shown.`
+              : "This browser does not support notifications."
+          }
           onCheckedChange={async (next) => {
             if (!next) {
               setBrowserNotificationsPref(false);
@@ -175,7 +180,7 @@ export default function SettingsPage() {
 
       <TelegramLinkCard />
 
-      <InquiryNotificationsCard />
+      <NotificationsCard />
 
       <InstallAppCard />
 

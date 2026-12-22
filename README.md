@@ -176,10 +176,11 @@ standalone display, theme `#0d0a11`, and a service worker (`public/sw.js`, regis
   account data is ever written to the device. Offline, page loads show `/offline`.
 - **Updates:** `/sw-version.js` changes with every build, so installed apps detect a new version and show a
   "Reload" toast.
-- **Install:** Android/Chrome shows an install sheet from the second visit (dismissible for 30 days), and Settings
-  has an "Install app" button.
-- **Web push** (concierge replies only): members opt in per device under Settings. Payloads are generic ("New
-  concierge reply") and never include message text. One push per burst of replies; expired subscriptions are
+- **Install:** Android/Chrome shows an install sheet a few seconds into the first visit (dismissible for 14 days),
+  and Settings and the account menu have an "Install app" button.
+- **Web push** (meeting request updates and concierge replies): every member can opt in per device under
+  Settings → Notifications. Payloads are generic ("Meeting request update", "New concierge reply") and never
+  include names or message text. One push per burst of replies; expired subscriptions are
   removed automatically; sign-out and account closure remove the device. Needs the `VAPID_*` variables below.
 - **Phones:** a floating bottom navigation (Home, Discover, Saved, Plans, Account) whose height is the `--nav-h` CSS
   variable. It hides while typing and on the full-screen concierge chat. Discover has a two-column grid and a
@@ -251,7 +252,7 @@ in `.env.local` / `.env.development.local`. Changes on Vercel take effect after 
 | `MEETING_RESPONSE_TOKEN_SECRET` | 32+ random characters. Required for meeting requests (HMAC key for owner-link hashes). |
 | `MEETING_RESPONSE_BASE_URL` | Base URL of owner links (optional; defaults to `SITE_URL`, must be https). |
 | `WHATSAPP_*` | WhatsApp Cloud API for owner notifications: access token, phone number ID, template names and language, app secret and verify token. See [`docs/meetings.md`](docs/meetings.md#environment-variables). |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web push for concierge replies (`npx web-push generate-vapid-keys`). Without them the push option is hidden. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web push for meeting updates and concierge replies (`npx web-push generate-vapid-keys`). Without them the push option is hidden. |
 | `VAPID_SUBJECT` | `mailto:` contact for push services (optional; defaults to the `EMAIL_FROM` address) |
 
 ## Deployment
