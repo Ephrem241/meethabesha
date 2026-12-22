@@ -9,8 +9,11 @@ import { Button } from "@/components/ui/button";
 import { canInstall, captureInstallPrompt, clearInstallPrompt, inTelegramWebview, isStandalone, onInstallChange, promptInstall } from "@/lib/pwa";
 import { siteConfig } from "@/lib/site";
 
-const VISITS_KEY = "pwa-visits";
 const DISMISS_KEY = "pwa-install-dismissed";
+/** How long "Not now" hides the install sheet. */
+const DISMISS_MS = 14 * 86_400_000;
+/** Seconds on the site before the sheet appears, so it doesn't cover the first screen. */
+const SHOW_AFTER_MS = 8000;
 
 function read(key: string) {
   try {
@@ -34,8 +37,11 @@ export function useCanInstall() {
 
 /**
  * Registers the service worker (production only, never in the Telegram Mini
- * App), announces new versions, and offers installation on Android after a
- * second visit. Mounted in the public site layout only.
+ * App), announces new versions, and offers installation when the browser
+ * allows it (Chrome, Edge, Samsung Internet). Capturing the browser's install
+ * event hides Chrome's own install bar, so this sheet must show on the first
+ * visit too, or Android users are never offered the app. Mounted in the
+ * public site layout only.
  */
 export function PwaProvider() {
   const installable = useCanInstall();
@@ -54,9 +60,6 @@ export function PwaProvider() {
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
 
-    const visits = Number(read(VISITS_KEY) ?? "0") + 1;
-    write(VISITS_KEY, String(visits));
-
     let cleanupSw = () => {};
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       cleanupSw = registerServiceWorker();
@@ -68,13 +71,12 @@ export function PwaProvider() {
     };
   }, []);
 
-  // Offer installation from the second visit on, unless dismissed in the last 30 days.
+  // Offer installation a few seconds in, unless "Not now" was chosen recently.
   useEffect(() => {
     if (!installable || isStandalone()) return;
-    const visits = Number(read(VISITS_KEY) ?? "0");
     const dismissed = Number(read(DISMISS_KEY) ?? "0");
-    if (visits < 2 || Date.now() - dismissed < 30 * 86_400_000) return;
-    const id = setTimeout(() => setShowSheet(true), 2500);
+    if (Date.now() - dismissed < DISMISS_MS) return;
+    const id = setTimeout(() => setShowSheet(true), SHOW_AFTER_MS);
     return () => clearTimeout(id);
   }, [installable]);
 
@@ -143,6 +145,7 @@ function registerServiceWorker() {
   };
 
   let timer: ReturnType<typeof setInterval> | undefined;
+  let onVisible = () => {};
   navigator.serviceWorker
     .register("/sw.js", { scope: "/", updateViaCache: "none" })
     .then((reg) => {
@@ -156,9 +159,10 @@ function registerServiceWorker() {
       });
       // Long-lived standalone sessions: look for a new version hourly and when the app comes back.
       timer = setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
-      document.addEventListener("visibilitychange", () => {
+      onVisible = () => {
         if (document.visibilityState === "visible") reg.update().catch(() => {});
-      });
+      };
+      document.addEventListener("visibilitychange", onVisible);
     })
     .catch(() => {
       // Registration failure leaves the site working as a normal website.
@@ -167,5 +171,6 @@ function registerServiceWorker() {
   return () => {
     navigator.serviceWorker.removeEventListener("controllerchange", onController);
     if (timer) clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVisible);
   };
 }

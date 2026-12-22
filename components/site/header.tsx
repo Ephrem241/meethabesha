@@ -2,16 +2,18 @@
 
 import { useAuthActions, useQuery } from "@/lib/rpc/react";
 import * as DM from "@radix-ui/react-dropdown-menu";
-import { CalendarHeart, Gem, Heart, LayoutDashboard, LogOut, MessageCircleQuestion, Settings, Shield, Unlock, User } from "lucide-react";
+import { CalendarHeart, Download, Gem, Heart, LayoutDashboard, LogOut, MessageCircleQuestion, Settings, Shield, Unlock, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { UnreadBadge } from "@/components/inquiries/inquiry-status";
+import { useCanInstall } from "@/components/pwa/pwa-provider";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import { useInquiryNotifications, useInquiryUnread } from "@/hooks/use-inquiry-notifications";
 import { useMeetingNotifications, useMeetingUnread } from "@/hooks/use-meeting-notifications";
 import { useForgetPushDevice } from "@/hooks/use-push";
 import { useViewer } from "@/hooks/use-viewer";
+import { promptInstall } from "@/lib/pwa";
 import { cn, initials } from "@/lib/utils";
 import { Logo } from "./logo";
 
@@ -102,6 +104,7 @@ function AccountMenu({ name, isStaff }: { name: string; isStaff: boolean }) {
   const meetingUnread = useMeetingUnread();
   const unread = inquiryUnread + meetingUnread;
   const showInquiries = useQuery(api.profileInquiries.showMyProfileInquiries, {}) ?? false;
+  const installable = useCanInstall();
   const item = "flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm outline-none transition data-[highlighted]:bg-ivory/8 [&_svg]:size-4 [&_svg]:text-muted data-[highlighted]:[&_svg]:text-gold";
   return (
     <DM.Root>
@@ -135,6 +138,9 @@ function AccountMenu({ name, isStaff }: { name: string; isStaff: boolean }) {
           )}
           <DM.Item className={item} onSelect={() => router.push("/dashboard/favorites")}><Heart /> Favorites</DM.Item>
           <DM.Item className={item} onSelect={() => router.push("/dashboard/settings")}><Settings /> Settings</DM.Item>
+          {installable && (
+            <DM.Item className={item} onSelect={() => void promptInstall()}><Download /> Install app</DM.Item>
+          )}
           {isStaff && (
             <>
               <DM.Separator className="my-1 h-px bg-line" />
