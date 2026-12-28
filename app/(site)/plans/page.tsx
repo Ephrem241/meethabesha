@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { api } from "@/convex/_generated/api";
 import { tryFetchQuery } from "@/lib/convex-server";
 import { pageMetadata } from "@/lib/seo";
+import { getSiteTexts } from "@/lib/site-texts";
 import { PlansClient } from "./plans-client";
 
 export const metadata: Metadata = pageMetadata({
@@ -21,9 +22,10 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
  */
 export default async function PlansPage({ searchParams }: Props) {
   const sp = await searchParams;
-  const plans = await tryFetchQuery(api.plans.listActive, {});
+  const [plans, t] = await Promise.all([tryFetchQuery(api.plans.listActive, {}), getSiteTexts()]);
   return (
     <PlansClient
+      intro={{ eyebrow: t["plans.eyebrow"], title: t["plans.title"], body: t["plans.body"] }}
       highlighted={one(sp.plan)}
       premiumRedirect={one(sp.reason) === "premium"}
       next={one(sp.next)}

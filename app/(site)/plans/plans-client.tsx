@@ -6,6 +6,7 @@ import Link from "next/link";
 import { PlanCard } from "@/components/profile/plan-card";
 import { TierBadge } from "@/components/profile/tier-badge";
 import { ChristmasLights, Snowfall } from "@/components/site/christmas";
+import { GoldText } from "@/components/site/rich-text";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
@@ -16,11 +17,14 @@ import type { PublicPlan } from "@/lib/types";
 import { cn, formatDate, formatMoney, intervalLabel } from "@/lib/utils";
 
 export function PlansClient({
+  intro,
   highlighted,
   premiumRedirect,
   next,
   initialPlans,
 }: {
+  /** Editable in /admin/texts. */
+  intro: { eyebrow: string; title: string; body: string };
   highlighted: string | null;
   premiumRedirect: boolean;
   next: string | null;
@@ -52,14 +56,14 @@ export function PlansClient({
         </div>
         <p className="eyebrow flex items-center justify-center gap-3">
           <span className="h-px w-8 bg-gradient-to-l from-gold to-transparent" aria-hidden />
-          Membership
+          {intro.eyebrow}
           <span className="h-px w-8 bg-gradient-to-r from-gold to-transparent" aria-hidden />
         </p>
         <h1 className="mt-3 font-display text-4xl leading-tight sm:text-[3.2rem]">
-          Choose your <span className="text-gradient-gold italic">membership</span>
+          <GoldText text={intro.title} />
         </h1>
         <p className="mt-4 leading-relaxed text-muted">
-          Each membership opens its own profiles and every level below it. Unlocks are counted per unique profile — reopening someone you&apos;ve unlocked is always free.
+          {intro.body}
         </p>
       </div>
 

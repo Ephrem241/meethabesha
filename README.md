@@ -96,6 +96,14 @@ token and redirects to a short-lived R2 link
 
 Every request is re-authorized against the live database, so revoking access takes effect immediately.
 
+## Site texts
+
+Admins and super admins edit the website's words in `/admin/texts`: the home page, FAQ, plans page introduction, footer,
+and the safety, privacy and terms pages. List entries (FAQ questions, steps, reasons) can be added, reordered and
+deleted, and every text can be reset to its original wording. The originals are in
+[`convex/lib/siteTexts.ts`](convex/lib/siteTexts.ts); only changes are stored (in `settings`), and saving one refreshes
+the cached pages. Page titles and descriptions for search engines are still set in the code.
+
 ## Payments
 
 Customers pick a plan, transfer the amount to one of the payment accounts shown at checkout, and upload a receipt

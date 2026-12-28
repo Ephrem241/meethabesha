@@ -1,7 +1,9 @@
+import { revalidateTag } from "next/cache";
 import { convexToJson, jsonToConvex, type JSONValue, type Value } from "convex/values";
 import { identityFromRequest } from "@/lib/server/auth";
 import { afterResponse, errorBody, noStore } from "@/lib/server/respond";
 import { run, type RunState } from "@/lib/server/runtime/runtime";
+import { SITE_TEXTS_TAG } from "@/lib/site-texts";
 
 /**
  * Calls public backend functions for the browser (replaces the Convex client
@@ -25,6 +27,8 @@ async function one(call: Call, identity: Awaited<ReturnType<typeof identityFromR
       state,
       expect: onlyQueries ? "query" : call.kind,
     });
+    // The public pages are cached: show a changed text right away.
+    if (!onlyQueries && call.kind === "mutation" && call.path.startsWith("siteTexts:")) revalidateTag(SITE_TEXTS_TAG);
     return { ok: true as const, value: convexToJson(value as Value) };
   } catch (err) {
     return { ok: false as const, error: errorBody(err) };

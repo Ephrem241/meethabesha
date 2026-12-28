@@ -1,6 +1,7 @@
 import { EyeOff, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { siteConfig } from "@/lib/site";
+import { getSiteTexts } from "@/lib/site-texts";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 
@@ -11,7 +12,8 @@ const COLS = [
   { title: "Trust", wide: true, links: [{ href: "/safety", label: "Safety & consent" }, { href: "/removal-request", label: "Correct or remove a profile" }, { href: "/privacy", label: "Privacy policy" }, { href: "/terms", label: "Terms of service" }] },
 ];
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const t = await getSiteTexts();
   return (
     <footer className="relative overflow-hidden bg-midnight-2 pb-nav">
       <div className="h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" aria-hidden />
@@ -21,14 +23,14 @@ export function SiteFooter() {
         <div className="col-span-2 sm:col-span-3 md:col-span-1">
           <Logo />
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted md:max-w-xs">
-            Verified, consent-first profiles. Adults only (21+). Every profile is created by our team with the permission of the person shown.
+            {t["footer.about"]}
           </p>
           <ul className="mt-5 flex flex-wrap gap-2 text-xs">
             <li className="inline-flex items-center gap-1.5 rounded-full bg-ivory/[0.05] px-3 py-1.5 text-ivory/80 ring-1 ring-line">
-              <ShieldCheck className="size-3.5 text-success" /> Consent verified
+              <ShieldCheck className="size-3.5 text-success" /> {t["footer.badgeConsent"]}
             </li>
             <li className="inline-flex items-center gap-1.5 rounded-full bg-ivory/[0.05] px-3 py-1.5 text-ivory/80 ring-1 ring-line">
-              <EyeOff className="size-3.5 text-gold" /> Faces blurred for visitors
+              <EyeOff className="size-3.5 text-gold" /> {t["footer.badgeBlur"]}
             </li>
             <li className="inline-flex items-center rounded-full bg-rose/15 px-3 py-1.5 font-semibold text-[#ff8db6] ring-1 ring-rose/30">21+</li>
           </ul>
@@ -49,7 +51,7 @@ export function SiteFooter() {
       <div className="relative border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-col items-center gap-1.5 px-4 py-5 text-center text-xs text-muted sm:flex-row sm:justify-between sm:px-6 sm:py-6 sm:text-left">
           <p>© {new Date().getFullYear()} {siteConfig.name}. All rights reserved.</p>
-          <p>21+ only · Prices in Ethiopian Birr (ETB)</p>
+          <p>{t["footer.note"]}</p>
         </div>
       </div>
     </footer>

@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
 import { formatDateTime } from "@/lib/utils";
 
-const TYPES = ["profile", "plan", "payment", "subscription", "user", "report", "removal_request", "settings", "meeting"];
+const TYPES = ["profile", "plan", "payment", "subscription", "user", "report", "removal_request", "settings", "text", "meeting"];
 
 export default function AuditLogsPage() {
   const [targetType, setTargetType] = useState("");

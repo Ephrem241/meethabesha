@@ -1,3 +1,9 @@
+import { cn } from "@/lib/utils";
+
+/** Typography of long texts, also used by the preview in /admin/texts. */
+export const PROSE =
+  "space-y-6 text-[15.5px] leading-[1.8] text-ivory/75 [&_a:hover]:underline [&_a]:text-gold [&_a]:underline-offset-4 [&_h2]:mt-12 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-3 [&_h2]:font-display [&_h2]:text-2xl [&_h2]:text-ivory [&_h2]:before:h-5 [&_h2]:before:w-0.5 [&_h2]:before:rounded-full [&_h2]:before:bg-gradient-to-b [&_h2]:before:from-gold-soft [&_h2]:before:to-gold [&_h2]:before:content-[''] [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_li]:marker:text-gold [&_strong]:text-ivory [&_ul]:space-y-2.5";
+
 export function ProsePage({ eyebrow, title, updated, children }: { eyebrow: string; title: string; updated?: string; children: React.ReactNode }) {
   return (
     <div className="relative">
@@ -12,7 +18,7 @@ export function ProsePage({ eyebrow, title, updated, children }: { eyebrow: stri
           <h1 className="mt-4 font-display text-4xl leading-tight sm:text-[3.4rem]">{title}</h1>
           {updated && <p className="mt-4 text-sm text-muted">Last updated {updated}</p>}
         </header>
-        <div className="mt-10 space-y-6 text-[15.5px] leading-[1.8] text-ivory/75 [&_a:hover]:underline [&_a]:text-gold [&_a]:underline-offset-4 [&_h2]:mt-12 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-3 [&_h2]:font-display [&_h2]:text-2xl [&_h2]:text-ivory [&_h2]:before:h-5 [&_h2]:before:w-0.5 [&_h2]:before:rounded-full [&_h2]:before:bg-gradient-to-b [&_h2]:before:from-gold-soft [&_h2]:before:to-gold [&_h2]:before:content-[''] [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_li]:marker:text-gold [&_strong]:text-ivory [&_ul]:space-y-2.5">
+        <div className={cn("mt-10", PROSE)}>
           {children}
         </div>
       </article>

@@ -55,6 +55,8 @@ import type * as lib_r2 from "../lib/r2.js";
 import type * as lib_rateLimit from "../lib/rateLimit.js";
 import type * as lib_reportReasons from "../lib/reportReasons.js";
 import type * as lib_settings from "../lib/settings.js";
+import type * as lib_siteTextPages from "../lib/siteTextPages.js";
+import type * as lib_siteTexts from "../lib/siteTexts.js";
 import type * as lib_social from "../lib/social.js";
 import type * as lib_storage from "../lib/storage.js";
 import type * as lib_subscriptions from "../lib/subscriptions.js";
@@ -87,6 +89,7 @@ import type * as pushSend from "../pushSend.js";
 import type * as reports from "../reports.js";
 import type * as seed from "../seed.js";
 import type * as settings from "../settings.js";
+import type * as siteTexts from "../siteTexts.js";
 import type * as subscriptions from "../subscriptions.js";
 import type * as support from "../support.js";
 import type * as telegram_admin from "../telegram/admin.js";
@@ -159,6 +162,8 @@ import type * as whatsapp_webhook from "../whatsapp/webhook.js";
 "lib/rateLimit": typeof lib_rateLimit,
 "lib/reportReasons": typeof lib_reportReasons,
 "lib/settings": typeof lib_settings,
+"lib/siteTextPages": typeof lib_siteTextPages,
+"lib/siteTexts": typeof lib_siteTexts,
 "lib/social": typeof lib_social,
 "lib/storage": typeof lib_storage,
 "lib/subscriptions": typeof lib_subscriptions,
@@ -191,6 +196,7 @@ import type * as whatsapp_webhook from "../whatsapp/webhook.js";
 "reports": typeof reports,
 "seed": typeof seed,
 "settings": typeof settings,
+"siteTexts": typeof siteTexts,
 "subscriptions": typeof subscriptions,
 "support": typeof support,
 "telegram/admin": typeof telegram_admin,

@@ -26,6 +26,7 @@ export const modules: Record<string, () => Promise<Record<string, unknown>>> = {
   "reports": () => import("@/convex/reports"),
   "seed": () => import("@/convex/seed"),
   "settings": () => import("@/convex/settings"),
+  "siteTexts": () => import("@/convex/siteTexts"),
   "subscriptions": () => import("@/convex/subscriptions"),
   "support": () => import("@/convex/support"),
   "telegram/admin": () => import("@/convex/telegram/admin"),

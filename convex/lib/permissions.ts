@@ -29,6 +29,8 @@ export const PERMISSIONS = {
   "customers.manage": ["admin", "super_admin"],
   "reports.manage": ["moderator", "admin", "super_admin"],
   "settings.manage": ["super_admin"],
+  // Website texts (/admin/texts).
+  "content.manage": ["admin", "super_admin"],
   "admins.manage": ["super_admin"],
   "audit.read": ["admin", "super_admin"],
   // Super VVIP profile inquiry inbox: read, reply, assign and change status.

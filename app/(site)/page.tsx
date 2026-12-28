@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
-import { ArrowRight, BadgeCheck, Compass, EyeOff, FileCheck2, Gem, HeartHandshake, Lock, MessageCircle, ShieldCheck, UserCheck } from "lucide-react";
+import { ArrowRight, BadgeCheck, Compass, EyeOff, FileCheck2, Gem, HeartHandshake, Lock, MessageCircle, ShieldCheck, UserCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { Faq, FAQ_ITEMS } from "@/components/home/faq";
+import { Faq } from "@/components/home/faq";
 import { FeaturedProfiles } from "@/components/home/featured";
 import { HeroStats } from "@/components/home/hero-stats";
 import { PlansPreview } from "@/components/home/plans-preview";
+import { GoldText } from "@/components/site/rich-text";
 import { Button } from "@/components/ui/button";
 import { SectionErrorBoundary } from "@/components/ui/error-boundary";
 import { Reveal } from "@/components/ui/reveal";
 import { SectionHeading } from "@/components/ui/section-heading";
+import type { TextItem } from "@/convex/lib/siteTexts";
 import { pageMetadata } from "@/lib/seo";
 import { siteConfig } from "@/lib/site";
+import { getSiteTexts } from "@/lib/site-texts";
 
 export const metadata: Metadata = pageMetadata({
   title: `${siteConfig.name} — Habesha & Ethiopian Online Dating`,
@@ -20,33 +23,26 @@ export const metadata: Metadata = pageMetadata({
   absoluteTitle: true,
 });
 
-const STEPS = [
-  { icon: Compass, title: "Preview for free", body: "Look through hand-picked sample profiles — no account needed. Faces are blurred in previews." },
-  { icon: Gem, title: "Choose a membership", body: "VIP opens VIP profiles, VVIP adds VVIP, and Super VVIP opens them all — each with a set number of contact unlocks." },
-  { icon: Lock, title: "Unlock a contact", body: "Found someone worth knowing? Use one unlock to reveal the contact details they chose to share." },
-  { icon: MessageCircle, title: "Connect directly", body: "Call or message on WhatsApp straight away. Reopening an unlocked profile is always free." },
-];
+// Icons of the editable lists (texts: convex/lib/siteTexts.ts). Extra entries go round again.
+const STEP_ICONS = [Compass, Gem, Lock, MessageCircle];
+const WHY_ICONS = [UserCheck, BadgeCheck, HeartHandshake, Gem];
+const TRUST_ICONS = [FileCheck2, EyeOff, Lock, ShieldCheck, HeartHandshake];
 
-const WHY = [
-  { icon: UserCheck, title: "Curated, not crowded", body: "Every profile is created and reviewed by our team. No bots, no fake accounts, no spam." },
-  { icon: BadgeCheck, title: "Clear verification", body: "A verified badge means our moderators checked the person's identity and details." },
-  { icon: HeartHandshake, title: "Respect built in", body: "People choose what to share and can ask for changes or removal at any time." },
-  { icon: Gem, title: "Simple pricing", body: "Transparent memberships in Birr. You always see your remaining unlocks and expiry date." },
-];
+const withIcons = (items: TextItem[], icons: LucideIcon[]) => items.map((item, i) => ({ ...item, icon: icons[i % icons.length] }));
 
-const CONSENT = [
-  { icon: FileCheck2, t: "Documented consent for every profile", d: "Source and date recorded before publication." },
-  { icon: EyeOff, t: "Faces blurred for visitors", d: "Faces are blurred automatically in public previews. Members see full photos of the profiles their membership includes." },
-  { icon: Lock, t: "Contact details stay private", d: "Never shown publicly — only revealed after a member unlocks." },
-  { icon: ShieldCheck, t: "Adults only", d: "Every profile subject is age-checked as 21 or older." },
-  { icon: HeartHandshake, t: "Correction & removal on request", d: "Anyone featured can ask us to update or remove their profile." },
-];
+/** JSON-LD for a script tag. "<" is escaped so a text can't close the tag. */
+const jsonLd = (data: unknown) => ({ __html: JSON.stringify(data).replace(/</g, "\\u003c") });
 
-export default function HomePage() {
+export default async function HomePage() {
+  const t = await getSiteTexts();
+  const steps = withIcons(t["steps.items"], STEP_ICONS);
+  const why = withIcons(t["why.items"], WHY_ICONS);
+  const trust = withIcons(t["trust.items"], TRUST_ICONS);
+  const faq = t["faq.items"];
   const faqJsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: FAQ_ITEMS.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    mainEntity: faq.map((f) => ({ "@type": "Question", name: f.title, acceptedAnswer: { "@type": "Answer", text: f.body } })),
   };
   const siteJsonLd = [
     {
@@ -69,20 +65,20 @@ export default function HomePage() {
         <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 md:pt-16 lg:pb-24 lg:pt-20">
           <div className="mx-auto flex max-w-3xl animate-fade-up flex-col items-center text-center">
             <p className="inline-flex items-center gap-2 rounded-full bg-ivory/[0.05] px-3.5 py-1.5 text-xs font-medium text-ivory/85 ring-1 ring-gold/25">
-              <ShieldCheck className="size-3.5 shrink-0 text-success" /> <span lang="am">ከመረጧቸው ሞዴሎች ጋር, በመረጡት ቦታ እና ሰዓት</span>
+              <ShieldCheck className="size-3.5 shrink-0 text-success" /> <span lang={/[\u1200-\u137f]/.test(t["hero.badge"]) ? "am" : undefined}>{t["hero.badge"]}</span>
             </p>
             <h1 className="mt-6 font-display text-[2.75rem] leading-[1.02] sm:text-6xl lg:text-[4.5rem]">
-              Find Your Perfect <span className="text-gradient-gold block italic">Habesha Companion</span>
+              <GoldText text={t["hero.title"]} className="block" />
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-ivory/70">
-              Discover an exclusive collection of refined Models. Each meeting is private, personal, and crafted for those who value discretion and true quality.
+              {t["hero.body"]}
             </p>
             <div className="mt-8 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
               <Button asChild size="lg">
-                <Link href="/profiles">Explore profiles <ArrowRight /></Link>
+                <Link href="/profiles">{t["hero.primaryButton"]} <ArrowRight /></Link>
               </Button>
               <Button asChild size="lg" variant="outline">
-                <Link href="/plans"><Gem /> View memberships</Link>
+                <Link href="/plans"><Gem /> {t["hero.secondaryButton"]}</Link>
               </Button>
             </div>
             <div className="mt-10 w-full">
@@ -98,9 +94,9 @@ export default function HomePage() {
           <Reveal>
             <SectionHeading
               align="left"
-              eyebrow="Free preview"
-              title={<>Sample <span className="text-gradient-gold italic">profiles</span></>}
-              description="Hand-picked by our team and free to view. Choose a plan to see everyone."
+              eyebrow={t["samples.eyebrow"]}
+              title={<GoldText text={t["samples.title"]} />}
+              description={t["samples.body"]}
               action={
                 <Button asChild variant="link" className="text-sm">
                   <Link href="/plans">See all profiles <ArrowRight /></Link>
@@ -113,13 +109,13 @@ export default function HomePage() {
       </section>
 
       {/* How it works */}
-      <section id="how-it-works" className="relative scroll-mt-20 overflow-hidden">
+      {steps.length > 0 && <section id="how-it-works" className="relative scroll-mt-20 overflow-hidden">
         <div className="pointer-events-none absolute -right-40 top-10 size-96 rounded-full bg-rose/10 blur-3xl" aria-hidden />
         <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24">
-          <Reveal><SectionHeading eyebrow="How it works" title="From hello to a real conversation" /></Reveal>
+          <Reveal><SectionHeading eyebrow={t["steps.eyebrow"]} title={<GoldText text={t["steps.title"]} />} /></Reveal>
           <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
-            {STEPS.map((s, i) => (
-              <li key={s.title}>
+            {steps.map((s, i) => (
+              <li key={i}>
                 <Reveal delay={i * 0.08} className="surface relative h-full p-6 transition duration-300 hover:-translate-y-1 hover:border-gold/25">
                   <div className="flex items-center justify-between">
                     <span className="relative grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-rose/30 to-gold/10 text-gold ring-1 ring-gold/25"><s.icon className="size-5" /></span>
@@ -132,7 +128,7 @@ export default function HomePage() {
             ))}
           </ol>
         </div>
-      </section>
+      </section>}
 
       {/* Membership */}
       <section className="relative overflow-hidden border-y border-line bg-midnight-2">
@@ -141,9 +137,9 @@ export default function HomePage() {
         <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24">
           <Reveal>
             <SectionHeading
-              eyebrow="Membership"
-              title={<>Plans that fit <span className="text-gradient-gold italic">how you connect</span></>}
-              description="Each level opens its own profiles and every level below it. Prices in Ethiopian Birr."
+              eyebrow={t["membership.eyebrow"]}
+              title={<GoldText text={t["membership.title"]} />}
+              description={t["membership.body"]}
             />
           </Reveal>
           <div className="mt-14"><SectionErrorBoundary what="plans"><PlansPreview /></SectionErrorBoundary></div>
@@ -158,24 +154,24 @@ export default function HomePage() {
             <div className="pointer-events-none absolute -bottom-32 left-10 size-72 rounded-full bg-gold/10 blur-3xl" />
             <div className="relative grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-14">
               <div>
-                <p className="eyebrow">Verification & privacy</p>
+                <p className="eyebrow">{t["trust.eyebrow"]}</p>
                 <h2 className="mt-3 font-display text-3xl leading-tight sm:text-[2.6rem]">
-                  Consent isn&apos;t a checkbox. <span className="text-gradient-gold italic">It&apos;s the foundation.</span>
+                  <GoldText text={t["trust.title"]} />
                 </h2>
                 <p className="mt-5 leading-relaxed text-ivory/70">
-                  Before any profile goes live, our team records the person&apos;s documented permission to publish their photos and share their contact details. They can withdraw it at any time, and their details disappear from the platform.
+                  {t["trust.body"]}
                 </p>
                 <Button asChild variant="outline" className="mt-7">
-                  <Link href="/safety">Read our safety commitments</Link>
+                  <Link href="/safety">{t["trust.button"]}</Link>
                 </Button>
               </div>
               <ul className="grid gap-2.5 self-center">
-                {CONSENT.map((x) => (
-                  <li key={x.t} className="flex gap-4 rounded-2xl bg-midnight/50 p-4 ring-1 ring-line backdrop-blur transition hover:ring-gold/25">
+                {trust.map((x, i) => (
+                  <li key={i} className="flex gap-4 rounded-2xl bg-midnight/50 p-4 ring-1 ring-line backdrop-blur transition hover:ring-gold/25">
                     <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-success/10 text-success ring-1 ring-success/25"><x.icon className="size-4" /></span>
                     <div>
-                      <div className="font-medium">{x.t}</div>
-                      <div className="text-sm text-muted">{x.d}</div>
+                      <div className="font-medium">{x.title}</div>
+                      <div className="text-sm text-muted">{x.body}</div>
                     </div>
                   </li>
                 ))}
@@ -184,29 +180,29 @@ export default function HomePage() {
           </div>
         </Reveal>
 
-        <div className="mt-16 lg:mt-20">
-          <Reveal><SectionHeading eyebrow={`Why ${siteConfig.name}`} title="Designed for meaningful connections" /></Reveal>
+        {why.length > 0 && <div className="mt-16 lg:mt-20">
+          <Reveal><SectionHeading eyebrow={t["why.eyebrow"]} title={<GoldText text={t["why.title"]} />} /></Reveal>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {WHY.map((w, i) => (
-              <Reveal key={w.title} delay={i * 0.08} className="group h-full rounded-[1.4rem] bg-ivory/[0.02] p-6 ring-1 ring-line transition hover:bg-ivory/[0.04] hover:ring-gold/25">
+            {why.map((w, i) => (
+              <Reveal key={i} delay={i * 0.08} className="group h-full rounded-[1.4rem] bg-ivory/[0.02] p-6 ring-1 ring-line transition hover:bg-ivory/[0.04] hover:ring-gold/25">
                 <w.icon className="size-6 text-gold transition group-hover:scale-110" />
                 <h3 className="mt-5 font-display text-lg">{w.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{w.body}</p>
               </Reveal>
             ))}
           </div>
-        </div>
+        </div>}
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="scroll-mt-20 border-t border-line bg-midnight-2">
+      {faq.length > 0 && <section id="faq" className="scroll-mt-20 border-t border-line bg-midnight-2">
         <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:py-24">
-          <Reveal><SectionHeading eyebrow="FAQ" title="Questions, answered" /></Reveal>
-          <div className="mt-10"><Faq /></div>
+          <Reveal><SectionHeading eyebrow={t["faq.eyebrow"]} title={<GoldText text={t["faq.title"]} />} /></Reveal>
+          <div className="mt-10"><Faq items={faq} /></div>
         </div>
-      </section>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }} />
+      </section>}
+      {faq.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(faqJsonLd)} />}
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(siteJsonLd)} />
     </>
   );
 }
