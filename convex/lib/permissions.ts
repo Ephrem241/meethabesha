@@ -18,6 +18,8 @@ export const PERMISSIONS = {
   "contacts.read": ["admin", "super_admin"],
   "contacts.write": ["admin", "super_admin"],
   "plans.manage": ["super_admin"],
+  // Discounts on membership prices (/admin/discounts). Regular prices need plans.manage.
+  "discounts.manage": ["admin", "super_admin"],
   "payments.read": ["admin", "super_admin"],
   "payments.review": ["admin", "super_admin"],
   "payments.manage": ["super_admin"],

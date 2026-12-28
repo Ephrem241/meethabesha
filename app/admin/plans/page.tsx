@@ -6,6 +6,7 @@ import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { TagInput } from "@/components/admin/tag-input";
+import { priceTone } from "@/components/profile/plan-price";
 import { TierBadge } from "@/components/profile/tier-badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -84,7 +85,8 @@ export default function AdminPlansPage() {
                 </div>
                 {canManage && <Button size="icon" variant="ghost" onClick={() => edit(p)} aria-label={`Edit ${p.name}`}><Pencil /></Button>}
               </div>
-              <div className="mt-4 font-display text-3xl">{formatMoney(p.price, p.currency)}<span className="text-sm text-muted"> / {intervalLabel(p.billingInterval)}</span></div>
+              <div className="mt-4 font-display text-3xl"><span className={priceTone(p.tier)}>{formatMoney(p.price, p.currency)}</span><span className="text-sm text-muted"> / {intervalLabel(p.billingInterval)}</span></div>
+              {p.discount && p.salePrice !== null && <p className="mt-1 text-sm text-success">Now {formatMoney(p.salePrice, p.currency)} with “{p.discount.title}” (-{p.discount.percent}%)</p>}
               <p className="mt-1 text-sm">{p.contactAllowance} contact unlocks{p.starsPrice ? ` · ${p.starsPrice} ⭐ in Telegram` : ""}</p>
               <p className="mt-1 text-sm text-gold">Opens {describeAccess(p.tier) || "no profiles"}</p>
               <p className="mt-1 text-xs text-muted">{p.perks.advancedFilters ? "Advanced filters" : "Standard filters"} · {p.perks.prioritySupport ? "Priority support" : "Standard support"}</p>

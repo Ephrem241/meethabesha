@@ -49,6 +49,7 @@ There are exactly three membership tiers, and access is cumulative:
   downgraded members keep their unlock history, and get the details back (without spending another unlock) when they
   re-subscribe.
 - Super admins edit prices, durations and allowances in `/admin/plans` (one plan per tier).
+- Admins and super admins post discounts in `/admin/discounts` (see [Discounts](#discounts)).
 - Admins see how many unlocks (credits) every current member has left in `/admin/credits`, fewest first, with search and
   filters for members who are running low or have none left. They can also adjust a balance there; changes are
   audit-logged.
@@ -117,6 +118,16 @@ Inside Telegram, plans are paid with **Telegram Stars** (Telegram requires Stars
 Apps). Stars payments use the same `payments`, `subscriptions` and `contactCredits` records and the same activation
 code, so tiers, allowances and billing periods are identical. Each Telegram charge id is processed once. A charge that
 doesn't match its invoice is refunded automatically. Super admins set a Stars price per plan in `/admin/plans`.
+
+## Discounts
+
+Admins and super admins create, edit, pause and delete discounts in `/admin/discounts`. A discount has a title, a
+percentage (1–90), the memberships it covers (or all) and an optional start and end. While it runs, the website, the
+Telegram bot and the Mini App show the old price crossed out next to the new one, and new payments (bank, Telebirr and
+Stars) are created with the lower amount. Prices are rounded to a whole Birr or Star. Discounts don't add up: the largest
+one that covers a plan applies. Payments already started keep their amount, but a customer whose unfinished bank payment
+is dearer than the current price gets a new one at the lower price. The rules are in
+[`convex/lib/discounts.ts`](convex/lib/discounts.ts); discounts are stored in `settings`, so no migration is needed.
 
 ## Telegram bot and Mini App
 

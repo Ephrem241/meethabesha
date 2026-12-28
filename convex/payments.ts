@@ -6,6 +6,7 @@ import { activeAccounts } from "./paymentAccounts";
 import { planTierOf } from "./lib/access";
 import { logAudit } from "./lib/audit";
 import { activateSubscriptionForPayment, markRefunded } from "./lib/billing";
+import { currentPrice } from "./lib/discounts";
 import { emailConfigured, sendEmail } from "./lib/email";
 import { requirePermission, requireUser } from "./lib/permissions";
 import { enforceRateLimit } from "./lib/rateLimit";
@@ -84,8 +85,10 @@ export async function startPayment(
       p.status === "pending" &&
       !p.proofSubmittedAt &&
       !p.processedAt &&
-      // A Stars invoice is bound to its price and payer; manual checkouts keep their original terms.
-      (opts.provider === "manual" || (p.amount === opts.amount && p.currency === opts.currency && p.telegramUserId === opts.telegramUserId)),
+      p.currency === opts.currency &&
+      // A Stars invoice is bound to its price and payer. Manual checkouts keep their original terms,
+      // unless the plan costs less now (a discount started): then the customer gets the lower price.
+      (opts.provider === "manual" ? p.amount <= opts.amount : p.amount === opts.amount && p.telegramUserId === opts.telegramUserId),
   );
   if (reusable) return reusable;
 
@@ -132,7 +135,7 @@ export const start = mutation({
     if ((await activeAccounts(ctx)).length === 0) {
       throw new ConvexError({ code: "PAYMENTS_DISABLED", message: "Payments are not available yet. Please try again later." });
     }
-    const p = await startPayment(ctx, user, plan, { provider: "manual", amount: plan.price, currency: plan.currency });
+    const p = await startPayment(ctx, user, plan, { provider: "manual", amount: (await currentPrice(ctx, plan)).price, currency: plan.currency });
     return { reference: p.reference };
   },
 });

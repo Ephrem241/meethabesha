@@ -3,24 +3,30 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { planTierOf } from "./lib/access";
 import { logAudit } from "./lib/audit";
+import { liveDiscounts, pricePlan, type Discount } from "./lib/discounts";
 import { requirePermission } from "./lib/permissions";
 import { stripUnlockCounts } from "./lib/planFeatures";
 import { accessibleCategories, TIER_LABEL, tierRank, type MembershipTier } from "./lib/tiers";
 import { billingInterval, membershipTier } from "./lib/validators";
 
-function publicPlan(p: Doc<"plans">) {
+function publicPlan(p: Doc<"plans">, live: Discount[]) {
   const tier = planTierOf(p);
+  const now = pricePlan(p, live);
   return {
     _id: p._id,
     name: p.name,
     code: p.code,
     description: p.description ?? "",
-    price: p.price,
+    // What the customer pays now. With a discount running, `originalPrice` is the regular price.
+    price: now.price,
+    originalPrice: now.originalPrice,
+    discount: now.discount,
     currency: p.currency,
     billingInterval: p.billingInterval,
     contactAllowance: p.contactAllowance,
     // Telegram Stars price (purchases inside Telegram). Null: not sold with Stars.
-    starsPrice: p.starsPrice ?? null,
+    starsPrice: now.starsPrice,
+    originalStarsPrice: now.originalStarsPrice,
     features: stripUnlockCounts(p.features),
     perks: { advancedFilters: p.perks.advancedFilters, prioritySupport: p.perks.prioritySupport },
     // Membership tier this plan sells, and the profile categories it opens (cumulative).
@@ -49,7 +55,8 @@ export const listActive = query({
       .query("plans")
       .withIndex("by_active_order", (q) => q.eq("isActive", true))
       .collect();
-    return rows.sort(byTier).map(publicPlan);
+    const live = await liveDiscounts(ctx);
+    return rows.sort(byTier).map((p) => publicPlan(p, live));
   },
 });
 
@@ -58,9 +65,14 @@ export const listAll = query({
   handler: async (ctx) => {
     await requirePermission(ctx, "dashboard.read");
     const rows = (await ctx.db.query("plans").withIndex("by_order").collect()).sort(byTier);
+    const live = await liveDiscounts(ctx);
     return await Promise.all(
       rows.map(async (p) => ({
-        ...publicPlan(p),
+        ...publicPlan(p, live),
+        // Staff see and edit the regular prices; `salePrice` is what customers pay while a discount runs.
+        price: p.price,
+        starsPrice: p.starsPrice ?? null,
+        salePrice: pricePlan(p, live).discount ? pricePlan(p, live).price : null,
         isActive: p.isActive,
         updatedAt: p.updatedAt,
         activeSubscribers: (

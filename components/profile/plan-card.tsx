@@ -2,13 +2,14 @@ import { CalendarClock, Check, Lock, Sparkles } from "lucide-react";
 import { MEMBERSHIP_TIERS, TIER_LABEL, type MembershipTier } from "@/convex/lib/tiers";
 import type { PublicPlan } from "@/lib/types";
 import { cn, formatMoney, intervalLabel } from "@/lib/utils";
+import { DiscountPill, priceTone } from "./plan-price";
 import { TierBadge } from "./tier-badge";
 
 /** Accent bar along the top of each plan card, by tier. */
 const ACCENT: Record<MembershipTier, string> = {
   VIP: "from-transparent via-ivory/60 to-transparent",
-  VVIP: "from-transparent via-gold to-transparent",
-  SUPER_VVIP: "from-rose via-gold-soft to-gold",
+  VVIP: "from-transparent via-rose-hover to-transparent",
+  SUPER_VVIP: "from-transparent via-gold to-transparent",
 };
 
 export function PlanCard({
@@ -54,9 +55,16 @@ export function PlanCard({
         <div className="mt-6 rounded-2xl bg-midnight/60 p-4 ring-1 ring-gold/15">{summary}</div>
       ) : (
       <>
-      <div className="mt-6 flex items-baseline gap-1.5">
+      {plan.originalPrice !== null && plan.discount && (
+        <p className="mt-6 flex items-center gap-2">
+          <span className="sr-only">Regular price</span>
+          <s className="text-lg text-muted">{formatMoney(plan.originalPrice, plan.currency)}</s>
+          <DiscountPill percent={plan.discount.percent} />
+        </p>
+      )}
+      <div className={cn("flex items-baseline gap-1.5", plan.discount ? "mt-2" : "mt-6")}>
         {currency && <span className="text-sm font-medium text-ivory/60">{currency}</span>}
-        <span className="font-display text-5xl leading-none tracking-tight">{amount}</span>
+        <span className={cn("font-display text-5xl leading-none tracking-tight", priceTone(plan.tier))}>{amount}</span>
         <span className="text-sm text-muted">/ {intervalLabel(plan.billingInterval)}</span>
       </div>
       <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">

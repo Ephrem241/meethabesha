@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ContactDetails, type Contact } from "@/components/profile/contact-details";
 import { PlanCard } from "@/components/profile/plan-card";
+import { planButtonVariant } from "@/components/profile/plan-price";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/misc";
@@ -259,7 +260,7 @@ function PlansInDialog({ next, category }: { next: string; category: MembershipT
             plan={p}
             compact
             action={
-              <Button asChild size="sm" variant={p.isPopular ? "primary" : "secondary"} className="w-full">
+              <Button asChild size="sm" variant={planButtonVariant(p.tier)} className="w-full">
                 <Link href={`/checkout?plan=${encodeURIComponent(p.code)}&next=${encodeURIComponent(next)}`}>Choose {p.name}</Link>
               </Button>
             }

@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PlanCard } from "@/components/profile/plan-card";
+import { PlanPrice } from "@/components/profile/plan-price";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
@@ -15,7 +16,7 @@ import { describeAccess, tierRank } from "@/convex/lib/tiers";
 import { useViewer } from "@/hooks/use-viewer";
 import { errorMessage } from "@/lib/errors";
 import { planActionLabel } from "@/lib/membership";
-import { formatDate, formatMoney, intervalLabel } from "@/lib/utils";
+import { cn, formatDate, formatMoney, intervalLabel } from "@/lib/utils";
 import { AccountsList, CopyBox, StepTitle } from "./[ref]/checkout-client";
 import { CheckoutSteps } from "./checkout-steps";
 
@@ -115,7 +116,8 @@ export function StartCheckout() {
                 <Row k="Profiles included" v={describeAccess(plan.tier)} />
                 <Row k="Contact unlocks" v={String(plan.contactAllowance)} />
                 <Row k="Duration" v={`1 ${intervalLabel(plan.billingInterval)}`} />
-                <Row k="Total" v={formatMoney(plan.price, plan.currency)} strong />
+                {plan.discount && <Row k="Discount" v={`${plan.discount.title} (-${plan.discount.percent}%)`} />}
+                <Row k="Total" v={<PlanPrice plan={plan} />} strong />
               </div>
             }
           />
@@ -200,11 +202,11 @@ function GuestPay({ plan, planQuery }: { plan: Plan; planQuery: string }) {
   );
 }
 
-function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
+function Row({ k, v, strong }: { k: string; v: React.ReactNode; strong?: boolean }) {
   return (
     <div className="flex justify-between gap-4">
       <span className="text-muted">{k}</span>
-      <span className={strong ? "font-display text-lg" : "font-medium"}>{v}</span>
+      <span className={cn("text-right", strong ? "font-display text-lg" : "font-medium")}>{v}</span>
     </div>
   );
 }

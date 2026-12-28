@@ -3,6 +3,7 @@ export const modules: Record<string, () => Promise<Record<string, unknown>>> = {
   "admin": () => import("@/convex/admin"),
   "adminHome": () => import("@/convex/adminHome"),
   "adminProfiles": () => import("@/convex/adminProfiles"),
+  "discounts": () => import("@/convex/discounts"),
   "favorites": () => import("@/convex/favorites"),
   "images": () => import("@/convex/images"),
   "imaging/engine": () => import("@/convex/imaging/engine"),

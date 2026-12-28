@@ -4,6 +4,7 @@ import { useQuery } from "@/lib/rpc/react";
 import { Check, Info, Landmark, Lock, RefreshCcw, ShieldCheck, Snowflake } from "lucide-react";
 import Link from "next/link";
 import { PlanCard } from "@/components/profile/plan-card";
+import { DiscountBanner, planButtonVariant, PlanPrice } from "@/components/profile/plan-price";
 import { TierBadge } from "@/components/profile/tier-badge";
 import { ChristmasLights, Snowfall } from "@/components/site/christmas";
 import { GoldText } from "@/components/site/rich-text";
@@ -14,7 +15,7 @@ import { describeAccess, MEMBERSHIP_TIERS, TIER_LABEL } from "@/convex/lib/tiers
 import { useViewer } from "@/hooks/use-viewer";
 import { planActionLabel } from "@/lib/membership";
 import type { PublicPlan } from "@/lib/types";
-import { cn, formatDate, formatMoney, intervalLabel } from "@/lib/utils";
+import { cn, formatDate, intervalLabel } from "@/lib/utils";
 
 export function PlansClient({
   intro,
@@ -98,6 +99,8 @@ export function PlansClient({
         </div>
       )}
 
+      <DiscountBanner plans={plans} className="mb-12" />
+
       {plans === undefined ? (
         <div className="grid gap-6 md:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[30rem] rounded-[1.75rem]" />)}</div>
       ) : plans.length === 0 ? (
@@ -116,7 +119,7 @@ export function PlansClient({
                     paymentsClosed ? (
                       <Button className="w-full" size="lg" variant="secondary" disabled>Opening soon</Button>
                     ) : (
-                      <Button asChild className="w-full" size="lg" variant={p.isPopular ? "primary" : "secondary"}>
+                      <Button asChild className="w-full" size="lg" variant={planButtonVariant(p.tier)}>
                         <Link href={checkoutHref(p.code)}>
                           {isCurrent && <RefreshCcw />} {planActionLabel(p.name, p.tier, current?.tier)}
                         </Link>
@@ -160,7 +163,7 @@ export function PlansClient({
 /** Side-by-side summary of the active plans (tablet and up). Uses only the plans' own data. */
 function ComparisonTable({ plans }: { plans: PublicPlan[] }) {
   const rows: { label: string; cell: (p: PublicPlan) => React.ReactNode }[] = [
-    { label: "Price", cell: (p) => <span className="font-display text-lg">{formatMoney(p.price, p.currency)}</span> },
+    { label: "Price", cell: (p) => <PlanPrice plan={p} className="text-lg" /> },
     { label: "Duration", cell: (p) => `1 ${intervalLabel(p.billingInterval)}` },
     { label: "Contact unlocks", cell: (p) => <span className="text-gradient-gold font-display text-xl">{p.contactAllowance}</span> },
     ...MEMBERSHIP_TIERS.map((c) => ({
@@ -211,7 +214,7 @@ function ComparisonTable({ plans }: { plans: PublicPlan[] }) {
 function MobileComparison({ plans }: { plans: PublicPlan[] }) {
   const cols = { gridTemplateColumns: `minmax(0,1.3fr) repeat(${plans.length}, minmax(0,1fr))` };
   const rows: { label: string; cell: (p: PublicPlan) => React.ReactNode }[] = [
-    { label: "Price", cell: (p) => <span className="text-[13px]">{formatMoney(p.price, p.currency)}</span> },
+    { label: "Price", cell: (p) => <PlanPrice plan={p} className="text-[13px]" /> },
     { label: "Unlocks", cell: (p) => <span className="text-gradient-gold font-display text-lg">{p.contactAllowance}</span> },
     ...MEMBERSHIP_TIERS.map((c) => ({
       label: `${TIER_LABEL[c]} profiles`,

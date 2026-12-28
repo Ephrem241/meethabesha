@@ -10,10 +10,13 @@ import { useTelegram, useTelegramBackButton } from "@/components/tg/telegram-pro
 import { TgButton, TgCard, TgHeader, TgNotice, TgSkeleton } from "@/components/tg/ui";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { describeAccess } from "@/convex/lib/tiers";
+import { describeAccess, type MembershipTier } from "@/convex/lib/tiers";
 import { parseError } from "@/lib/errors";
 import { siteConfig } from "@/lib/site";
 import { cn, formatDate, formatMoney, intervalLabel } from "@/lib/utils";
+
+/** Price color by tier, on the Mini App's own palette: VVIP burgundy, Super VVIP gold. */
+const TG_PRICE_TONE: Record<MembershipTier, string> = { VIP: "text-tg-ink", VVIP: "text-tg-burgundy", SUPER_VVIP: "text-tg-gold" };
 
 /**
  * 7. Membership. Inside Telegram, plans are paid with Telegram Stars (verified
@@ -105,18 +108,22 @@ export default function TgMembership() {
                       <p className="text-sm text-tg-muted">{t("membership.opens", { access: describeAccess(p.tier) })}</p>
                     </div>
                     <div className="text-right">
-                      <div className="font-display text-2xl">{formatMoney(p.price, p.currency)}</div>
+                      {p.originalPrice !== null && p.discount && (
+                        <div className="text-sm text-tg-muted"><s>{formatMoney(p.originalPrice, p.currency)}</s> <span className="font-semibold text-tg-success">-{p.discount.percent}%</span></div>
+                      )}
+                      <div className={cn("font-display text-2xl", TG_PRICE_TONE[p.tier ?? "VIP"])}>{formatMoney(p.price, p.currency)}</div>
                       <div className="text-xs text-tg-muted">{intervalLabel(p.billingInterval)}</div>
-                      {p.starsPrice && <div className="mt-1 flex items-center justify-end gap-1 text-sm font-medium text-tg-gold"><Star className="size-3.5 fill-current" /> {p.starsPrice}</div>}
+                      {p.starsPrice && <div className="mt-1 flex items-center justify-end gap-1 text-sm font-medium text-tg-gold"><Star className="size-3.5 fill-current" /> {p.originalStarsPrice !== null && <s className="font-normal text-tg-muted">{p.originalStarsPrice}</s>} {p.starsPrice}</div>}
                     </div>
                   </div>
+                  {p.discount && <p className="mt-3 text-sm font-medium text-tg-success">{p.discount.title}</p>}
                   <ul className="mt-4 space-y-1.5 text-sm text-tg-ink-2">
                     <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-tg-success" /> {t("tg.membership.unlocks", { credits: p.contactAllowance })}</li>
                     {p.features.slice(0, 3).map((f) => <li key={f} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-tg-success" /> {f}</li>)}
                   </ul>
                   <div className="mt-5 flex flex-col gap-2">
                     {p.starsPrice && inTelegram && (
-                      <TgButton size="lg" variant={p.isPopular ? "gold" : "primary"} loading={busy === p._id} disabled={!link?.linked} onClick={() => payStars(p._id)}>
+                      <TgButton size="lg" variant={p.tier === "SUPER_VVIP" ? "gold" : p.tier === "VVIP" ? "primary" : "soft"} loading={busy === p._id} disabled={!link?.linked} onClick={() => payStars(p._id)}>
                         <Star className="fill-current" /> {t("tg.membership.payStars")} · {p.starsPrice}
                       </TgButton>
                     )}

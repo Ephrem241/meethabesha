@@ -255,6 +255,11 @@ async function howItWorks(c: Chat) {
 const esc = (s: string) => s.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch]!);
 const money = (amount: number, currency: string) => `${amount.toLocaleString("en-US")} ${currency === "ETB" ? "Birr" : currency}`;
 
+/** "<s>199 Birr</s> 159 Birr" while a discount runs, otherwise just the price. HTML. */
+function priceHtml(p: { price: number; originalPrice: number | null; currency: string }) {
+  return `${p.originalPrice === null ? "" : `<s>${esc(money(p.originalPrice, p.currency))}</s> `}<b>${esc(money(p.price, p.currency))}</b>`;
+}
+
 /** HTML-formatted message. Every dynamic value must go through `esc`. */
 async function sayHtml(c: Chat, html: string, keyboard?: ReplyMarkup, protect = false) {
   return await api(c, "sendMessage", {
@@ -286,7 +291,8 @@ async function plansMessage(c: Chat) {
     [
       `👇 <b>${esc(p.name)}</b>${p.isPopular ? ` · ${esc(tt(c, "pay.popular"))}` : ""}`,
       ...(p.description ? [`<i>${esc(p.description)}</i>`] : []),
-      `<b>${esc(money(p.price, p.currency))}</b>/${esc(tt(c, `pay.per.${p.interval}` as MessageKey))} · ${esc(tt(c, "pay.unlocks", { credits: p.credits }))}`,
+      ...(p.discount ? [`🏷 <b>${esc(p.discount.title)}</b> · -${p.discount.percent}%`] : []),
+      `${priceHtml(p)}/${esc(tt(c, `pay.per.${p.interval}` as MessageKey))} · ${esc(tt(c, "pay.unlocks", { credits: p.credits }))}`,
       `🔓 ${esc(tt(c, "pay.opens", { access: p.access }))}`,
       `📅 ${esc(tt(c, "pay.validFor", { period: periodLabel(c, p.interval) }))}`,
       ...p.features.map((f) => `  ✓ ${esc(f)}`),
@@ -317,7 +323,7 @@ async function choosePlan(c: Chat, planId: Id<"plans">) {
   for (let i = 0; i < methodButtons.length; i += 2) methodRows.push(methodButtons.slice(i, i + 2));
   await sayHtml(
     c,
-    `✅ <b>${esc(plan.name)}</b> ${esc(tt(c, "pay.selected"))}\n<b>${esc(money(plan.price, plan.currency))}</b>/${esc(tt(c, `pay.per.${plan.interval}` as MessageKey))}\n\n${esc(tt(c, "pay.chooseMethod"))} 👇`,
+    `✅ <b>${esc(plan.name)}</b> ${esc(tt(c, "pay.selected"))}\n${priceHtml(plan)}/${esc(tt(c, `pay.per.${plan.interval}` as MessageKey))}\n\n${esc(tt(c, "pay.chooseMethod"))} 👇`,
     rows(...methodRows, [plan.starsPrice ? btn(tt(c, "membership.payStars", { stars: plan.starsPrice }), { k: "payStars", planId }) : null], [btn("☰", { k: "menu" })]),
   );
 }
@@ -463,7 +469,7 @@ async function membership(c: Chat) {
   } else lines.push(tt(c, "membership.none"));
   lines.push("", tt(c, "membership.choose"));
   for (const p of m.plans) {
-    lines.push(tt(c, "membership.planLine", { plan: p.name, price: `${p.currency} ${p.price}${p.starsPrice ? ` / ${p.starsPrice} ⭐` : ""}`, credits: p.credits }));
+    lines.push(tt(c, "membership.planLine", { plan: p.name, price: `${p.currency} ${p.price}${p.starsPrice ? ` / ${p.starsPrice} ⭐` : ""}${p.discount ? ` (-${p.discount.percent}%)` : ""}`, credits: p.credits }));
   }
   lines.push("", tt(c, "membership.perUnlock"), tt(c, "membership.renewNote"));
   const keyboard = rows(...m.plans.map((p) => [btn(`💎 ${p.name}`, { k: "plan", planId: p._id })]), [btn("☰", { k: "menu" })]);

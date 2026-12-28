@@ -4,6 +4,7 @@ import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from
 import { canAccessPremium, getAccess, getMemberAccess, getSampleProfiles } from "../lib/access";
 import { getBotSettings } from "../lib/botConfig";
 import { ageFromDob } from "../lib/dates";
+import { currentPrice, liveDiscounts, pricePlan } from "../lib/discounts";
 import { blockedProfileIds, discoverPage, filterOptionsFor, viewableProfile } from "../lib/discovery";
 import { isLocale, localeFromLanguageCode, type Locale } from "../lib/i18n";
 import { categoryOf, publicPhotoUrls } from "../lib/profiles";
@@ -412,6 +413,7 @@ export const membership = internalQuery({
     const linked = await linkedUser(ctx, a.telegramUserId);
     const member = linked ? await getMemberAccess(ctx, linked.user) : null;
     const credits = member?.subscription ? await getCreditsForSubscription(ctx, member.subscription._id) : null;
+    const live = await liveDiscounts(ctx);
     const plans = (await ctx.db.query("plans").withIndex("by_active_order", (q) => q.eq("isActive", true)).collect())
       .map((p) => ({ p, tier: planTierOf(p) }))
       .filter((x) => x.tier)
@@ -420,9 +422,8 @@ export const membership = internalQuery({
         _id: p._id,
         code: p.code,
         name: p.name,
-        price: p.price,
+        ...pricePlan(p, live),
         currency: p.currency,
-        starsPrice: p.starsPrice ?? null,
         credits: p.contactAllowance,
         interval: p.billingInterval,
         features: stripUnlockCounts(p.features),
@@ -481,7 +482,7 @@ export const startManualPayment = internalMutation({
     const plan = await ctx.db.get(a.planId);
     if (!plan || !plan.isActive) throw new ConvexError({ code: "NOT_AVAILABLE", message: "This plan is not available." });
     if ((await activeAccounts(ctx)).length === 0) throw new ConvexError({ code: "PAYMENTS_DISABLED", message: "Payments are not available yet." });
-    const p = await startPayment(ctx, user, plan, { provider: "manual", amount: plan.price, currency: plan.currency });
+    const p = await startPayment(ctx, user, plan, { provider: "manual", amount: (await currentPrice(ctx, plan)).price, currency: plan.currency });
     return { reference: p.reference, planName: plan.name, amount: p.amount, currency: p.currency, interval: plan.billingInterval };
   },
 });

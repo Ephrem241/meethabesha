@@ -13,6 +13,7 @@
 import type * as adminHome from "../adminHome.js";
 import type * as adminProfiles from "../adminProfiles.js";
 import type * as crons from "../crons.js";
+import type * as discounts from "../discounts.js";
 import type * as favorites from "../favorites.js";
 import type * as http from "../http.js";
 import type * as images from "../images.js";
@@ -28,6 +29,7 @@ import type * as lib_billing from "../lib/billing.js";
 import type * as lib_botConfig from "../lib/botConfig.js";
 import type * as lib_channel from "../lib/channel.js";
 import type * as lib_dates from "../lib/dates.js";
+import type * as lib_discounts from "../lib/discounts.js";
 import type * as lib_discovery from "../lib/discovery.js";
 import type * as lib_email from "../lib/email.js";
 import type * as lib_homeProfiles from "../lib/homeProfiles.js";
@@ -120,6 +122,7 @@ import type * as whatsapp_webhook from "../whatsapp/webhook.js";
 "adminHome": typeof adminHome,
 "adminProfiles": typeof adminProfiles,
 "crons": typeof crons,
+"discounts": typeof discounts,
 "favorites": typeof favorites,
 "http": typeof http,
 "images": typeof images,
@@ -135,6 +138,7 @@ import type * as whatsapp_webhook from "../whatsapp/webhook.js";
 "lib/botConfig": typeof lib_botConfig,
 "lib/channel": typeof lib_channel,
 "lib/dates": typeof lib_dates,
+"lib/discounts": typeof lib_discounts,
 "lib/discovery": typeof lib_discovery,
 "lib/email": typeof lib_email,
 "lib/homeProfiles": typeof lib_homeProfiles,

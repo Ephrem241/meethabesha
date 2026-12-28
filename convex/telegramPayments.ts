@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalAction, internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
 import { logAudit } from "./lib/audit";
 import { activateSubscriptionForPayment, markRefunded } from "./lib/billing";
+import { currentPrice } from "./lib/discounts";
 import { t } from "./lib/i18n";
 import { requirePermission, requireUser } from "./lib/permissions";
 import { accountByTelegramId, accountByUser, linkedUser } from "./lib/telegram/accounts";
@@ -54,7 +55,7 @@ async function prepare(ctx: MutationCtx, user: Doc<"users">, planId: Id<"plans">
   }
   const p = await startPayment(ctx, user, plan, {
     provider: "telegram_stars",
-    amount: plan.starsPrice,
+    amount: (await currentPrice(ctx, plan)).starsPrice ?? plan.starsPrice,
     currency: STARS_CURRENCY,
     telegramUserId: account.telegramUserId,
   });
