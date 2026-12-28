@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UnreadBadge } from "@/components/inquiries/inquiry-status";
 import { TierBadge } from "@/components/profile/tier-badge";
+import { SantaHat } from "@/components/site/christmas";
 import { api } from "@/convex/_generated/api";
 import { useInquiryUnread } from "@/hooks/use-inquiry-notifications";
 import { useMeetingUnread } from "@/hooks/use-meeting-notifications";
@@ -39,6 +40,7 @@ export function DashboardNav() {
           <div className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full bg-rose/20 blur-2xl" aria-hidden />
           <span className="relative grid size-12 place-items-center rounded-full bg-gradient-to-br from-rose to-plum-2 text-base font-semibold ring-2 ring-gold/40">
             {initials(name) || <User className="size-5" />}
+            <SantaHat />
           </span>
           <p className="relative mt-3 truncate font-display text-lg">{viewer.name ?? "Member"}</p>
           {viewer.email && <p className="relative truncate text-xs text-muted">{viewer.email}</p>}

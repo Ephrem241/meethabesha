@@ -1,10 +1,11 @@
 "use client";
 
 import { useQuery } from "@/lib/rpc/react";
-import { Check, Info, Landmark, Lock, RefreshCcw, ShieldCheck } from "lucide-react";
+import { Check, Info, Landmark, Lock, RefreshCcw, ShieldCheck, Snowflake } from "lucide-react";
 import Link from "next/link";
 import { PlanCard } from "@/components/profile/plan-card";
 import { TierBadge } from "@/components/profile/tier-badge";
+import { ChristmasLights, Snowfall } from "@/components/site/christmas";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { api } from "@/convex/_generated/api";
@@ -40,8 +41,15 @@ export function PlansClient({
     <div className="relative overflow-hidden">
     <div className="pointer-events-none absolute inset-x-0 top-0 h-[28rem] bg-[radial-gradient(ellipse_55%_80%_at_50%_0%,rgba(200,45,105,0.2),transparent_70%)]" aria-hidden />
     <div className="pointer-events-none absolute -left-40 top-[30rem] size-96 rounded-full bg-gold/[0.06] blur-3xl" aria-hidden />
+    <Snowfall />
+    <ChristmasLights />
     <div className="relative mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-14">
       <div className="mx-auto mb-10 max-w-2xl text-center sm:mb-14">
+        <div data-festive className="mb-6 mt-4">
+          <p className="inline-flex items-center gap-2 rounded-full bg-[#d62839]/15 px-4 py-2 text-sm font-medium ring-1 ring-[#d62839]/45">
+            <Snowflake className="size-4 text-gold-soft" aria-hidden /> Merry Christmas &amp; Melkam Genna
+          </p>
+        </div>
         <p className="eyebrow flex items-center justify-center gap-3">
           <span className="h-px w-8 bg-gradient-to-l from-gold to-transparent" aria-hidden />
           Membership

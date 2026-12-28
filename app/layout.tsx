@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import { siteConfig } from "@/lib/site";
 import { ContentProtection } from "@/components/site/content-protection";
+import { SeasonTheme } from "@/components/site/season";
 import { Providers } from "./providers";
 
 // Self-hosted at build time, preloaded, with size-adjusted fallbacks (no layout shift on swap).
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Providers>
           <ContentProtection />
+          <SeasonTheme />
           {children}
         </Providers>
       </body>

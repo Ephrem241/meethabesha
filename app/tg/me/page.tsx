@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { UnreadBadge } from "@/components/inquiries/inquiry-status";
 import { TierBadge } from "@/components/profile/tier-badge";
+import { SantaHat } from "@/components/site/christmas";
 import { useTelegram } from "@/components/tg/telegram-provider";
 import { TgButton, TgCard, TgChip, TgEyebrow, TgHeader, TgInput, TgLabel, TgSheet, TgSkeleton, TgSwitch } from "@/components/tg/ui";
 import { api } from "@/convex/_generated/api";
@@ -43,8 +44,9 @@ export default function TgMe() {
       <TgHeader title={t("tg.me.title")} />
 
       <TgCard className="flex items-center gap-4 p-5">
-        <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-tg-burgundy to-tg-wine font-display text-2xl text-tg-on-accent">
+        <div className="relative grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-tg-burgundy to-tg-wine font-display text-2xl text-tg-on-accent">
           {(viewer.name ?? viewer.email ?? viewer.username ?? "?").slice(0, 1).toUpperCase()}
+          <SantaHat />
         </div>
         <div className="min-w-0">
           <p className="truncate font-medium">{viewer.name ?? "—"}</p>

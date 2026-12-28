@@ -342,6 +342,32 @@ html[data-shield="on"] [data-protected] {
   }
 }
 
+/* Christmas decorations: shown only in season (components/site/season.tsx). */
+html:not([data-season="christmas"]) [data-festive] {
+  display: none;
+}
+@keyframes snowfall {
+  from {
+    transform: translate3d(0, -5vh, 0);
+  }
+  to {
+    transform: translate3d(var(--drift), 105vh, 0);
+  }
+}
+.snowflake {
+  position: absolute;
+  top: 0;
+  border-radius: 9999px;
+  background: var(--color-ivory);
+  animation: snowfall linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .snowflake {
+    top: var(--rest);
+    animation: none;
+  }
+}
+
 /* ---------------------------------------------------------------------------
  * Telegram Mini App (/tg): warm cream and burgundy, with a deep-wine dark
  * variant that follows Telegram's colour scheme. Tokens live on <html> (set

@@ -15,6 +15,7 @@ import { useForgetPushDevice } from "@/hooks/use-push";
 import { useViewer } from "@/hooks/use-viewer";
 import { promptInstall } from "@/lib/pwa";
 import { cn, initials } from "@/lib/utils";
+import { SantaHat } from "./christmas";
 import { Logo } from "./logo";
 
 const NAV = [
@@ -113,6 +114,7 @@ function AccountMenu({ name, isStaff }: { name: string; isStaff: boolean }) {
         aria-label="Account menu"
       >
         {initials(name) || <User className="size-4" />}
+        <SantaHat />
         {unread > 0 && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-rose ring-2 ring-midnight" aria-label={`${unread} unread updates`} />}
       </DM.Trigger>
       <DM.Portal>
@@ -122,7 +124,7 @@ function AccountMenu({ name, isStaff }: { name: string; isStaff: boolean }) {
           className="z-50 w-64 rounded-2xl border border-ivory/10 bg-plum/95 p-1.5 shadow-[0_30px_60px_-20px_rgb(0_0_0/0.9)] backdrop-blur-xl data-[state=open]:animate-fade-in"
         >
           <div className="mb-1 flex items-center gap-3 rounded-xl bg-ivory/[0.04] px-3 py-2.5">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-rose to-plum-2 text-xs font-semibold">{initials(name) || <User className="size-3.5" />}</span>
+            <span className="relative grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-rose to-plum-2 text-xs font-semibold">{initials(name) || <User className="size-3.5" />}<SantaHat /></span>
             <span className="truncate text-sm text-ivory/85">{name}</span>
           </div>
           <DM.Item className={item} onSelect={() => router.push("/dashboard")}><User /> My account</DM.Item>
