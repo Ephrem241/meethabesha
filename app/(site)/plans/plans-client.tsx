@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@/lib/rpc/react";
-import { Check, Info, Landmark, Lock, RefreshCcw, ShieldCheck, Snowflake } from "lucide-react";
+import { Check, Info, Landmark, Lock, RefreshCcw, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { PlanCard } from "@/components/profile/plan-card";
 import { DiscountBanner, planButtonVariant, PlanPrice } from "@/components/profile/plan-price";
@@ -50,11 +50,6 @@ export function PlansClient({
     <ChristmasLights />
     <div className="relative mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-14">
       <div className="mx-auto mb-10 max-w-2xl text-center sm:mb-14">
-        <div data-festive className="mb-6 mt-4">
-          <p className="inline-flex items-center gap-2 rounded-full bg-[#d62839]/15 px-4 py-2 text-sm font-medium ring-1 ring-[#d62839]/45">
-            <Snowflake className="size-4 text-gold-soft" aria-hidden /> Merry Christmas &amp; Melkam Genna
-          </p>
-        </div>
         <p className="eyebrow flex items-center justify-center gap-3">
           <span className="h-px w-8 bg-gradient-to-l from-gold to-transparent" aria-hidden />
           {intro.eyebrow}
