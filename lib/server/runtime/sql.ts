@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { cloudflare } from "../cloudflare";
 
 export type Row = Record<string, unknown>;
 
@@ -33,12 +34,12 @@ export async function withRetries<T>(fn: () => Promise<T>, attempts = 6): Promis
   }
 }
 
-function postgresDatabase(url: string): Database {
+function postgresDatabase(url: string, max = 5): Database {
   // For Supabase's transaction pooler (port 6543): `prepare: false`, and `max_pipeline: 1` so a connection never has
   // a second statement in flight. With pipelining, concurrent queries and transactions on one instance left
   // connections inside a transaction: the next `begin isolation level serializable` failed ("SET TRANSACTION
   // ISOLATION LEVEL must be called before any query") and later statements hung until the function timed out.
-  const sql = postgres(url, { prepare: false, max: 5, max_pipeline: 1, idle_timeout: 20, connect_timeout: 15, onnotice: () => {} });
+  const sql = postgres(url, { prepare: false, max, max_pipeline: 1, idle_timeout: 20, connect_timeout: 15, onnotice: () => {} });
   const exec = (s: postgres.Sql | postgres.TransactionSql): Executor => async (text, params) =>
     (await s.unsafe(text, params as string[])) as unknown as Row[];
   return {
@@ -51,11 +52,20 @@ function postgresDatabase(url: string): Database {
 }
 
 let current: Database | null = null;
+/** On Workers a connection belongs to the request that opened it, so each request gets its own client. */
+const perRequest = new WeakMap<object, Database>();
 
 export function database(): Database {
   if (current) return current;
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set.");
+  const request = cloudflare()?.ctx;
+  if (request) {
+    let db = perRequest.get(request);
+    // A Worker request may have 6 connections open at once: leave room for R2, email and Telegram calls.
+    if (!db) perRequest.set(request, (db = postgresDatabase(url, 3)));
+    return db;
+  }
   current = postgresDatabase(url);
   return current;
 }

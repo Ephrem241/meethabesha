@@ -1,5 +1,5 @@
 /** Build version for the service worker (see public/sw.js). Fixed at build time. */
-const VERSION = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.NEXT_PUBLIC_APP_VERSION ?? String(Date.now())).slice(0, 12);
+const VERSION = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? process.env.NEXT_PUBLIC_APP_VERSION ?? String(Date.now())).slice(0, 12);
 
 export const dynamic = "force-static";
 

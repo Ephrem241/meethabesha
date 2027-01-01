@@ -1,0 +1,15 @@
+# Only what cloudflare/blur/Dockerfile copies; secrets and builds never enter the image.
+*
+!package.json
+!package-lock.json
+!convex
+convex/*
+!convex/imaging
+!lib
+lib/*
+!lib/head-region.ts
+!cloudflare
+cloudflare/*
+!cloudflare/blur
+cloudflare/blur/*
+!cloudflare/blur/server.ts

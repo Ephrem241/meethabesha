@@ -11,6 +11,7 @@ const skip = (rel) =>
   rel.startsWith("_generated/") ||
   rel.startsWith("lib/") ||
   rel.startsWith("imaging/models/") ||
+  rel === "imaging/engine.ts" || // a library, not functions
   /\.test\.ts$|\.test-utils\.ts$|\.d\.ts$/.test(rel) ||
   ["schema.ts", "auth.config.ts", "http.ts", "crons.ts", "test.setup.ts"].includes(rel);
 

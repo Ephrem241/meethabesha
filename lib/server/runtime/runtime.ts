@@ -279,9 +279,9 @@ const MAX_ATTEMPTS = 3;
 /**
  * Runs scheduled jobs that are due, until none are left or `budgetMs` is
  * used. Jobs are claimed with `skip locked`, so concurrent runners never run
- * the same job. Returns how many ran.
+ * the same job. Jobs named in `skip` are left for a later run. Returns how many ran.
  */
-export async function processDueJobs(budgetMs = 25_000): Promise<number> {
+export async function processDueJobs(budgetMs = 25_000, skip: string[] = []): Promise<number> {
   const db = database();
   const started = Date.now();
   let ran = 0;
@@ -296,9 +296,10 @@ export async function processDueJobs(budgetMs = 25_000): Promise<number> {
       `update "scheduledJobs" set "state" = 'running', "startedAt" = $1::text::double precision, "attempts" = "attempts" + 1
        where "_id" in (
          select "_id" from "scheduledJobs" where "state" = 'pending' and "runAt" <= $1::text::double precision
+           and not ($2::text::jsonb ? "name")
          order by "runAt" limit ${JOB_BATCH} for update skip locked)
        returning "_id", "name", "args"`,
-      [String(Date.now())],
+      [String(Date.now()), JSON.stringify(skip)],
     );
     if (!jobs.length) break;
     await Promise.all(

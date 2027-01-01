@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import { siteConfig } from "./lib/site";
 
@@ -8,6 +9,9 @@ import { siteConfig } from "./lib/site";
  * redirect to presigned Cloudflare R2 URLs.
  */
 const siteHost = new URL(siteConfig.url).hostname;
+
+/** Set by scripts/cf-build.mjs: this build runs on Cloudflare Workers, not Node. */
+const cloudflare = process.env.DEPLOY_TARGET === "cloudflare";
 
 const noCache = [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }];
 
@@ -23,7 +27,22 @@ const ownerResponseHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  env: { DEPLOY_TARGET: cloudflare ? "cloudflare" : "" },
+  // Bundled by the Cloudflare adapter, which picks the driver's Workers version.
+  serverExternalPackages: ["postgres"],
+  webpack: (config, { webpack }) => {
+    if (cloudflare) {
+      // sharp and the face models can't run in a Worker: use the blur container instead.
+      config.plugins.push(
+        new webpack.NormalModuleReplacementPlugin(/(^|\/)imaging\/engine$|^\.\/engine$/, path.resolve("lib/server/blur-remote.ts")),
+      );
+    }
+    return config;
+  },
   images: {
+    // On Cloudflare photos load straight from R2. Their signed URLs change every hour, so each
+    // one would count as a new billed image transformation.
+    unoptimized: cloudflare,
     remotePatterns: [
       { protocol: "https", hostname: siteHost, pathname: "/api/h/img" },
       // /api/h/img redirects to presigned Cloudflare R2 URLs (convex/lib/r2.ts).

@@ -276,6 +276,9 @@ in `.env.local` / `.env.development.local`. Changes on Vercel take effect after 
 
 ## Deployment
 
+The site is moving to Cloudflare Workers: see [`docs/cloudflare.md`](docs/cloudflare.md). Until the domain is switched,
+the Vercel setup below applies.
+
 Production is the Vercel project `meethabesha`, region `dub1` (Dublin, next to the eu-west-1 database). Pushing to
 `main` deploys it; the build command is plain `npm run build`.
 

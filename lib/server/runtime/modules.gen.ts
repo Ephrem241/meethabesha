@@ -6,7 +6,6 @@ export const modules: Record<string, () => Promise<Record<string, unknown>>> = {
   "discounts": () => import("@/convex/discounts"),
   "favorites": () => import("@/convex/favorites"),
   "images": () => import("@/convex/images"),
-  "imaging/engine": () => import("@/convex/imaging/engine"),
   "imaging/pipeline": () => import("@/convex/imaging/pipeline"),
   "inquiryAttachments": () => import("@/convex/inquiryAttachments"),
   "meetingAdmin": () => import("@/convex/meetingAdmin"),

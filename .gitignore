@@ -9,3 +9,9 @@ coverage
 /test-results
 /screenshots
 .claude/
+
+# Cloudflare builds
+.open-next
+.wrangler
+.dev.vars*
+cloudflare/blur/dist
