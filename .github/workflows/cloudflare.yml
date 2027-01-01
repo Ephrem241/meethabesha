@@ -4,7 +4,7 @@ name: Deploy to Cloudflare
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [ccr-8e52bf2b-sbwvl5] # the default branch
 
 concurrency:
   group: cloudflare-deploy

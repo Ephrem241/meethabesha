@@ -39,7 +39,7 @@ Differences from Vercel:
 4. Supabase's `run-scheduled-jobs` cron calls the same address. Jobs are claimed, so both schedulers can run together, but
    it is no longer needed: `select cron.unschedule('run-scheduled-jobs');`. If you keep it, its Vault secret must equal
    the Worker's `CRON_SECRET`.
-5. Set the GitHub repository variable `CLOUDFLARE_DEPLOY` to `on`, so pushes to `main` deploy, and disconnect Vercel.
+5. Set the GitHub repository variable `CLOUDFLARE_DEPLOY` to `on`, so pushes to the default branch (`ccr-8e52bf2b-sbwvl5`) deploy, and disconnect Vercel.
 
 ## Commands
 
