@@ -21,8 +21,9 @@
       { "name": "NEXT_TAG_CACHE_DO_SHARDED", "class_name": "DOShardedTagCache" }
     ]
   },
-  // The blur service was once deployed under this name as "v1"; its class is removed here.
+  // The blur service was once deployed under this name as "v1"; "site-v1" removes its class.
   "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["BlurContainer"] },
     { "tag": "site-v1", "deleted_classes": ["BlurContainer"], "new_sqlite_classes": ["DOQueueHandler", "DOShardedTagCache"] }
   ],
   "triggers": { "crons": ["* * * * *"] },
