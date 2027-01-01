@@ -1,5 +1,7 @@
 /** Build version for the service worker (see public/sw.js). Fixed at build time. */
-const VERSION = (process.env.WORKERS_CI_COMMIT_SHA ?? process.env.GITHUB_SHA ?? process.env.NEXT_PUBLIC_APP_VERSION ?? String(Date.now())).slice(0, 12);
+// Cloudflare puts the branch name here on builds started by hand; only a real commit hash changes with each version.
+const commit = [process.env.WORKERS_CI_COMMIT_SHA, process.env.GITHUB_SHA].find((sha) => /^[0-9a-f]{40}$/.test(sha ?? ""));
+const VERSION = commit?.slice(0, 12) ?? process.env.NEXT_PUBLIC_APP_VERSION ?? String(Date.now());
 
 export const dynamic = "force-static";
 
