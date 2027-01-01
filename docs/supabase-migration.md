@@ -45,10 +45,12 @@ went over its limit (2.69 GB / 1 GB, period Dec 1–31). The database itself is 
 - [x] Phase 1 code (2026-12-18): runtime, sign-in, uploads, image delivery, browser client.
   `npm run typecheck`, `npm test` (365 convex-test tests + runtime tests on PGlite) and
   `npm run build` pass. R2 CORS set for direct browser uploads.
-- [x] Phase 1 launch (2026-12-18): tested locally against the real database, env vars on Vercel, `main` deployed.
+- [x] Phase 1 launch (2026-12-18): tested locally against the real database, env vars set, deployed.
   www.meethabesha.com runs on Supabase + R2.
-- [x] pg_cron calls `/api/cron` every minute (one-off scheduled jobs).
-- [x] Email, Telegram, push and meeting keys copied from Convex to Vercel; Telegram webhook moved to
+- [x] `/api/cron` runs every minute (one-off scheduled jobs).
+- [x] Hosting moved to Cloudflare Workers (2027-01-02), see [`cloudflare.md`](cloudflare.md). The Worker's cron trigger
+  replaced the pg_cron job (migration `0006_remove_scheduled_jobs_cron.sql`).
+- [x] Email, Telegram, push and meeting keys copied from Convex to the host; Telegram webhook moved to
   `https://www.meethabesha.com/api/h/telegram/webhook`. The bot answers.
 - [x] `npm run fn -- module:function '<json>'` replaces `npx convex run` (`scripts/run-fn.mjs`).
 - [x] Recurring jobs from `convex/crons.ts` (subscription expiry, unpaid-payment cleanup, photo reprocessing,
@@ -87,14 +89,14 @@ Then: `python -I scripts/migrate/import_backup.py C:\Users\hp\Desktop\meet_habes
 | Sign-in | `POST /api/auth` (`lib/server/auth.ts`, rules in `convex/lib/accounts.ts`). Sessions live in `authSessions`; the browser keeps a bearer token in localStorage (as Convex Auth did), the table keeps its SHA-256. |
 | Files | R2 (`lib/server/runtime/storage.ts`). Uploads: `/api/upload` (up to 4 MB through the server, larger files straight to R2 with a presigned PUT). |
 | HTTP actions | `convex/http.ts`, served under `/api/h` (`/api/h/img`, `/api/h/inquiry-attachment`, `/api/h/telegram/webhook`, `/api/h/whatsapp/webhook`). |
-| Scheduler | `ctx.scheduler` writes `scheduledJobs`; jobs due now run right after the response; later ones by `/api/cron`, called every minute by Supabase pg_cron. |
+| Scheduler | `ctx.scheduler` writes `scheduledJobs`; jobs due now run right after the response; later ones by `/api/cron`, run every minute by the Worker's cron trigger. |
 | Recurring jobs | `convex/crons.ts` is read by `/api/cron` (`processRecurringJobs` in `runtime.ts`); each job runs when its interval has passed since its last start in `cronRuns`. |
 
 After adding or removing a file in `convex/`, run `npm run codegen`.
 
 ## Phase 1 launch checklist
 
-1. Vercel → Settings → Environment Variables (Production), then redeploy:
+1. Variables of the Cloudflare Worker `meethabesha`:
    - `DATABASE_URL`: Supabase → Connect → **Transaction pooler** URI (port 6543), with the database password.
    - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (same as `.env.local`).
    - `SITE_URL=https://www.meethabesha.com` and `CONVEX_SITE_URL=https://www.meethabesha.com/api/h`.
@@ -103,11 +105,6 @@ After adding or removing a file in `convex/`, run `npm run codegen`.
      `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_SUPPORT_URL`,
      `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `MEETING_RESPONSE_TOKEN_SECRET`,
      `MEETING_RESPONSE_BASE_URL`, `WHATSAPP_*`.
-   - Remove `NEXT_PUBLIC_CONVEX_URL` and `CONVEX_DEPLOY_KEY` (`CONVEX_DEPLOY_KEY` is still listed on Vercel, unused).
-2. Functions run in Dublin (`vercel.json` → `regions: ["dub1"]`), next to the database (eu-west-1).
-3. Supabase pg_cron — done 2026-12-18. Migrations `0003_cron_extensions.sql` and `0004_cron_jobs.sql`:
-   job `run-scheduled-jobs` calls `/api/cron` every minute with the token from Vault secret `cron_secret`
-   (same value as Vercel's `CRON_SECRET`; change both together), and `purge-cron-history` trims
-   `cron.job_run_details` daily. Check runs with `select * from cron.job_run_details order by start_time desc limit 5;`
-   and responses in `net._http_response`.
+2. The Worker runs near Dublin (`wrangler.jsonc` → `placement`), next to the database (eu-west-1).
+3. The Worker's cron trigger runs `/api/cron` every minute. (Until 2027-01-02 the pg_cron job `run-scheduled-jobs` did.)
 4. Everyone signs in again once (Convex Auth sessions were not imported).

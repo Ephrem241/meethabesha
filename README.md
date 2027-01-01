@@ -5,20 +5,20 @@ age-verified profiles. Visitors preview four free samples, and members buy a VIP
 browse more profiles, see their full photos and unlock contact details. Faces are blurred for visitors and for
 profiles a member's plan doesn't include.
 
-**Stack:** Next.js 15 on Vercel · TypeScript · Tailwind CSS v4 · Supabase Postgres · Cloudflare R2 (photos and
+**Stack:** Next.js 15 on Cloudflare Workers · TypeScript · Tailwind CSS v4 · Supabase Postgres · Cloudflare R2 (photos and
 uploads) · manual bank/Telebirr payments with admin approval · Resend email · Vitest
 
 ## How the backend runs
 
 The backend code lives in [`convex/`](convex/) and is written as Convex queries, mutations and actions, but it no
 longer runs on Convex (moved December 2026, see [`docs/supabase-migration.md`](docs/supabase-migration.md)). A small
-runtime in [`lib/server/runtime/`](lib/server/runtime/) runs the same functions inside Next.js on Vercel:
+runtime in [`lib/server/runtime/`](lib/server/runtime/) runs the same functions inside Next.js on Cloudflare Workers:
 
 - `ctx.db` reads and writes Supabase Postgres (tables keep Convex's names and ids).
 - `ctx.storage` stores files in a private Cloudflare R2 bucket.
 - `ctx.auth` is our own email/username + password sign-in (sessions in `authSessions`; old passwords still work).
 - `ctx.scheduler` writes the `scheduledJobs` table. Jobs due now run right after the request; later ones run from
-  `/api/cron`, which Supabase pg_cron calls every minute. The same call runs the recurring jobs declared in
+  `/api/cron`, which the Worker's cron trigger runs every minute. The same call runs the recurring jobs declared in
   [`convex/crons.ts`](convex/crons.ts) when their interval is up (last runs in the `cronRuns` table).
 - The browser calls functions through `/api/rpc` with the hooks in [`lib/rpc/react.tsx`](lib/rpc/react.tsx)
   (`useQuery`, `useMutation`, ... with the same signatures as `convex/react`).
@@ -249,8 +249,9 @@ A brand-new database starts from the SQL files in [`supabase/migrations/`](supab
 
 ## Environment variables
 
-All server variables are set in Vercel (project settings → Environment Variables, Production) and, for local runs,
-in `.env.local` / `.env.development.local`. Changes on Vercel take effect after a redeploy.
+All server variables are secrets of the `meethabesha` Worker (Cloudflare → the Worker → Settings → Variables and secrets, or
+`npx wrangler secret put <NAME> --name meethabesha`) and, for local runs, in `.env.local` / `.env.development.local`. Changes on Cloudflare
+take effect at once.
 
 | Variable | Purpose |
 | --- | --- |
@@ -261,7 +262,7 @@ in `.env.local` / `.env.development.local`. Changes on Vercel take effect after 
 | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SITE_NAME` | Public site URL and brand name for the browser (optional) |
 | `APP_SECRET` | 32+ random characters; signs upload tokens |
 | `IMAGE_SIGNING_SECRET` | 32+ random characters; HMAC key for signed image URLs |
-| `CRON_SECRET` | 32+ random characters; `/api/cron` only runs for `Authorization: Bearer <CRON_SECRET>`. Must equal the Supabase Vault secret `cron_secret`. |
+| `CRON_SECRET` | 32+ random characters; `/api/cron` only runs for `Authorization: Bearer <CRON_SECRET>`. The Worker's cron trigger sends it. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Email sending (password resets, payment confirmations; new-receipt alerts go to the support email set in `/admin/settings`) |
 | `SITE_NAME` | Brand name in emails, bot messages and invoices (optional) |
 | `TELEGRAM_BOT_TOKEN` | Bot token from @BotFather. Without it the bot, Mini App sign-in and Stars are off. |
@@ -276,19 +277,15 @@ in `.env.local` / `.env.development.local`. Changes on Vercel take effect after 
 
 ## Deployment
 
-The site is moving to Cloudflare Workers: see [`docs/cloudflare.md`](docs/cloudflare.md). Until the domain is switched,
-the Vercel setup below applies.
-
-Production is the Vercel project `meethabesha`, region `dub1` (Dublin, next to the eu-west-1 database). Pushing to
-`main` deploys it; the build command is plain `npm run build`.
+Production is the `meethabesha` Worker on Cloudflare, run near the eu-west-1 database. Cloudflare Builds builds and deploys
+the default branch. Setup and commands: [`docs/cloudflare.md`](docs/cloudflare.md).
 
 1. **Database changes:** add a new numbered SQL file in `supabase/migrations/` and apply it to the Supabase project
    (SQL editor or the Supabase CLI) before deploying code that needs it. A new table in `convex/schema.ts` also needs
    a number in `TABLE_NUMBERS` ([`lib/server/runtime/ids.ts`](lib/server/runtime/ids.ts)).
-2. **Variables:** set them in Vercel (table above), then redeploy.
-3. **Scheduler:** Supabase pg_cron calls `/api/cron` every minute (migrations `0003`/`0004`; the token is the Vault
-   secret `cron_secret`). Check runs with `select * from cron.job_run_details order by start_time desc limit 5;`.
-   Each call also runs the recurring jobs in [`convex/crons.ts`](convex/crons.ts) whose interval has passed
+2. **Variables:** set them on the Worker (table above).
+3. **Scheduler:** the Worker's cron trigger (`wrangler.jsonc`) runs `/api/cron` every minute. Check runs in the Worker's
+   logs. Each call also runs the recurring jobs in [`convex/crons.ts`](convex/crons.ts) whose interval has passed
    (only `crons.interval` is supported). See when each last ran, and any error, with
    `select name, to_timestamp("lastStartedAt"/1000), "lastError" from "cronRuns";`.
 4. **First setup of a fresh site:** seed plans, create the first super admin (see Getting started), set prices in
@@ -300,7 +297,7 @@ Production is the Vercel project `meethabesha`, region `dub1` (Dublin, next to t
    approved), subscribe the Meta webhook to `https://www.meethabesha.com/api/h/whatsapp/webhook`, then enable meetings
    and set up owner channels per profile. Full checklist: [`docs/meetings.md`](docs/meetings.md).
 7. **Web push (optional):** generate keys with `npx web-push generate-vapid-keys`, set `VAPID_PUBLIC_KEY` and
-   `VAPID_PRIVATE_KEY` (optionally `VAPID_SUBJECT=mailto:you@example.com`) in Vercel and redeploy. Test the install
+   `VAPID_PRIVATE_KEY` (optionally `VAPID_SUBJECT=mailto:you@example.com`) on the Worker. Test the install
    prompt and a push on a real Android phone.
 
 One-off data migrations from the Convex days (`migrations:backfillMembershipTiers`, `migrations:backfillListRank`)

@@ -101,7 +101,7 @@ requests don't hold time; confirmed meetings and owner proposals do (plus the bu
    verify token = `WHATSAPP_VERIFY_TOKEN`; subscribe to the **messages** field. Delivery receipts (`delivered`/`read` →
    **Delivered**, `failed` → **Failed**) and **STOP** replies (opt-out) arrive here; requests without a valid
    `X-Hub-Signature-256` are rejected.
-5. Set the variables (below) in Vercel and redeploy, then on each profile: **Admin → Profile → Meeting requests → Owner notifications**,
+5. Set the variables (below) on the Cloudflare Worker, then on each profile: **Admin → Profile → Meeting requests → Owner notifications**,
    save the owner's number in international format and **record the opt-in** (how and when they agreed). WhatsApp is
    never used without a recorded opt-in, and stops automatically after an opt-out.
 
@@ -124,7 +124,7 @@ Telegram reports no delivery receipts, so Telegram notifications stop at **Sent*
 
 ## Environment variables
 
-Set in Vercel (project → Settings → Environment Variables, Production; redeploy afterwards) and, for local runs, in
+Set on the Cloudflare Worker `meethabesha` (Settings → Variables and secrets) and, for local runs, in
 `.env.local`.
 
 | Variable | Required | Purpose |
@@ -166,5 +166,5 @@ their values) and which profiles' owners can't be reached.
 - The Telegram Mini App has no meeting screens yet; Mini App users request meetings on the website.
 - Owners can't cancel a confirmed meeting themselves; they contact support and an admin cancels it.
 - Amharic strings (bot, owner page) were machine-written and need review by a native speaker.
-- Vercel's own edge request logs record request paths, which include the token; keep log retention short. The token is
+- Cloudflare's request logs record request paths, which include the token; keep log retention short. The token is
   single-decision and expires.

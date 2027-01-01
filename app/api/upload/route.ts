@@ -7,7 +7,7 @@ import * as storage from "@/lib/server/runtime/storage";
  * (`/api/upload?t=<signed grant>`). Returns `{ storageId }`, as Convex did.
  *
  *  - Small files (up to 4 MB) are posted here as the raw body and stored in R2.
- *  - Larger files go straight to R2 (Vercel limits request bodies to 4.5 MB):
+ *  - Larger files go straight to R2 (they never pass through the server):
  *    `{ start: { contentType, size } }` returns a presigned PUT URL, then
  *    `{ finish: { storageId, contentType, sig } }` records the uploaded file.
  */

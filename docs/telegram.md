@@ -170,7 +170,7 @@ Everything else is internal.
    - `/mybots` → your bot → **Bot Settings** → **Configure Mini App** → enable it with URL `https://<your-site>/tg`.
    - **Payments**: Telegram Stars need no payment provider for digital goods.
    - Optional: set the description, about text and profile photo in the bot settings.
-2. Set the variables in Vercel (project → Settings → Environment Variables, Production), then redeploy:
+2. Set the variables on the Cloudflare Worker `meethabesha` (Settings → Variables and secrets):
    - `TELEGRAM_BOT_TOKEN` = `123456789:AA...`
    - `TELEGRAM_BOT_USERNAME` = `your_bot`
    - `TELEGRAM_WEBHOOK_SECRET` = output of `openssl rand -hex 32`
@@ -199,7 +199,7 @@ npm run fn -- telegram/admin:cliRegisterWebhook
 
 ## Environment variables
 
-All set in Vercel (Production) and, for local runs, in `.env.local`.
+All set on the Cloudflare Worker `meethabesha` and, for local runs, in `.env.local`.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
@@ -218,14 +218,14 @@ There are no new `NEXT_PUBLIC_*` variables: the website reads the bot username f
 
 **Before deploying**
 - [ ] `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` all pass.
-- [ ] The variables above are set in Vercel (Production).
+- [ ] The variables above are set on the Cloudflare Worker.
 - [ ] `SITE_URL` is the public https site URL. Telegram rejects http and localhost for Mini App buttons.
 
 **Database**
 - [ ] Any new table or column has a SQL migration in `supabase/migrations/`, applied before the deploy.
 
-**Vercel**
-- [ ] Deploy by pushing to `main`. `next.config.ts` lets only `/tg` be framed, and only by `web.telegram.org`; every other page
+**Cloudflare**
+- [ ] Deploy the default branch (see [`cloudflare.md`](cloudflare.md)). `next.config.ts` lets only `/tg` be framed, and only by `web.telegram.org`; every other page
       still sends `X-Frame-Options: DENY`.
 - [ ] Open `https://<site>/tg` in a browser. It should ask you to open it from the bot, or show a "browser preview"
       banner if you're signed in.
