@@ -43,7 +43,8 @@ Differences from Vercel:
 
 ## Commands
 
-`npm run cf:deploy` deploys the blur service, then the site. Cloudflare Builds sets `WRANGLER_CI_OVERRIDE_NAME` to the
-connected Worker's name, so the script clears it for the blur service.
+`npm run cf:deploy` deploys the blur service, then the site. Cloudflare Builds only lets a build deploy the Worker it is
+connected to (`WRANGLER_CI_OVERRIDE_NAME`, `WRANGLER_CI_MATCH_TAG`). The script clears both for the blur service only, so
+check the `name` in `cloudflare/blur/wrangler.jsonc` before changing it: a wrong one would overwrite another Worker.
 
 `npm run cf:build` builds, `npm run cf:preview` runs the build locally (Linux or WSL).
