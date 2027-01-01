@@ -9,7 +9,7 @@
     "cf:blur-bundle": "esbuild cloudflare/blur/server.ts --bundle --platform=node --target=node24 --format=cjs --external:sharp --outfile=cloudflare/blur/dist/server.cjs",
     "cf:build": "node scripts/cf-build.mjs",
     "cf:preview": "opennextjs-cloudflare preview",
-    "cf:deploy": "wrangler deploy -c cloudflare/blur/wrangler.jsonc && opennextjs-cloudflare deploy",
+    "cf:deploy": "env -u WRANGLER_CI_OVERRIDE_NAME wrangler deploy -c cloudflare/blur/wrangler.jsonc && opennextjs-cloudflare deploy",
     "lint": "next lint",
     "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
     "test": "vitest run",

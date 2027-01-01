@@ -43,4 +43,7 @@ Differences from Vercel:
 
 ## Commands
 
+`npm run cf:deploy` deploys the blur service, then the site. Cloudflare Builds sets `WRANGLER_CI_OVERRIDE_NAME` to the
+connected Worker's name, so the script clears it for the blur service.
+
 `npm run cf:build` builds, `npm run cf:preview` runs the build locally (Linux or WSL).
